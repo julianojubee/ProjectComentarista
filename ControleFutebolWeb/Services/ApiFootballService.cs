@@ -954,6 +954,12 @@ namespace ControleFutebolWeb.Services
                                     fx, jogo.TimeCasa, jogo.TimeVisitante, Guid.NewGuid(), ct);
                         }
 
+                        // Sem lineup na API (ou com a escalação já preenchida por outra
+                        // fonte) os lances não entravam junto — ver ImportarEventosFaltantesAsync.
+                        if (jogo.TimeCasa != null && jogo.TimeVisitante != null)
+                            await ImportarEventosFaltantesAsync(context, jogo.Competicao?.Nome,
+                                jogo, fx, jogo.TimeCasa, jogo.TimeVisitante, Guid.NewGuid(), ct);
+
                         await context.SaveChangesAsync(ct);
                         atualizados++;
 
@@ -1558,10 +1564,16 @@ namespace ControleFutebolWeb.Services
                     }
                     else
                     {
+                        // Escalação que veio de outra fonte (FotMob/ESPN) ou API que só
+                        // publicou os lances depois: a importação acima não roda mais e o
+                        // jogo ficava sem nenhum evento para sempre.
+                        var eventosImportados = await ImportarEventosFaltantesAsync(context,
+                            competicao.Nome, existente, fx, timeCasa, timeVis, cicloId, ct);
+
                         // A api-football revisa autor de gol, gol contra e assistência até
                         // um ou dois dias depois do jogo, e a importação acima só roda uma
                         // vez. Jogo recente é conferido de novo a cada sincronização.
-                        if (temEscalacao && fx.Events.Any() &&
+                        if (!eventosImportados && temEscalacao && fx.Events.Any() &&
                             existente.Data >= DateTime.UtcNow - JanelaConferenciaGols)
                             await ReimportarGolsSeCorrigidosAsync(context, competicao, existente,
                                 fx, timeCasa, timeVis, cicloId, ct);
@@ -2205,6 +2217,57 @@ namespace ControleFutebolWeb.Services
                     .Concat(entraram.Select(l => "+" + Rotulo(l))));
 
             static string Rotulo(LanceGol l) => l.Contra ? $"{l.Nome} (contra)" : l.Nome;
+        }
+
+        /// <summary>
+        /// Grava os lances de um jogo finalizado que não tem NENHUM evento (gol, cartão
+        /// ou substituição) quando a api-football já os publica. Os lances só entravam
+        /// junto com a escalação da API: se ela veio vazia — a escalação ficou a cargo
+        /// do FotMob/ESPN — ou se os eventos saíram depois da janela de conferência,
+        /// o jogo ficava com placar e sem gol nenhum (Nice 2×1 Lille, Ligue 1, set/2026:
+        /// sumia dos gols por intervalo). Jogo com qualquer evento fica como está: pode
+        /// ser lance registrado na mão pelo analista. Devolve se importou algo.
+        /// </summary>
+        private async Task<bool> ImportarEventosFaltantesAsync(
+            FutebolContext context,
+            string? competicaoNome,
+            Jogo jogo,
+            AfFixture fx,
+            Time timeCasa,
+            Time timeVis,
+            Guid cicloId,
+            CancellationToken ct)
+        {
+            if (!fx.Events.Any()) return false;
+
+            if (await context.Gols.AnyAsync(g => g.JogoId == jogo.Id, ct) ||
+                await context.Cartoes.AnyAsync(c => c.JogoId == jogo.Id, ct) ||
+                await context.Substituicoes.AnyAsync(s => s.JogoId == jogo.Id, ct))
+                return false;
+
+            // Escalação de outra fonte não é base para mover jogador de clube.
+            var penaltisDisputa = await ImportarEventosAsync(context, jogo, fx, timeCasa, timeVis,
+                new Dictionary<int, Jogador>(), new Dictionary<string, Jogador>(),
+                permitirTrocaClube: false, somenteGols: false, ct);
+
+            if (penaltisDisputa.Count > 0)
+            {
+                jogo.PenaltisCasa = penaltisDisputa.Count(p => p.IsTimeCasa && p.Convertido);
+                jogo.PenaltisVisitante = penaltisDisputa.Count(p => !p.IsTimeCasa && p.Convertido);
+            }
+
+            await context.SaveChangesAsync(ct);
+
+            var gols = await context.Gols.CountAsync(g => g.JogoId == jogo.Id, ct);
+            _logger.LogInformation("[ApiFoot] Eventos que faltavam importados em {Casa} × {Vis} (jogo {Id}): {Gols} gols.",
+                fx.Teams.Home.Name, fx.Teams.Away.Name, jogo.Id, gols);
+
+            Log(context, cicloId, TipoLogEventos, "Importados",
+                competicaoNome: competicaoNome,
+                jogoDescricao: $"{jogo.Id}: {fx.Teams.Home.Name} × {fx.Teams.Away.Name}" +
+                               (jogo.Data is DateTime d ? $" ({d.ToLocalTime():dd/MM/yyyy})" : ""),
+                detalhes: $"Jogo sem nenhum evento gravado — {gols} gols e demais lances trazidos da api-football.");
+            return true;
         }
 
         /// <summary>
