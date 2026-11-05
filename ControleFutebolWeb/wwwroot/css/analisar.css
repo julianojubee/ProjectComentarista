@@ -2695,6 +2695,11 @@ html.an-transmissao-aberta, html.an-transmissao-aberta body { overflow: hidden; 
 .pr-salvar-limpar:focus-visible,
 .pr-salvar-ok:focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
 
+/* Digitando nas observações (logo acima da barra), a barra solta do pé da
+   janela e volta ao lugar dela, embaixo da caixa: texto grande nunca fica
+   por trás. Sticky -> static não muda o fluxo, então a página não pula. */
+.obs-box:focus-within + .pr-salvar { position: static; }
+
 /* Na transmissão a casca vira uma camada da janela: a barra fica de fora */
 html.an-transmissao-aberta .pr-salvar { display: none; }
 
