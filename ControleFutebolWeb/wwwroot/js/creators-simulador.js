@@ -1,4 +1,4 @@
-/* Simulador público (/creators/simulador).
+﻿/* Simulador público (/creators/simulador).
 
    Mesma tela da versão logada, com uma diferença de fundo: lá cada placar é
    gravado em SimulacoesJogoUsuario; aqui não há conta, então os palpites vivem
@@ -185,6 +185,7 @@
             .then(html => {
                 const tabela = document.getElementById('sim-tabela');
                 if (tabela) tabela.outerHTML = html;
+                moverCenarios();
                 atualizarContador();
                 if (mostrarAviso) aviso(texto || 'Tabela atualizada');
             })
@@ -203,6 +204,16 @@
         } else if (!simulado && tag) {
             tag.remove();
         }
+    }
+
+    // A resposta traz os cenários num <template> dentro de #sim-tabela; eles
+    // pertencem ao painel ao lado (#sim-cenarios).
+    function moverCenarios() {
+        const novo = document.querySelector('#sim-tabela template[data-cenarios]');
+        const painel = document.getElementById('sim-cenarios');
+        if (!novo) return;
+        if (painel) painel.replaceChildren(novo.content.cloneNode(true));
+        novo.remove();
     }
 
     function atualizarContador() {

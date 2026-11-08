@@ -158,6 +158,17 @@ namespace ControleFutebolWeb.Services
                 })
                 .ToList();
 
+            // Cenários de fim de campeonato: os palpites já contam como resultado e só o
+            // que sobrou sem placar é sorteado/limitado.
+            var emAberto = pendentes
+                .Where(j => !palpites.ContainsKey(j.Id))
+                .Select(j => (j.TimeCasaId, j.TimeVisitanteId))
+                .ToList();
+            vm.Cenarios = CenariosCampeonatoCalculator.Calcular(
+                tabelaSimulada, emAberto, realizados,
+                CenariosCampeonatoCalculator.MetasDaCompeticao(competicao, tabelaSimulada.Count),
+                criterios);
+
             vm.TotalPendentes = pendentes.Count;
             vm.TotalSimulados = pendentes.Count(j => palpites.ContainsKey(j.Id));
 

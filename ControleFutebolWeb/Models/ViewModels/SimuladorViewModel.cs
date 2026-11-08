@@ -25,6 +25,10 @@ namespace ControleFutebolWeb.Models.ViewModels
 
         public int TotalPendentes { get; set; }
         public int TotalSimulados { get; set; }
+
+        // Título, vagas e rebaixamento com os palpites contando como resultado:
+        // quem já garantiu, quem caiu, quem depende de si e a chance de cada um.
+        public ControleFutebolWeb.Helpers.CenariosCampeonato? Cenarios { get; set; }
     }
 
     /// <summary>Linha da tabela com a variação de posição causada pela simulação.</summary>

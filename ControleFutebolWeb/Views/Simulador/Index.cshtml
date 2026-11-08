@@ -1,4 +1,4 @@
-@model ControleFutebolWeb.Models.ViewModels.SimuladorViewModel
+﻿@model ControleFutebolWeb.Models.ViewModels.SimuladorViewModel
 @removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 
 @{
@@ -106,6 +106,7 @@
                     <h2>Classificação</h2>
                     <span>@Model.Competicao.Nome @Model.Temporada</span>
                 </header>
+                @{ ViewData["CenariosNoPainel"] = true; ViewData["CompeticaoId"] = Model.Competicao!.Id; }
                 <partial name="_TabelaSimulada" model="Model" />
             </section>
 
@@ -129,6 +130,12 @@
                 }
             </section>
         </div>
+        @if (Model.Cenarios != null && Model.Cenarios.Metas.Count > 0)
+        {
+            <section class="sim-painel sim-cen-painel" id="sim-cenarios">
+                <partial name="~/Views/Simulador/_Cenarios.cshtml" model="Model.Cenarios" />
+            </section>
+        }
     }
 </div>
 
