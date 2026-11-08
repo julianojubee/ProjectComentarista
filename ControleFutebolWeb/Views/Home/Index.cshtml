@@ -225,6 +225,10 @@
     .cf-search-dropdown {
         position: fixed;
         background: var(--p-2);
+        /* Os itens herdam a cor (.cf-home a { color: inherit }); sem isto
+           herdariam a do .cf-home, que no tema claro é escura, e o nome some
+           no fundo escuro do hero. */
+        color: var(--text);
         border: 1px solid var(--line);
         border-radius: 10px;
         box-shadow: 0 8px 24px rgba(0,0,0,.4);
@@ -286,7 +290,13 @@
     .cf-badge-competicao { background: rgba(212,165,32,0.18);  color: #eecb6c; }
 
     .cf-search-nome  { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cf-search-extra { font-size: 11px; color: var(--text-dim); }
+    .cf-search-extra {
+        font-size: 11px; color: var(--text-dim);
+        display: flex; align-items: center; gap: 6px;
+        max-width: 40%; flex-shrink: 0; white-space: nowrap;
+    }
+    .cf-search-extra > span { overflow: hidden; text-overflow: ellipsis; }
+    .cf-search-escudo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
     .cf-search-empty { padding: 14px; text-align: center; color: var(--text-dim); font-size: 13px; }
 
     /* ── Títulos de seção: texto comum em Condensed, sem caixa alta ─────── */
@@ -1157,7 +1167,8 @@
             const url   = esc((urls[item.tipo] || (() => '#'))(item.id));
             const nome  = esc(item.nome || '').replace(re, '<mark style="background:#d4a520;color:#141414;border-radius:2px;padding:0 1px">$1</mark>');
             const badge = `<span class="cf-search-badge ${esc(badgeClass[item.tipo] || '')}">${esc(item.tipo)}</span>`;
-            const extra = item.extra ? `<span class="cf-search-extra">${esc(item.extra)}</span>` : '';
+            const escudo = item.escudo ? `<img class="cf-search-escudo" src="${esc(item.escudo)}" alt="" onerror="this.remove()" />` : '';
+            const extra = item.extra || escudo ? `<span class="cf-search-extra">${escudo}<span>${esc(item.extra || '')}</span></span>` : '';
             return `<a href="${url}" class="cf-search-item">${avatarHtml(item)}${badge}<span class="cf-search-nome">${nome}</span>${extra}</a>`;
         }).join('');
 

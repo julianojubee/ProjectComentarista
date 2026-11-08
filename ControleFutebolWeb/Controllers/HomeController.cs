@@ -42,10 +42,15 @@ namespace ControleFutebolWeb.Controllers
 
             var jogadoresRaw = await _context.Jogadores
                 .Where(j => j.Nome != null && EF.Functions.ILike(j.Nome, $"%{q}%"))
-                .Select(j => new { j.Nome, j.Id, j.FotoUrl })
+                .Select(j => new { j.Nome, j.Id, j.FotoUrl, TimeNome = j.Time.Nome, TimeEscudo = j.Time.EscudoUrl })
                 .Take(5).ToListAsync();
+            // O escudo do clube ajuda a distinguir homônimos (vários "Alan" na base).
             var jogadores = jogadoresRaw
-                .Select(j => new { tipo = "Jogador", nome = j.Nome, id = j.Id, extra = (string?)null, imagem = Url.FotoSrc(j.FotoUrl) })
+                .Select(j => new
+                {
+                    tipo = "Jogador", nome = j.Nome, id = j.Id, extra = j.TimeNome, imagem = Url.FotoSrc(j.FotoUrl),
+                    escudo = string.IsNullOrEmpty(j.TimeEscudo) ? null : Url.FotoSrc(j.TimeEscudo)
+                })
                 .ToList();
 
             var competicoesRaw = await _context.Competicoes
