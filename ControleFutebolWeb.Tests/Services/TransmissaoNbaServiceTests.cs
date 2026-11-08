@@ -8,12 +8,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ControleFutebolWeb.Tests.Services
 {
     /// <summary>
-    /// Casamento dos jogos da ESPN com a grade do futnatv (/api/basquete). Os erros
+    /// Casamento dos jogos da ESPN com a grade do futnatv (/basquete/...). Os erros
     /// que importam aqui são silenciosos: buscar pelo dia errado (a rodada dos EUA em
     /// vez do dia de Brasília) ou exigir a ordem mandante x visitante, que o futnatv
     /// não segue — nos dois casos o canal só some da tela.
     ///
-    /// Os JSONs reproduzem a estrutura da API com jogos inventados.
+    /// Os JSONs reproduzem a grade embutida nas páginas do site, com jogos inventados.
+    /// O "hoje" do serviço fica fixo em 24/10: dia 21 é "/basquete/d-3" e 28 é "/basquete/d4".
     /// </summary>
     public class TransmissaoNbaServiceTests
     {
@@ -40,12 +41,15 @@ namespace ControleFutebolWeb.Tests.Services
             {
                 var url = request.RequestUri!.PathAndQuery;
                 Pedidos.Add(url);
-                var corpo = url.Contains("2026-10-21") ? Dia21
-                          : url.Contains("2026-10-28") ? Dia28
+                var corpo = url == "/basquete/d-3" ? Dia21
+                          : url == "/basquete/d4" ? Dia28
                           : """{"schedule":[]}""";
+                var html = $"""
+                    <html><head><script id="futnatv-initial-schedule">window.__FUTNATV_INITIAL_SCHEDULE__={"{"}"sport":"basquete","dateKey":"x","payload":{corpo}{"}"};</script></head></html>
+                    """;
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(corpo, Encoding.UTF8, "application/json"),
+                    Content = new StringContent(html, Encoding.UTF8, "text/html"),
                 });
             }
         }
@@ -53,7 +57,10 @@ namespace ControleFutebolWeb.Tests.Services
         private static (TransmissaoNbaService Servico, FutnatvFalso Http) Criar()
         {
             var http = new FutnatvFalso();
-            var futnatv = new FutnatvService(new HttpClient(http), NullLogger<FutnatvService>.Instance);
+            var futnatv = new FutnatvService(new HttpClient(http), NullLogger<FutnatvService>.Instance)
+            {
+                Hoje = () => new DateOnly(2026, 10, 24),
+            };
             var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 1_000_000 });
             return (new TransmissaoNbaService(futnatv, cache), http);
         }
@@ -88,7 +95,7 @@ namespace ControleFutebolWeb.Tests.Services
 
             var canais = await servico.CanaisAsync(new[] { jogo });
 
-            Assert.Contains(http.Pedidos, p => p.Contains("api/basquete?data=2026-10-28"));
+            Assert.Contains(http.Pedidos, p => p == "/basquete/d4");
             Assert.Equal(new[] { "ESPN 2", "Disney+" }, canais["2"]);
         }
 
