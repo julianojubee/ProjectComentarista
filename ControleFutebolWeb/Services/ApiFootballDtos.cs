@@ -40,6 +40,12 @@ namespace ControleFutebolWeb.Services
 
         [JsonPropertyName("statistics")]
         public List<AfTeamStatistics> Statistics { get; set; } = new();
+
+        // Não vem da API: marcado por ApiFootballService.CorrigirTimesTrocadosAsync quando
+        // a identidade dos times foi desfeita aqui. Diz a quem grava o jogo que o lado de
+        // cada dado já estava certo — só os times estavam com o rótulo trocado.
+        [JsonIgnore]
+        public bool TimesTrocadosCorrigidos { get; set; }
     }
 
     // ── Estatísticas da partida (posse, finalizações, etc.) ──────────────────
