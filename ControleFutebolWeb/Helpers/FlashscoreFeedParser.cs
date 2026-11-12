@@ -87,8 +87,14 @@ namespace ControleFutebolWeb.Helpers
         /// lado BENEFICIADO — a autora é do time adversário.
         /// </param>
         /// <param name="Minuto">Minuto sem acréscimo ("90+6'" → 90); na disputa de pênaltis, a ordem da cobrança.</param>
+        /// <param name="NomeDoPerfil">
+        /// Nome tirado do link do perfil ("/jogador/soledad-jaimes/h2lCbrAJ/" → "soledad jaimes").
+        /// A súmula às vezes traz só o primeiro nome ("Soledad"), que não casa com o
+        /// cadastro abreviado da api-football ("S. Jaimes"); o link traz o nome completo.
+        /// </param>
         public record Lance(
-            TipoLance Tipo, bool LadoCasa, int Minuto, string? IdJogador, string Nome, bool DisputaPenaltis);
+            TipoLance Tipo, bool LadoCasa, int Minuto, string? IdJogador, string Nome, bool DisputaPenaltis,
+            string? NomeDoPerfil = null);
 
         // IE: código do lance. 5 ("Pênalti marcado") é a marcação da penalidade e fica
         // de fora — o gol ou o erro vem no código seguinte do mesmo registro.
@@ -120,7 +126,7 @@ namespace ControleFutebolWeb.Helpers
                 var minuto = MinutoDe(Valor(registro, "IB"));
 
                 // Um registro pode trazer mais de um lance: cada IE inicia um.
-                string? codigo = null, nome = null, id = null;
+                string? codigo = null, nome = null, id = null, perfil = null;
                 void Fechar()
                 {
                     if (codigo == null) return;
@@ -137,7 +143,7 @@ namespace ControleFutebolWeb.Helpers
                     };
 
                     if (tipo != null && !string.IsNullOrWhiteSpace(nome))
-                        lances.Add(new Lance(tipo.Value, lado == "1", minuto, id, nome.Trim(), disputa));
+                        lances.Add(new Lance(tipo.Value, lado == "1", minuto, id, nome.Trim(), disputa, perfil));
                 }
 
                 foreach (var (chave, valor) in registro)
@@ -146,10 +152,13 @@ namespace ControleFutebolWeb.Helpers
                     {
                         case "IE":
                             Fechar();
-                            codigo = valor; nome = null; id = null;
+                            codigo = valor; nome = null; id = null; perfil = null;
                             break;
                         case "IF":
                             nome ??= valor;
+                            break;
+                        case "IU":
+                            perfil ??= NomeDoLink(valor);
                             break;
                         case "IM":
                             id ??= string.IsNullOrWhiteSpace(valor) ? null : valor;
@@ -160,6 +169,15 @@ namespace ControleFutebolWeb.Helpers
             }
 
             return lances;
+        }
+
+        /// <summary>"/jogador/soledad-jaimes/h2lCbrAJ/" → "soledad jaimes". Sem acento: o slug não tem.</summary>
+        internal static string? NomeDoLink(string? link)
+        {
+            var m = Regex.Match(link ?? "", @"/jogador/([a-z0-9-]+)/");
+            if (!m.Success) return null;
+            var nome = m.Groups[1].Value.Replace('-', ' ').Trim();
+            return nome.Length == 0 ? null : nome;
         }
 
         private static int MinutoDe(string? texto)

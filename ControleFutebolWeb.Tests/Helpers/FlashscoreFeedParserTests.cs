@@ -66,14 +66,32 @@ namespace ControleFutebolWeb.Tests.Helpers
 
             Assert.Equal(5, lances.Count);
 
-            Assert.Equal(new Lance(TipoLance.Gol, false, 10, "xpCVpM6M", "Jissele", false), lances[0]);
-            Assert.Equal(new Lance(TipoLance.Gol, true, 16, "n9WdwFjH", "Ariel", false), lances[1]);
+            Assert.Equal(new Lance(TipoLance.Gol, false, 10, "xpCVpM6M", "Jissele", false, "jissele"), lances[0]);
+            Assert.Equal(new Lance(TipoLance.Gol, true, 16, "n9WdwFjH", "Ariel", false, "ariel"), lances[1]);
             Assert.Equal(TipoLance.GolContra, lances[2].Tipo);
             Assert.Equal(TipoLance.CartaoAmarelo, lances[3].Tipo);
+            Assert.Null(lances[3].NomeDoPerfil); // lance sem link do perfil
 
             // "Pênalti marcado" (IE 5) é a marcação e fica de fora; o gol vem no IE 10,
             // e o acréscimo some do minuto.
-            Assert.Equal(new Lance(TipoLance.GolPenalti, false, 90, "jqtwdfam", "Baiana", false), lances[4]);
+            Assert.Equal(new Lance(TipoLance.GolPenalti, false, 90, "jqtwdfam", "Baiana", false, "yolanda"), lances[4]);
+        }
+
+        [Fact]
+        public void LerLances_NomeDoPerfilCasaComCadastroAbreviado()
+        {
+            // Flamengo 1×3 Internacional, final da Copa do Brasil Feminina: a súmula diz
+            // só "Soledad"; o cadastro (api-football) é "S. Jaimes". O link do perfil
+            // tem o nome completo, e é ele que casa.
+            const string feed =
+                "III÷0KdFkC3l¬IA÷2¬IB÷81'¬IE÷3¬INX÷1¬IOX÷3¬IF÷Soledad¬IU÷/jogador/soledad-jaimes/h2lCbrAJ/¬ICT÷¬IK÷Gol¬IM÷h2lCbrAJ¬~";
+
+            var gol = LerLances(feed).Single();
+
+            Assert.Equal("Soledad", gol.Nome);
+            Assert.Equal("soledad jaimes", gol.NomeDoPerfil);
+            Assert.False(NomeJogadorHelper.Corresponde("S. Jaimes", gol.Nome));
+            Assert.True(NomeJogadorHelper.Corresponde("S. Jaimes", gol.NomeDoPerfil!));
         }
 
         [Fact]

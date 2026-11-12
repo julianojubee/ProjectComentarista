@@ -133,8 +133,11 @@ namespace ControleFutebolWeb.Services
 
             // Quem é do Flashscore: as jogadoras cadastradas a partir de lá guardam o id
             // em Observacoes ("Importada do Flashscore (id xpCVpM6M)"); as demais casam
-            // pelo nome, como na FIFA. Ninguém é criado aqui — o lance traz só o nome
-            // abreviado ("Lodi A."), e cadastrar a partir dele duplicaria jogadora.
+            // pelo nome, como na FIFA — primeiro o da súmula, depois o do link do perfil,
+            // que é o nome completo quando a súmula traz só o primeiro ("Soledad" ×
+            // "S. Jaimes" no cadastro da api-football). Ninguém é criado aqui — o lance
+            // traz só o nome abreviado ("Lodi A."), e cadastrar a partir dele duplicaria
+            // jogadora.
             Jogador? Resolver(Lance lance, bool ehCasa)
             {
                 var elenco = elencos[ehCasa];
@@ -142,6 +145,8 @@ namespace ControleFutebolWeb.Services
                     : elenco.FirstOrDefault(j => j.Observacoes != null &&
                         j.Observacoes.Contains($"(id {lance.IdJogador})", StringComparison.Ordinal));
                 achado ??= EspnEscalacaoService.Casar(elenco, lance.Nome, null)?.Jogador;
+                if (achado == null && lance.NomeDoPerfil != null)
+                    achado = EspnEscalacaoService.Casar(elenco, lance.NomeDoPerfil, null)?.Jogador;
 
                 if (achado == null) naoResolvidos.Add(lance.Nome);
                 return achado;
