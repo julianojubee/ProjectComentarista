@@ -1495,8 +1495,18 @@ namespace ControleFutebolWeb.Controllers
         // Re-busca a escalação do Transfermarkt, apaga os dados anteriores e reimporta
         // com o algoritmo de normalização dinâmica (corrige posições erradas de imports antigos).
         [HttpPost]
-        public IActionResult ReimportarEscalacao(int id)
+        public async Task<IActionResult> ReimportarEscalacao(int id, CancellationToken ct)
         {
+            // Jogo que veio do Flashscore (Paulistão Feminino): nenhuma das fontes abaixo
+            // tem a partida — a api-football recusa o link e FotMob/ESPN se guiam pela
+            // liga da api-football, que a competição não tem. O caminho é o do próprio
+            // Flashscore, e é rápido (três feeds), então roda aqui mesmo e a mensagem
+            // já sai com o resultado.
+            var link = await _context.Jogos.Where(j => j.Id == id)
+                .Select(j => j.LinkDetalhes).FirstOrDefaultAsync(ct);
+            if (FlashscoreService.IdDaPartida(link) != null)
+                return await ReimportarDoFlashscoreAsync(id, ct);
+
             // Captura o usuário ANTES do background — User não existe na thread do Task.Run.
             var uid = _userManager.GetUserId(User);
 
@@ -1578,6 +1588,30 @@ namespace ControleFutebolWeb.Controllers
 
             TempData["Mensagem"] = "⏳ Re-importação iniciada em background. Se a API não tiver a escalação, "
                                  + "o sistema tenta o FotMob e depois a ESPN sozinho. Aguarde ~1 minuto e recarregue a página.";
+            return RedirectToAction("Analisar", new { id });
+        }
+
+        private async Task<IActionResult> ReimportarDoFlashscoreAsync(int id, CancellationToken ct)
+        {
+            var flashscore = HttpContext.RequestServices.GetRequiredService<FlashscoreService>();
+            ResultadoFlashscore r;
+            try
+            {
+                r = await flashscore.ImportarAsync(_context, id, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[ReimportarEscalacao] Jogo {Id}: erro no Flashscore", id);
+                r = new ResultadoFlashscore(false, "Erro ao buscar os dados no Flashscore: " + ex.Message);
+            }
+
+            await LogFonteExterna.RegistrarAsync(_context, LogFonteExterna.TipoFlashscore,
+                "Reimportação", r.Ok, await JogoParaLogAsync(_context, id), r.Mensagem, ct);
+
+            _logger.LogInformation("[ReimportarEscalacao] Jogo {Id} › Flashscore: {Ok} — {Msg}", id, r.Ok, r.Mensagem);
+
+            TempData["Mensagem"] = (r.Ok ? "✅ " : "⚠️ ") + r.Mensagem;
+            if (!r.Ok) TempData["MensagemTipo"] = "erro";
             return RedirectToAction("Analisar", new { id });
         }
 

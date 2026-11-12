@@ -23,6 +23,7 @@ namespace ControleFutebolWeb.Services
         public const string TipoFotMob = "FotMob";
         public const string TipoFifa = "FIFA";
         public const string TipoOgol = "ogol";
+        public const string TipoFlashscore = "Flashscore";
 
         /// <summary>
         /// Uma linha por tentativa. Salva na hora (e não junto com a importação) para
