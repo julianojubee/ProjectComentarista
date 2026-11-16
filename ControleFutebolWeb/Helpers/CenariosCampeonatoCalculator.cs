@@ -92,6 +92,7 @@ namespace ControleFutebolWeb.Helpers
 
             int topo = competicao?.ZonaTopoVagas ?? 0;
             int topo2 = competicao?.ZonaTopo2Vagas ?? 0;
+            int topo3 = competicao?.ZonaTopo3Vagas ?? 0;
             int playoff = competicao?.ZonaPlayoffVagas ?? 0;
             int rebaix = competicao?.ZonaRebaixamentoVagas ?? 0;
 
@@ -100,6 +101,10 @@ namespace ControleFutebolWeb.Helpers
 
             if (topo2 > 0 && topo + topo2 < totalTimes)
                 metas.Add(new MetaCenario("TOPO2", competicao!.ZonaTopo2Rotulo ?? $"G{topo + topo2}", topo + topo2, false));
+
+            var g3 = topo + topo2 + topo3;
+            if (topo3 > 0 && g3 < totalTimes)
+                metas.Add(new MetaCenario("TOPO3", competicao!.ZonaTopo3Rotulo ?? $"G{g3}", g3, false));
 
             if (playoff > 0 && totalTimes - rebaix - playoff >= 1)
                 metas.Add(new MetaCenario("PLAYOFF", "Playoff", totalTimes - rebaix - playoff, true));
@@ -439,11 +444,16 @@ namespace ControleFutebolWeb.Helpers
 
                 if (!meta.Ruim)
                 {
-                    // A segunda zona é "até o G(topo+topo2)": quem já garantiu a principal
-                    // também está dentro dela, mas não vai disputá-la (na Série B, quem subiu
-                    // direto não joga o playoff de acesso) — sai da frase.
-                    if (meta.Codigo == "TOPO2" && c.Metas.Any(m => m.Codigo == "TOPO"))
-                        garantidos = garantidos.Where(t => t.Metas["TOPO"].Status != StatusCenario.Garantido).ToList();
+                    // A segunda e a terceira zona são cumulativas ("até o G6", "até o G12"):
+                    // quem já garantiu a zona de cima também está dentro delas, mas não vai
+                    // para lá (na Série B quem subiu direto não joga o playoff; no Brasileirão
+                    // quem tem Libertadores não vai à Sul-Americana) — sai da frase.
+                    if (meta.Codigo is "TOPO2" or "TOPO3")
+                    {
+                        var acima = c.Metas.TakeWhile(m => m != meta).LastOrDefault(m => !m.Ruim);
+                        if (acima != null)
+                            garantidos = garantidos.Where(t => t.Metas[acima.Codigo].Status != StatusCenario.Garantido).ToList();
+                    }
                     if (garantidos.Count > 0)
                         lista.Add(new(meta.Rotulo, "ok", $"Já garantidos ({meta.Rotulo}): {Juntar(garantidos.Select(Nome))}."));
                     foreach (var a in abertos.Where(a => a.Cm.Probabilidade >= 0.01 && RetaFinal(a.Time)).OrderBy(a => a.Time.Posicao).Take(8))

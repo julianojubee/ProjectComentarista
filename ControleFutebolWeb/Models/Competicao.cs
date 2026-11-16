@@ -63,6 +63,10 @@ namespace ControleFutebolWeb.Models
         public int? ZonaTopo2Vagas { get; set; }
         public string? ZonaTopo2Rotulo { get; set; }
 
+        /// <summary>Terceira faixa, abaixo da segunda (ex.: Brasileirão 4 Libertadores, 2 Pré-Libertadores, 6 Sul-Americana).</summary>
+        public int? ZonaTopo3Vagas { get; set; }
+        public string? ZonaTopo3Rotulo { get; set; }
+
         /// <summary>Posições que disputam playoff de rebaixamento, logo acima da zona de queda.</summary>
         public int? ZonaPlayoffVagas { get; set; }
 

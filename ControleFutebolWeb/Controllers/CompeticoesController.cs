@@ -978,7 +978,7 @@ namespace ControleFutebolWeb.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id,
             [Bind("Id,Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket,IdApi," +
-                  "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
+                  "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaTopo3Vagas,ZonaTopo3Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
             List<string>? criterios = null)
         {
             if (id != competicao.Id) return NotFound();
@@ -1018,6 +1018,8 @@ namespace ControleFutebolWeb.Controllers
             existente.ZonaTopoRotulo = Rotulo(competicao.ZonaTopoRotulo);
             existente.ZonaTopo2Vagas = Vagas(competicao.ZonaTopo2Vagas);
             existente.ZonaTopo2Rotulo = Rotulo(competicao.ZonaTopo2Rotulo);
+            existente.ZonaTopo3Vagas = Vagas(competicao.ZonaTopo3Vagas);
+            existente.ZonaTopo3Rotulo = Rotulo(competicao.ZonaTopo3Rotulo);
             existente.ZonaPlayoffVagas = Vagas(competicao.ZonaPlayoffVagas);
             existente.ZonaRebaixamentoVagas = Vagas(competicao.ZonaRebaixamentoVagas);
 

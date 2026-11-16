@@ -1314,6 +1314,14 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("zonatopo2vagas");
 
+                    b.Property<string>("ZonaTopo3Rotulo")
+                        .HasColumnType("text")
+                        .HasColumnName("zonatopo3rotulo");
+
+                    b.Property<int?>("ZonaTopo3Vagas")
+                        .HasColumnType("integer")
+                        .HasColumnName("zonatopo3vagas");
+
                     b.Property<string>("ZonaTopoRotulo")
                         .HasColumnType("text")
                         .HasColumnName("zonatoporotulo");

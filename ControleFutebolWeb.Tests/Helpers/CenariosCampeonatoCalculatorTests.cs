@@ -121,6 +121,25 @@ namespace ControleFutebolWeb.Tests.Helpers
         }
 
         [Fact]
+        public void TerceiraZona_ViraMetaENaoListaQuemJaTemASegunda()
+        {
+            // Brasileirão em miniatura: 1 Libertadores, 1 Pré-Libertadores, 2 Sul-Americana.
+            var metas = CenariosCampeonatoCalculator.MetasDaCompeticao(new Competicao
+            {
+                ZonaTopoVagas = 1, ZonaTopoRotulo = "Libertadores",
+                ZonaTopo2Vagas = 1, ZonaTopo2Rotulo = "Pré-Libertadores",
+                ZonaTopo3Vagas = 2, ZonaTopo3Rotulo = "Sul-Americana",
+                ZonaRebaixamentoVagas = 1,
+            }, 6);
+            Assert.Equal(new[] { "TITULO", "TOPO2", "TOPO3", "REBAIX" }, metas.Select(m => m.Codigo));
+            Assert.Equal(4, metas.Single(m => m.Codigo == "TOPO3").PosicaoLimite);
+
+            var r = CenariosCampeonatoCalculator.Calcular(Tabela(), new List<(int, int)>(), new List<Jogo>(), metas);
+            Assert.Contains(r.Destaques, d => d.Texto == "Já garantidos (Pré-Libertadores): Vice.");
+            Assert.Contains(r.Destaques, d => d.Texto == "Já garantidos (Sul-Americana): Meio e Inter.");
+        }
+
+        [Fact]
         public void Probabilidades_SomamOsLugaresDaFaixa()
         {
             var jogos = new List<(int, int)> { (4, 5), (5, 6), (6, 4), (1, 2), (2, 3), (3, 1) };
