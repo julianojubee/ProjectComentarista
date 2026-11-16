@@ -104,6 +104,23 @@ namespace ControleFutebolWeb.Tests.Helpers
         }
 
         [Fact]
+        public void SegundaZona_NaoListaQuemJaGarantiuAPrincipal()
+        {
+            // Formato da Série B em miniatura: 1º acesso direto, 2º–3º playoff de acesso.
+            var metas = CenariosCampeonatoCalculator.MetasDaCompeticao(new Competicao
+            {
+                ZonaTopoVagas = 2, ZonaTopoRotulo = "Acesso direto",
+                ZonaTopo2Vagas = 2, ZonaTopo2Rotulo = "Playoff de acesso",
+                ZonaRebaixamentoVagas = 1,
+            }, 6);
+            var r = CenariosCampeonatoCalculator.Calcular(Tabela(), new List<(int, int)>(), new List<Jogo>(), metas);
+
+            var frase = Assert.Single(r.Destaques, d => d.Meta == "Playoff de acesso" && d.Texto.StartsWith("Já garantidos")).Texto;
+            Assert.Equal("Já garantidos (Playoff de acesso): Meio e Inter.", frase);
+            Assert.Contains(r.Destaques, d => d.Texto == "Já garantidos (Acesso direto): Líder e Vice.");
+        }
+
+        [Fact]
         public void Probabilidades_SomamOsLugaresDaFaixa()
         {
             var jogos = new List<(int, int)> { (4, 5), (5, 6), (6, 4), (1, 2), (2, 3), (3, 1) };

@@ -439,6 +439,11 @@ namespace ControleFutebolWeb.Helpers
 
                 if (!meta.Ruim)
                 {
+                    // A segunda zona é "até o G(topo+topo2)": quem já garantiu a principal
+                    // também está dentro dela, mas não vai disputá-la (na Série B, quem subiu
+                    // direto não joga o playoff de acesso) — sai da frase.
+                    if (meta.Codigo == "TOPO2" && c.Metas.Any(m => m.Codigo == "TOPO"))
+                        garantidos = garantidos.Where(t => t.Metas["TOPO"].Status != StatusCenario.Garantido).ToList();
                     if (garantidos.Count > 0)
                         lista.Add(new(meta.Rotulo, "ok", $"Já garantidos ({meta.Rotulo}): {Juntar(garantidos.Select(Nome))}."));
                     foreach (var a in abertos.Where(a => a.Cm.Probabilidade >= 0.01 && RetaFinal(a.Time)).OrderBy(a => a.Time.Posicao).Take(8))
