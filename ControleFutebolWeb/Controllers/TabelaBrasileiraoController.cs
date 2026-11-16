@@ -58,6 +58,10 @@ namespace ControleFutebolWeb.Controllers
             ViewBag.Temporada = temporadaSel;
             ViewBag.TemporadasDisponiveis = temporadasDisponiveis;
 
+            // Zonas da tabela vêm do cadastro (Competicoes/Edit): as vagas mudam de um ano
+            // para o outro (G5, G6… até G9 conforme as copas) e não podem ficar fixas na view.
+            ViewBag.ZonasBrasileirao = _context.Competicoes.AsNoTracking().FirstOrDefault(c => c.Id == 1);
+
             // Jogos realizados (com placar)
             var jogos = todosJogos
                 .Where(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue)
