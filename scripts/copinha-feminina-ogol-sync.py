@@ -29,7 +29,9 @@ O SQL gerado pode ser rodado quantas vezes quiser:
   5. escalação dos mesmos jogos (titulares nos slots da formação, reservas no banco),
      gravada como a escalação compartilhada do jogo. É dela que o botão "Última
      escalação" da análise do próximo jogo puxa o XI. Não passa por cima de uma
-     escalação compartilhada vinda de outra fonte nem da análise de ninguém.
+     escalação compartilhada vinda de outra fonte nem da análise de ninguém;
+  6. número da camisa de cada jogadora que entrou na súmula: o usado na Copinha
+     (jogo mais recente) substitui o do cadastro.
 
 Só usa a biblioteca padrão do Python.
 """
@@ -564,7 +566,29 @@ from og_esc e
 join og_esc_lado l on l.link = e.link and l.lado_casa = e.lado_casa
 cross join lateral (select id from jogadores where observacoes = e.obs order by id limit 1) x
 where not e.titular
-  and not exists (select 1 from og_xi t where t.jogoid = l.jogoid and t.lado_casa = l.lado_casa and t.jogadorid = x.id);""")
+  and not exists (select 1 from og_xi t where t.jogoid = l.jogoid and t.lado_casa = l.lado_casa and t.jogadorid = x.id);
+
+-- 6. Camisa: o número que a jogadora usou na Copinha vale mais que o do elenco do
+-- ogol (que muitas vezes vem "-" ou é de outra competição). Vale o jogo mais recente
+-- entre os lidos agora. A companheira de time que tinha esse número no cadastro e
+-- não o usou na Copinha fica sem número, para a tela de escalação não mostrar duas
+-- camisas iguais no mesmo time.
+create temp table og_camisa on commit drop as
+select distinct on (x.id) x.id as jogadorid, x.timeid, e.camisa
+from og_esc e
+join jogos j on j.linkdetalhes = e.link
+join jogadores x on x.observacoes = e.obs
+where e.camisa is not null
+order by x.id, j.data desc;
+
+update jogadores y set numerocamisa = null, dtalt = now()
+from og_camisa c
+where y.timeid = c.timeid and y.numerocamisa = c.camisa and y.id <> c.jogadorid
+  and not exists (select 1 from og_camisa c2 where c2.jogadorid = y.id);
+
+update jogadores y set numerocamisa = c.camisa, dtalt = now()
+from og_camisa c
+where y.id = c.jogadorid and y.numerocamisa is distinct from c.camisa;""")
 
     print(f"""
 -- Conferência

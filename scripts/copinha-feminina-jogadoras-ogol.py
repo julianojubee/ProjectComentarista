@@ -11,7 +11,8 @@ O que vai para cada jogadora: nome, posição (seção do elenco), número da ca
 nacionalidade (pelo nome do país, quando ele existe em nacionalidades) e foto.
 O ogol só mostra a idade, então a data de nascimento fica vazia.
 Chave: observacoes = 'Importada do ogol (id <id da jogadora>)'. Rodar de novo não
-duplica ninguém; só cria quem entrou no elenco depois, e atualiza número e foto.
+duplica ninguém; só cria quem entrou no elenco depois, atualiza a foto e preenche o
+número de quem está sem (o número usado na Copinha, que o sync grava, prevalece).
 O elenco é o da temporada inteira das categorias sub-20 (estadual incluído), não
 só a inscrição da Copinha.
 """
@@ -140,11 +141,17 @@ from og_jog o
 left join lateral (select id from nacionalidades where nome = o.pais order by id limit 1) n on true
 where not exists (select 1 from jogadores j where j.observacoes = o.obs);
 
--- Quem já existe: número e foto do ogol (a posição pode ter sido ajustada à mão)
-update jogadores j set numerocamisa = o.numero, fotourl = coalesce(o.foto, j.fotourl), dtalt = now()
+-- Quem já existe: foto do ogol, e o número do elenco só para quem está sem. O número
+-- que vale é o usado na Copinha, gravado pelo copinha-feminina-ogol-sync.py; o do
+-- elenco é de qualquer competição da temporada e não passa por cima dele. A posição
+-- pode ter sido ajustada à mão e não é tocada.
+update jogadores j set numerocamisa = coalesce(j.numerocamisa, o.numero),
+                       fotourl = coalesce(o.foto, j.fotourl), dtalt = now()
 from og_jog o
 where j.observacoes = o.obs
-  and (j.numerocamisa is distinct from o.numero or (o.foto is not null and j.fotourl is distinct from o.foto));
+  and ((j.numerocamisa is null and o.numero is not null and not exists (
+            select 1 from jogadores k where k.timeid = j.timeid and k.numerocamisa = o.numero))
+       or (o.foto is not null and j.fotourl is distinct from o.foto));
 
 -- Conferência
 select t.nome as time, count(*) as jogadoras,
