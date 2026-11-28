@@ -113,7 +113,15 @@
                         @foreach (var item in m.Itens)
                         {
                             pos++;
-                            Linha(pos, item.Jogador, Url.Action("Estatisticas", "Jogadores", new { id = item.Jogador.Id })!, item.Valor.ToString(), null, null);
+                            if (item.Percentual is double pctV)
+                            {
+                                Linha(pos, item.Jogador, Url.Action("Estatisticas", "Jogadores", new { id = item.Jogador.Id })!,
+                                    $"{pctV:0.#}%", $"{item.Valor}V em {item.Partidas}J", pctV);
+                            }
+                            else
+                            {
+                                Linha(pos, item.Jogador, Url.Action("Estatisticas", "Jogadores", new { id = item.Jogador.Id })!, item.Valor.ToString(), null, null);
+                            }
                         }
                     </ol>
                 }

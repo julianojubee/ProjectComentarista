@@ -302,7 +302,7 @@ namespace ControleFutebolWeb.Services
             };
 
             PreencherEstatisticasJogadores(vm, gols, assistencias, cartoes, estatisticasJogadores,
-                estatisticasParaRankings, jogos, minJogosEstat, baseEstatistica);
+                estatisticasParaRankings, jogos, minJogosEstat, baseEstatistica, ladoPorJogadorJogo);
 
             // Rankings por posição (usa ranking completo, sem limite de 20)
             var rankingCompleto = CalcularRankingMisto(notas, estatisticasJogadores, resultadoPorJogoTime, jogos, int.MaxValue, usuarioId, ladoPorJogadorJogo, minPartidas: minJogosEstat, contextos: contextosNota, calculadoraNota: calculadoraNota);
@@ -1052,10 +1052,13 @@ namespace ControleFutebolWeb.Services
                 .Where(e => jogoIds.Contains(e.JogoId) && e.Minutos != null && e.Minutos > 0)
                 .ToListAsync();
 
+            // Lado de cada jogador em cada jogo: serve ao recorte de mando e à
+            // % de vitórias do card "Melhores jogadores".
+            var lados = await LadoJogadorHelper.CarregarAsync(_context, jogoIds, usuarioId);
+
             var estatisticasParaRankings = estatisticasJogadores;
             if (mando != MandoJogador.Todos)
             {
-                var lados = await LadoJogadorHelper.CarregarAsync(_context, jogoIds, usuarioId);
                 estatisticasParaRankings = estatisticasJogadores
                     .Where(e => lados.TryGetValue((e.JogadorId, e.JogoId), out var atuacao)
                              && atuacao.IsTimeCasa == (mando == MandoJogador.Casa))
@@ -1076,7 +1079,7 @@ namespace ControleFutebolWeb.Services
             };
 
             PreencherEstatisticasJogadores(vm, gols, assistencias, cartoes, estatisticasJogadores,
-                estatisticasParaRankings, jogos, minJogosEstat, baseEstatistica);
+                estatisticasParaRankings, jogos, minJogosEstat, baseEstatistica, lados);
             return vm;
         }
 
@@ -1088,7 +1091,8 @@ namespace ControleFutebolWeb.Services
             List<Gol> gols, List<Assistencia> assistencias, List<Cartao> cartoes,
             List<EstatisticaJogador> estatisticasJogadores,
             List<EstatisticaJogador> estatisticasParaRankings,
-            List<Jogo> jogos, int minJogosEstat, BaseEstatistica baseEstatistica)
+            List<Jogo> jogos, int minJogosEstat, BaseEstatistica baseEstatistica,
+            IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados)
         {
             vm.RankImpedimentos       = RankEstatJogador(estatisticasParaRankings, e => e.Offsides, minPartidas: minJogosEstat, baseCalculo: baseEstatistica);
             vm.RankFinalizacoesNoGol  = RankEstatJogador(estatisticasParaRankings, e => e.FinalizacoesNoGol, minPartidas: minJogosEstat, baseCalculo: baseEstatistica);
@@ -1103,6 +1107,10 @@ namespace ControleFutebolWeb.Services
             vm.RankVezesCapitao       = RankEstatJogador(estatisticasParaRankings, e => e.Capitao ? 1 : 0, minPartidas: minJogosEstat, ordenarPorTotal: true);
 
             vm.MelhoresJogadores = CalcularMelhoresJogadores(gols, assistencias, cartoes, estatisticasJogadores, top: 50);
+
+            var vitorias = CalcularPctVitorias(estatisticasJogadores, jogos, lados, minJogosEstat, top: 50);
+            if (vitorias.Itens.Any())
+                vm.MelhoresJogadores.Insert(Math.Min(3, vm.MelhoresJogadores.Count), vitorias);
             vm.RecordesEmUmJogo  = CalcularRecordesEmUmJogo(gols, assistencias, estatisticasJogadores, jogos, top: 10);
         }
 
@@ -1154,6 +1162,64 @@ namespace ControleFutebolWeb.Services
             };
 
             return metricas.Where(m => m.Itens.Any()).ToList();
+        }
+
+        // ── "% de vitórias" ─────────────────────────────────────────────────────
+        // Dos jogos em que o jogador entrou em campo (minutos > 0), em quantos o
+        // time dele venceu. O lado vem da escalação da época; sem ela, do clube do
+        // cadastro (LadoJogadorHelper.EhDoTimeDaCasa).
+        //
+        // Piso de jogos: sem ele quem entrou uma vez e ganhou lidera com 100%.
+        // Exige pelo menos 40% dos jogos de quem mais jogou (mínimo 3), além do
+        // filtro de mínimo de jogos da tela.
+        private static MelhoresJogadoresMetrica CalcularPctVitorias(
+            List<EstatisticaJogador> estatisticas, List<Jogo> jogos,
+            IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados,
+            int minJogos, int top)
+        {
+            var jogosPorId = jogos.ToDictionary(j => j.Id);
+
+            var porJogador = estatisticas
+                .Where(e => e.Jogador != null && jogosPorId.ContainsKey(e.JogoId))
+                .GroupBy(e => e.JogadorId)
+                .Select(g =>
+                {
+                    var partidas = g.DistinctBy(e => e.JogoId).ToList();
+                    var vitorias = partidas.Count(e =>
+                    {
+                        var jogo = jogosPorId[e.JogoId];
+                        var casa = LadoJogadorHelper.EhDoTimeDaCasa(e.Jogador, jogo, lados);
+                        var (pro, contra) = casa
+                            ? (jogo.PlacarCasa, jogo.PlacarVisitante)
+                            : (jogo.PlacarVisitante, jogo.PlacarCasa);
+                        return pro > contra;
+                    });
+                    return (Jogador: g.First().Jogador!, Partidas: partidas.Count, Vitorias: vitorias);
+                })
+                .ToList();
+
+            var maisJogos = porJogador.Count > 0 ? porJogador.Max(x => x.Partidas) : 0;
+            var piso = Math.Max(Math.Max(minJogos, 3), (int)Math.Ceiling(maisJogos * 0.4));
+
+            return new MelhoresJogadoresMetrica
+            {
+                Chave = "vitorias",
+                Nome = "% de vitórias",
+                Itens = porJogador
+                    .Where(x => x.Partidas >= piso && x.Vitorias > 0)
+                    .Select(x => new MelhorJogadorItem
+                    {
+                        Jogador = x.Jogador,
+                        Partidas = x.Partidas,
+                        Valor = x.Vitorias,
+                        Percentual = Math.Round(100.0 * x.Vitorias / x.Partidas, 1),
+                    })
+                    .OrderByDescending(i => i.Percentual)
+                    .ThenByDescending(i => i.Partidas)
+                    .ThenBy(i => i.Jogador.Nome)
+                    .Take(top)
+                    .ToList(),
+            };
         }
 
         // ── "Recordes em um jogo" ───────────────────────────────────────────────
