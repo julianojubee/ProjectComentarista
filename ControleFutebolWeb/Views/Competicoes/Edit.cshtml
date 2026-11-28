@@ -22,6 +22,11 @@
 
 <h2>Editar Competição</h2>
 
+@if (ViewBag.ReturnUrl is string voltarEdit)
+{
+    <p><a href="@voltarEdit">← Voltar para a competição</a></p>
+}
+
 @if (TempData["Sucesso"] != null)
 {
     <div class="alert alert-success">@TempData["Sucesso"]</div>
@@ -29,6 +34,7 @@
 
 <form asp-action="Edit" asp-controller="Competicoes" asp-route-id="@Model.Id" method="post">
     <input type="hidden" asp-for="Id" />
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
     <div class="form-group">
         <label asp-for="Nome"></label>
         <input asp-for="Nome" class="form-control" />
@@ -179,6 +185,7 @@
 
 <form asp-action="SalvarFases" asp-controller="Competicoes" asp-route-id="@Model.Id" method="post" id="form-fases">
     @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
     <div id="fases-lista">
         @for (int i = 0; i < fases.Count; i++)
         {

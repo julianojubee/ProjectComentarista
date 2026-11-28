@@ -1,0 +1,62 @@
+@using ControleFutebolWeb.Services
+@model int
+@inject ControleFutebolWeb.Data.FutebolContext _sincContext
+@{
+    // Ações do hero das telas fixas de competição (Brasileirão, Copa do Brasil,
+    // Libertadores, Sul-Americana, Champions, Copa do Mundo) — o mesmo conjunto do
+    // hero de Competicoes/Detalhes: sincronizar jogos, anotações e o menu "Mais"
+    // com a edição. Tudo leva returnUrl para voltar à tela de origem, e não à lista
+    // de competições. O seletor de temporada continua em cada tela, porque cada
+    // uma tem o seu (com parâmetros próprios, como a rodada do Brasileirão).
+    var linkSinc = _sincContext.Competicoes
+        .Where(c => c.Id == Model)
+        .Select(c => c.LinkTransfermarket)
+        .FirstOrDefault();
+
+    var podeSincronizar = ApiFootballService.IsApiFootballLink(linkSinc)
+                          || FifaService.IsFifaLink(linkSinc);
+
+    var semJogosSinc = podeSincronizar && !_sincContext.Jogos.Any(j => j.CompeticaoId == Model);
+    var voltarAqui = Context.Request.Path + Context.Request.QueryString;
+    var idMais = $"acMais{Model}";
+}
+<div class="acoes-comp">
+    @if (podeSincronizar)
+    {
+        <form asp-controller="Competicoes" asp-action="BuscarJogos" asp-route-id="@Model"
+              asp-route-returnUrl="@voltarAqui" method="post" style="display:inline;">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="acoes-comp-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>@(semJogosSinc ? "Importar jogos" : "Sincronizar jogos")
+            </button>
+        </form>
+    }
+    <a class="acoes-comp-btn" asp-controller="AnotacoesCompeticao" asp-action="Index"
+       asp-route-competicaoId="@Model" asp-route-returnUrl="@voltarAqui">Anotações</a>
+    @* O menu abre em position: fixed — os heros das telas fixas têm overflow: hidden
+       e cortariam um dropdown absoluto. *@
+    <details class="acoes-comp-mais" id="@idMais">
+        <summary class="acoes-comp-btn">Mais ▾</summary>
+        <div class="acoes-comp-menu">
+            <a asp-controller="Competicoes" asp-action="Edit" asp-route-id="@Model"
+               asp-route-returnUrl="@voltarAqui">Editar competição e zonas da tabela</a>
+        </div>
+    </details>
+</div>
+<script>
+    (function () {
+        var mais = document.getElementById('@idMais');
+        if (!mais) return;
+        var menu = mais.querySelector('.acoes-comp-menu');
+        function posicionar() {
+            var r = mais.querySelector('summary').getBoundingClientRect();
+            menu.style.top = (r.bottom + 6) + 'px';
+            menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+        }
+        mais.addEventListener('toggle', function () { if (mais.open) posicionar(); });
+        window.addEventListener('scroll', function () { if (mais.open) mais.open = false; }, { passive: true });
+        window.addEventListener('resize', function () { if (mais.open) posicionar(); });
+        document.addEventListener('click', function (e) { if (mais.open && !mais.contains(e.target)) mais.open = false; });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mais.open) { mais.open = false; mais.querySelector('summary').focus(); } });
+    })();
+</script>

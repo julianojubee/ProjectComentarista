@@ -943,10 +943,17 @@ tr.rebaixado td:first-child {
     white-space: nowrap;
 }
 
-/* Botão "Sincronizar jogos" das telas fixas de competição (_BotaoSincronizarJogos).
-   Fica sempre sobre o hero escuro de cada competição, por isso é translúcido em
-   branco e não usa as cores do tema. */
-.sinc-jogos-btn {
+/* Ações do hero das telas fixas de competição (_AcoesCompeticao): sincronizar,
+   anotações e menu "Mais". Ficam sempre sobre o hero escuro de cada competição,
+   por isso são translúcidas em branco e não usam as cores do tema. */
+.acoes-comp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.acoes-comp-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -958,12 +965,46 @@ tr.rebaixado td:first-child {
     font-size: .78rem;
     font-weight: 600;
     line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
     backdrop-filter: blur(2px);
     transition: background .15s ease, border-color .15s ease;
 }
 
-.sinc-jogos-btn:hover {
+.acoes-comp-btn:hover {
     background: rgba(255, 255, 255, .26);
     border-color: rgba(255, 255, 255, .6);
+    color: #fff;
 }
+
+.acoes-comp-btn svg { vertical-align: -2px; }
+.acoes-comp-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.acoes-comp-mais > summary { list-style: none; }
+.acoes-comp-mais > summary::-webkit-details-marker { display: none; }
+.acoes-comp-mais:not([open]) .acoes-comp-menu { display: none; }
+
+.acoes-comp-menu {
+    position: fixed;
+    z-index: 1060;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+}
+
+.acoes-comp-menu a {
+    padding: 9px 10px;
+    border-radius: 7px;
+    color: #e5e7eb;
+    font-size: .82rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.acoes-comp-menu a:hover { background: #262626; color: #fff; }
