@@ -41,6 +41,7 @@ import html
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 EDICAO = "225399"
@@ -84,8 +85,24 @@ MINUTO = re.compile(r"(\d+)(?:\s*\+\s*\d+)?\s*'\s*(?:\(([^)]*)\))?")
 _ultima = 0.0
 
 
-def baixar(rota):
-    """GET de uma página do ogol, no máximo uma a cada 1,5 s."""
+def baixar(rota, tentativas=3):
+    """GET de uma página do ogol, no máximo uma a cada 1,5 s.
+
+    Timeout e erro passageiro (5xx, 429, conexão caída) ganham mais duas tentativas,
+    com pausa crescente: na execução agendada não há ninguém para rodar de novo.
+    """
+    for n in range(1, tentativas + 1):
+        try:
+            return _baixar(rota)
+        except (TimeoutError, urllib.error.URLError, ConnectionError) as e:
+            codigo = getattr(e, "code", None)
+            if n == tentativas or (codigo is not None and codigo < 500 and codigo != 429):
+                raise
+            print(f"   aviso: {rota} falhou ({e}); nova tentativa em {10 * n}s", file=sys.stderr)
+            time.sleep(10 * n)
+
+
+def _baixar(rota):
     global _ultima
     espera = 1.5 - (time.monotonic() - _ultima)
     if espera > 0:
@@ -502,11 +519,23 @@ create function pg_temp.og_linha(p text) returns int language sql immutable as $
     end
 $f$;
 
+-- Ficha pela metade (o ogol preenche aos poucos depois do jogo): o lado só é gravado
+-- com as 11 titulares. Com menos, sai o que este script tinha gravado antes e o lado
+-- espera a próxima execução.
+delete from escalacoes x
+using (select j.id as jogoid, e.lado_casa
+       from og_esc e join jogos j on j.linkdetalhes = e.link
+       group by j.id, e.lado_casa
+       having count(*) filter (where e.titular) < 11) inc
+where x.jogoid = inc.jogoid and x.istimecasa = inc.lado_casa
+  and x.usuarioid is null and x.fonte = 'ogol';
+
 create temp table og_esc_lado on commit drop as
 select distinct j.id as jogoid, e.link, e.lado_casa,
        case when e.lado_casa then j.formacaocasaid else j.formacaovisitanteid end as formacaoid
 from og_esc e join jogos j on j.linkdetalhes = e.link
 where e.titular
+  and (select count(*) from og_esc t where t.link = e.link and t.lado_casa = e.lado_casa and t.titular) >= 11
   and not exists (select 1 from escalacoes x
                   where x.jogoid = j.id and x.istimecasa = e.lado_casa and x.usuarioid is null
                     and x.jogadorid is not null and x.faseescalacao = 'INICIAL'
