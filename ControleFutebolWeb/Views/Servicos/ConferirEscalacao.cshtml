@@ -326,7 +326,8 @@
                 </div>
             }
             <form method="post" asp-action="AplicarEscalacaoEspn"
-                  onsubmit="return confirm('Substituir a escalação inicial de @Model.UsuarioSelecionadoNome nos dois times pela da ESPN?\n\nO que tiver sido ajustado à mão nesta fase será perdido.');">
+                  data-confirma="Substituir a escalação inicial de @Model.UsuarioSelecionadoNome nos dois times pela da ESPN?&#10;&#10;O que tiver sido ajustado à mão nesta fase será perdido."
+                  onsubmit="return confirm(this.dataset.confirma);">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="jogoId" value="@Model.JogoId" />
                 <input type="hidden" name="usuarioId" value="@Model.UsuarioSelecionadoId" />

@@ -10,5 +10,9 @@ namespace ControleFutebolWeb.Models
         public string Cidade { get; set; } = "";
         // Valor cobrado de quem não tem mensalidade própria (ApplicationUser.ValorMensalidade).
         public decimal ValorPadrao { get; set; }
+        // Mensalidade de quem se cadastra pela página pública (/Account/Assine e
+        // /Account/Cadastro). Vira o ValorMensalidade da conta nova, então as
+        // renovações na tela de bloqueio cobram o mesmo valor.
+        public decimal ValorAssinatura { get; set; } = 20m;
     }
 }
