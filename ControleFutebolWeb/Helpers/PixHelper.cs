@@ -33,6 +33,15 @@ namespace ControleFutebolWeb.Helpers
             return payload + Crc16Ccitt(payload);
         }
 
+        // QR code (PNG em base64, pronto para data:image/png) do payload acima.
+        public static string GerarQrPngBase64(string payload)
+        {
+            using var gerador = new QRCoder.QRCodeGenerator();
+            using var dados = gerador.CreateQrCode(payload, QRCoder.QRCodeGenerator.ECCLevel.M);
+            var png = new QRCoder.PngByteQRCode(dados).GetGraphic(pixelsPerModule: 8);
+            return Convert.ToBase64String(png);
+        }
+
         private static string Campo(string id, string valor) =>
             id + valor.Length.ToString("00", CultureInfo.InvariantCulture) + valor;
 

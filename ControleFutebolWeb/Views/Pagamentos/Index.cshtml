@@ -160,7 +160,7 @@ else
                         <td>@(string.IsNullOrEmpty(p.Observacao) ? "—" : p.Observacao)</td>
                         <td style="text-align:right">
                             <form asp-action="Excluir" method="post" style="display:inline"
-                                  onsubmit="return confirm('Excluir este lançamento de @p.Usuario.Nome? O vencimento será recalculado.')">
+                                  data-confirma="Excluir este lançamento de @p.Usuario.Nome? O vencimento será recalculado." onsubmit="return confirm(this.dataset.confirma)">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@p.Id" />
                                 <button class="btn btn-sm btn-outline-danger">Excluir</button>
