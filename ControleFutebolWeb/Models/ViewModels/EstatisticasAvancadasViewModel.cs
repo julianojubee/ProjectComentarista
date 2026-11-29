@@ -94,6 +94,14 @@
         public bool TemDesempenho => Grupos.Count > 0;
 
         /// <summary>
+        /// Eixos do radar de características (finalização, criação, passe, drible,
+        /// duelos, defesa — ou os de goleiro). Cada eixo é a MÉDIA dos percentis das
+        /// métricas dele, então o desenho puxa para o lado em que o jogador se destaca
+        /// em relação à própria competição. Ver <see cref="EixoRadar.Montar"/>.
+        /// </summary>
+        public List<EixoRadar> Radar => EixoRadar.Montar(Grupos, EhGoleiro);
+
+        /// <summary>
         /// Goleiro pelo nosso cadastro (ou pela posição principal da fonte, na falta
         /// dele). Muda o que o totalizador destaca: gols e assistências de um goleiro
         /// são dois zeros, e o número que diz algo é o de jogos.
@@ -346,6 +354,79 @@
         /// o usuário não clicar esperando o quadro completo e achar que quebrou.
         /// </summary>
         public bool TemDadosDetalhados { get; set; }
+    }
+
+    /// <summary>
+    /// Um eixo do radar de características: um nome ("Finalização") e a nota de 0 a
+    /// 100, que é a média dos percentis das métricas que compõem o eixo.
+    ///
+    /// Percentil, e não o valor cru, porque é o único número que deixa eixos
+    /// diferentes na mesma régua: 3 finalizações e 40 passes por jogo não se comparam,
+    /// mas "melhor que 80% da liga" em um e no outro, sim.
+    /// </summary>
+    public class EixoRadar
+    {
+        public string Nome { get; set; } = "";
+        public double Nota { get; set; }
+
+        /// <summary>As métricas que entraram na média, para o tooltip do eixo.</summary>
+        public List<string> Metricas { get; set; } = new();
+
+        // Composição por NOME traduzido da métrica (ver FotMobPerfilService.TraduzirMetrica):
+        // o grupo da fonte mistura coisas (assistência fica em "passe", drible em
+        // "posse"), e o radar quer as características separadas.
+        private static readonly (string Eixo, string[] Metricas)[] _linha =
+        {
+            ("Finalização", new[] { "Gols", "Finalizações", "Finalizações no gol", "Gols esperados (xG)", "xG no alvo (xGOT)", "xG sem pênaltis" }),
+            ("Criação", new[] { "Assistências", "Assistências esperadas (xA)", "Chances criadas", "Grandes chances criadas", "Cruzamentos certos" }),
+            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa" }),
+            ("Drible", new[] { "Dribles certos", "Sucesso em dribles", "Toques na área adversária", "Faltas sofridas" }),
+            ("Duelos", new[] { "Duelos vencidos", "Aproveitamento em duelos", "Duelos aéreos vencidos", "Aproveitamento aéreo" }),
+            ("Defesa", new[] { "Ações defensivas", "Desarmes", "Interceptações", "Bolas recuperadas", "Cortes", "Finalizações bloqueadas", "Posse recuperada no último terço" }),
+        };
+
+        private static readonly (string Eixo, string[] Metricas)[] _goleiro =
+        {
+            ("Defesas", new[] { "Defesas", "Aproveitamento em defesas", "Defesas dentro da área" }),
+            ("Gols evitados", new[] { "Gols evitados", "Gols sofridos", "xG sofrido em campo", "Gols sofridos em campo" }),
+            ("Sem sofrer gol", new[] { "Jogos sem sofrer gol" }),
+            ("Pênaltis", new[] { "Pênaltis defendidos" }),
+            ("Saídas", new[] { "Bolas altas agarradas", "Socos na bola", "Saídas como líbero" }),
+            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa" }),
+        };
+
+        /// <summary>
+        /// Monta os eixos com o que a competição escolhida tem de percentil. Eixo sem
+        /// nenhuma métrica fica de fora (em vez de aparecer como zero e mentir que o
+        /// jogador é ruim naquilo); com menos de três eixos não há polígono, e a lista
+        /// volta vazia para a tela omitir o gráfico.
+        /// </summary>
+        public static List<EixoRadar> Montar(IEnumerable<GrupoMetricasFotMob> grupos, bool goleiro)
+        {
+            var porNome = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in grupos.SelectMany(g => g.Metricas))
+            {
+                if (m.Percentil is not double pc || porNome.ContainsKey(m.Nome)) continue;
+                // Mesmo empate no zero que a view trata: zero erro é o melhor possível.
+                var zero = m.MenosEhMelhor && m.Valor.Trim() is "0" or "0,0" or "0,00";
+                porNome[m.Nome] = zero ? 100 : Math.Clamp(pc, 0, 100);
+            }
+
+            var eixos = new List<EixoRadar>();
+            foreach (var (eixo, metricas) in goleiro ? _goleiro : _linha)
+            {
+                var achadas = metricas.Where(porNome.ContainsKey).ToList();
+                if (achadas.Count == 0) continue;
+                eixos.Add(new EixoRadar
+                {
+                    Nome = eixo,
+                    Nota = achadas.Average(n => porNome[n]),
+                    Metricas = achadas,
+                });
+            }
+
+            return eixos.Count >= 3 ? eixos : new List<EixoRadar>();
+        }
     }
 
     public class GrupoMetricasFotMob

@@ -1,4 +1,4 @@
-// ── Simulador de tabela (/Simulador) ─────────────────────────────────────────
+﻿// ── Simulador de tabela (/Simulador) ─────────────────────────────────────────
 // Preenchimento de placar com salvamento automático: assim que os DOIS campos de
 // um jogo estão preenchidos, o palpite vai pro servidor e a classificação volta
 // pronta em HTML (o servidor é a única fonte do cálculo — o JS só troca o painel).
@@ -122,6 +122,7 @@
             .then(html => {
                 const tabela = document.getElementById('sim-tabela');
                 if (tabela) tabela.outerHTML = html;
+                moverCenarios();
 
                 jogoEl.classList.toggle('simulado', !apagar);
                 atualizarTag(jogoEl, !apagar);
@@ -146,6 +147,16 @@
         } else if (!simulado && tag) {
             tag.remove();
         }
+    }
+
+    // A resposta traz os cenários num <template> dentro de #sim-tabela; eles
+    // pertencem ao painel ao lado (#sim-cenarios).
+    function moverCenarios() {
+        const novo = document.querySelector('#sim-tabela template[data-cenarios]');
+        const painel = document.getElementById('sim-cenarios');
+        if (!novo) return;
+        if (painel) painel.replaceChildren(novo.content.cloneNode(true));
+        novo.remove();
     }
 
     function atualizarContador() {

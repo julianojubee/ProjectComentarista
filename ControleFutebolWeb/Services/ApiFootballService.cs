@@ -259,6 +259,16 @@ namespace ControleFutebolWeb.Services
                         await Task.Delay(600, ct);
                         detalhado = await BuscarDetalhesFixtureAsync(fx.Fixture.Id, ct) ?? fx;
                     }
+                    else if (!fx.Lineups.Any() && await MandoDivergeDoCadastroAsync(context, fx, ct))
+                    {
+                        // A lista da liga não traz lineup, e sem ela não dá para saber se
+                        // o mando gravado veio de uma troca de times desfeita antes (ver
+                        // CorrigirTimesTrocadosAsync). Sem esta consulta, cada sincronização
+                        // da competição devolvia o jogo ao mando errado da API.
+                        await Task.Delay(600, ct);
+                        detalhado = await BuscarDetalhesFixtureAsync(fx.Fixture.Id, ct) ?? fx;
+                    }
+                    await CorrigirTimesTrocadosAsync(context, detalhado, ct);
 
                     var (timeCasa, casaCriado) = await ResolverOuCriarTime(context,
                         detalhado.Teams.Home.Name, detalhado.Teams.Home.Id,
@@ -577,7 +587,7 @@ namespace ControleFutebolWeb.Services
             if (parts.Length < 2 || !long.TryParse(parts[1], out var fixtureId))
                 return (false, "Link inválido.");
 
-            var fx = await BuscarDetalhesFixtureAsync(fixtureId, ct);
+            var fx = await BuscarDetalhesCorrigidoAsync(context, fixtureId, ct);
             if (fx == null)
                 return (false, "Não foi possível obter os dados da api-football.");
 
@@ -588,13 +598,8 @@ namespace ControleFutebolWeb.Services
             // errado e nenhuma outra fonte (FotMob, ESPN) acharia a partida. Foi o
             // Santos x Atlético-MG da Sul-Americana de 16/09/2026: cadastrado como
             // Santos mandante às 17h, jogado na MRV Arena às 19h.
-            if (jogo.TimeCasa.IdApi == fx.Teams.Away.Id && jogo.TimeVisitante.IdApi == fx.Teams.Home.Id)
-            {
-                _logger.LogWarning("[ApiFoot] Jogo {Id}: mando invertido em relação à API — corrigindo para {Casa} × {Vis}.",
-                    jogo.Id, fx.Teams.Home.Name, fx.Teams.Away.Name);
-                await InverterMandoAsync(context, jogo, ct);
+            if (await AlinharMandoAoFixtureAsync(context, jogo, fx, ct))
                 await context.SaveChangesAsync(ct);
-            }
 
             if (fx.Fixture.Date.HasValue && jogo.Data != fx.Fixture.Date.Value.UtcDateTime)
                 jogo.Data = fx.Fixture.Date.Value.UtcDateTime;
@@ -924,7 +929,7 @@ namespace ControleFutebolWeb.Services
                     if (parts.Length < 2 || !long.TryParse(parts[1], out var fixtureId))
                         continue;
 
-                    var fx = await BuscarDetalhesFixtureAsync(fixtureId, ct);
+                    var fx = await BuscarDetalhesCorrigidoAsync(context, fixtureId, ct);
                     if (fx == null) continue;
 
                     var finalizado = StatusFinalizados.Contains(fx.Fixture.Status.Short);
@@ -934,8 +939,7 @@ namespace ControleFutebolWeb.Services
                     {
                         // Mando corrigido pela API depois do cadastro: sem isto o placar
                         // entraria com os lados trocados (ver ForcarReimportarEscalacaoAsync).
-                        if (jogo.TimeCasa?.IdApi == fx.Teams.Away.Id && jogo.TimeVisitante?.IdApi == fx.Teams.Home.Id)
-                            await InverterMandoAsync(context, jogo, ct);
+                        await AlinharMandoAoFixtureAsync(context, jogo, fx, ct);
 
                         jogo.PlacarCasa = fx.Goals.Home;
                         jogo.PlacarVisitante = fx.Goals.Away;
@@ -953,6 +957,12 @@ namespace ControleFutebolWeb.Services
                                 await ImportarLineupEEventos(context, jogo,
                                     fx, jogo.TimeCasa, jogo.TimeVisitante, Guid.NewGuid(), ct);
                         }
+
+                        // Sem lineup na API (ou com a escalação já preenchida por outra
+                        // fonte) os lances não entravam junto — ver ImportarEventosFaltantesAsync.
+                        if (jogo.TimeCasa != null && jogo.TimeVisitante != null)
+                            await ImportarEventosFaltantesAsync(context, jogo.Competicao?.Nome,
+                                jogo, fx, jogo.TimeCasa, jogo.TimeVisitante, Guid.NewGuid(), ct);
 
                         await context.SaveChangesAsync(ct);
                         atualizados++;
@@ -1432,6 +1442,29 @@ namespace ControleFutebolWeb.Services
             return resp?.Response.FirstOrDefault();
         }
 
+        /// <summary>
+        /// Detalhes do fixture já com a troca de identidade dos times desfeita (ver
+        /// CorrigirTimesTrocadosAsync). Todo caminho que grava jogo a partir do fixture
+        /// passa por aqui — senão um corrigia o mando e o seguinte desfazia.
+        /// </summary>
+        private async Task<AfFixture?> BuscarDetalhesCorrigidoAsync(
+            FutebolContext context, long fixtureId, CancellationToken ct)
+        {
+            var fx = await BuscarDetalhesFixtureAsync(fixtureId, ct);
+            if (fx != null) await CorrigirTimesTrocadosAsync(context, fx, ct);
+            return fx;
+        }
+
+        /// <summary>O jogo já gravado para este fixture está com casa e visitante ao contrário do fixture?</summary>
+        private static Task<bool> MandoDivergeDoCadastroAsync(FutebolContext context, AfFixture fx, CancellationToken ct)
+        {
+            var link = $"apifoot:{fx.Fixture.Id}";
+            return context.Jogos.AnyAsync(j =>
+                j.LinkDetalhes == link &&
+                j.TimeCasa.IdApi == fx.Teams.Away.Id &&
+                j.TimeVisitante.IdApi == fx.Teams.Home.Id, ct);
+        }
+
         // ── Persistência ──────────────────────────────────────────────────────
 
         private async Task IncluirOuAtualizarJogo(
@@ -1480,8 +1513,7 @@ namespace ControleFutebolWeb.Services
             {
                 // Atualiza os dados da partida mesmo que o jogo já tenha sido analisado.
                 // As posições em campo (escalação) e as observações nunca são tocadas aqui.
-                if (existente.TimeCasaId == timeVis.Id && existente.TimeVisitanteId == timeCasa.Id)
-                    await InverterMandoAsync(context, existente, ct);
+                await AlinharMandoAoFixtureAsync(context, existente, fx, ct);
                 if (data.HasValue) existente.Data = data;
                 if (rodada > 0) existente.Rodada = rodada;
                 existente.Temporada = season;
@@ -1558,10 +1590,16 @@ namespace ControleFutebolWeb.Services
                     }
                     else
                     {
+                        // Escalação que veio de outra fonte (FotMob/ESPN) ou API que só
+                        // publicou os lances depois: a importação acima não roda mais e o
+                        // jogo ficava sem nenhum evento para sempre.
+                        var eventosImportados = await ImportarEventosFaltantesAsync(context,
+                            competicao.Nome, existente, fx, timeCasa, timeVis, cicloId, ct);
+
                         // A api-football revisa autor de gol, gol contra e assistência até
                         // um ou dois dias depois do jogo, e a importação acima só roda uma
                         // vez. Jogo recente é conferido de novo a cada sincronização.
-                        if (temEscalacao && fx.Events.Any() &&
+                        if (!eventosImportados && temEscalacao && fx.Events.Any() &&
                             existente.Data >= DateTime.UtcNow - JanelaConferenciaGols)
                             await ReimportarGolsSeCorrigidosAsync(context, competicao, existente,
                                 fx, timeCasa, timeVis, cicloId, ct);
@@ -1623,6 +1661,288 @@ namespace ControleFutebolWeb.Services
                 await ImportarLineupEEventos(context, jogo, fx, timeCasa, timeVis, cicloId, ct);
             else
                 AdicionarEscalacaoVazia(context, jogo, formCasa, formVis);
+        }
+
+        /// <summary>
+        /// Desfaz, no próprio fixture, a troca de identidade dos times que a api-football
+        /// às vezes publica: o lado da casa inteiro — escalação, gols, cartões, placar —
+        /// é de um clube, mas vem com o id e o nome do adversário. Foi a final da
+        /// Libertadores Feminina de 31/10/2026 (fixture 1647773): "Cruzeiro W" mandante
+        /// com Lelê, Gabi Zanotti e Tamires, todas do Corinthians, e o 3×2 do Corinthians
+        /// dado ao Cruzeiro. O FotMob tinha a partida certa.
+        ///
+        /// Quem define o time é quem está em campo: quando as DUAS escalações têm, na
+        /// maioria, jogadores cadastrados no clube do outro lado, os ids/nomes de time
+        /// são trocados em tudo (times, lineups, eventos, estatísticas). Placar, gols por
+        /// lado e cores ficam onde estão — pertencem aos jogadores. Daí para frente o
+        /// fluxo normal resolve o resto: o mando gravado diverge do fixture e é invertido
+        /// (InverterMandoAsync), e AvaliarLineups passa a ver as escalações alinhadas.
+        ///
+        /// Sem lineups não há como saber, e o fixture fica como veio. Lineup cruzada de
+        /// um lado só continua sendo barrada em AvaliarLineups.
+        /// </summary>
+        /// <returns>true quando o fixture foi corrigido.</returns>
+        private async Task<bool> CorrigirTimesTrocadosAsync(
+            FutebolContext context, AfFixture fx, CancellationToken ct)
+        {
+            int casa = fx.Teams.Home.Id, fora = fx.Teams.Away.Id;
+            if (casa <= 0 || fora <= 0 || casa == fora || fx.Lineups.Count < 2) return false;
+
+            var idsApi = fx.Lineups
+                .SelectMany(l => l.StartXI.Concat(l.Substitutes))
+                .Select(lp => (long)(lp.Player.Id ?? 0))
+                .Where(id => id > 0)
+                .Distinct()
+                .ToList();
+            if (idsApi.Count == 0) return false;
+
+            // IdApi do time (TimeId) de cada jogador conhecido. SelecaoId fica de fora: é
+            // justamente o que uma importação cruzada anterior já pode ter estragado. E o
+            // flag EhSelecao do time também — há competição de clubes marcada como de
+            // seleções (Libertadores Feminina), e pular esses times era o que deixava a
+            // escalação trocada passar por AvaliarLineups.
+            var clubePorJogador = (await context.Jogadores
+                    .Where(j => j.IdApi != null && idsApi.Contains(j.IdApi.Value))
+                    .Select(j => new { IdApi = j.IdApi!.Value, ClubeApi = j.Time.IdApi })
+                    .ToListAsync(ct))
+                .GroupBy(j => j.IdApi)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.ClubeApi).ToHashSet());
+
+            var cruzadosTotal = 0;
+            foreach (var lineup in fx.Lineups)
+            {
+                var proprio = lineup.Team.Id;
+                if (proprio != casa && proprio != fora) return false;
+                var adversario = proprio == casa ? fora : casa;
+
+                int alinhados = 0, cruzados = 0;
+                foreach (var lp in lineup.StartXI.Concat(lineup.Substitutes))
+                {
+                    if (!clubePorJogador.TryGetValue(lp.Player.Id ?? 0, out var clubes)) continue;
+                    if (clubes.Contains(proprio)) alinhados++;
+                    else if (clubes.Contains(adversario)) cruzados++;
+                }
+
+                if (cruzados <= alinhados || cruzados < 2) return false;
+                cruzadosTotal += cruzados;
+            }
+            if (cruzadosTotal < MinIndiciosLineupCruzada) return false;
+
+            _logger.LogWarning(
+                "[ApiFoot] Fixture {Id}: times trocados na api-football ({Casa} × {Fora}, {N} jogadores do outro lado) — corrigindo para {NovaCasa} × {NovoFora}.",
+                fx.Fixture.Id, fx.Teams.Home.Name, fx.Teams.Away.Name, cruzadosTotal, fx.Teams.Away.Name, fx.Teams.Home.Name);
+
+            var (idCasa, nomeCasa, logoCasa) = (fx.Teams.Home.Id, fx.Teams.Home.Name, fx.Teams.Home.Logo);
+            (fx.Teams.Home.Id, fx.Teams.Home.Name, fx.Teams.Home.Logo) =
+                (fx.Teams.Away.Id, fx.Teams.Away.Name, fx.Teams.Away.Logo);
+            (fx.Teams.Away.Id, fx.Teams.Away.Name, fx.Teams.Away.Logo) = (idCasa, nomeCasa, logoCasa);
+
+            // O lado não muda, só o rótulo: o que dizia o id antigo da casa passa a
+            // dizer o novo mandante, e o mesmo para o visitante.
+            var antigoParaNovo = new Dictionary<int, AfTeam> { [casa] = fx.Teams.Home, [fora] = fx.Teams.Away };
+
+            void Retrocar(AfTeamRef r)
+            {
+                if (!antigoParaNovo.TryGetValue(r.Id, out var novo)) return;
+                (r.Id, r.Name, r.Logo) = (novo.Id, novo.Name, novo.Logo);
+            }
+            foreach (var l in fx.Lineups) Retrocar(l.Team);
+            foreach (var e in fx.Events) Retrocar(e.Team);
+            foreach (var s in fx.Statistics) Retrocar(s.Team);
+            foreach (var p in fx.Players) Retrocar(p.Team);
+
+            fx.TimesTrocadosCorrigidos = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Põe casa e visitante do jogo gravado na ordem do fixture, quando estão ao
+        /// contrário. Dois casos bem diferentes:
+        ///
+        /// - Mando corrigido pela própria API (jogo de volta cadastrado antes de definir
+        ///   quem manda): o lado de tudo que foi gravado está trocado — InverterMandoAsync.
+        /// - Times trocados na API e desfeitos aqui (fx.TimesTrocadosCorrigidos): o jogo
+        ///   foi gravado com o rótulo errado, mas placar, escalação e lances estão no lado
+        ///   certo — são de quem estava em campo. Só os times trocam de lugar; virar o
+        ///   resto devolveria o 3×2 ao Cruzeiro. E o que a importação cruzada deixou nos
+        ///   jogadores é desfeito (RepararJogadoresDeImportacaoCruzadaAsync).
+        /// </summary>
+        /// <returns>true quando o jogo foi mexido.</returns>
+        private async Task<bool> AlinharMandoAoFixtureAsync(
+            FutebolContext context, Jogo jogo, AfFixture fx, CancellationToken ct)
+        {
+            var casa = jogo.TimeCasa ?? await context.Times.FindAsync(new object[] { jogo.TimeCasaId }, ct);
+            var vis = jogo.TimeVisitante ?? await context.Times.FindAsync(new object[] { jogo.TimeVisitanteId }, ct);
+            if (casa == null || vis == null) return false;
+            if (casa.IdApi != fx.Teams.Away.Id || vis.IdApi != fx.Teams.Home.Id) return false;
+
+            if (!fx.TimesTrocadosCorrigidos)
+            {
+                _logger.LogWarning("[ApiFoot] Jogo {Id}: mando invertido em relação à API — corrigindo para {Casa} × {Vis}.",
+                    jogo.Id, fx.Teams.Home.Name, fx.Teams.Away.Name);
+                await InverterMandoAsync(context, jogo, ct);
+                return true;
+            }
+
+            _logger.LogWarning("[ApiFoot] Jogo {Id}: gravado com os times trocados pela api-football — corrigindo para {Casa} × {Vis}.",
+                jogo.Id, vis.Nome, casa.Nome);
+
+            (jogo.TimeCasaId, jogo.TimeVisitanteId) = (vis.Id, casa.Id);
+            (jogo.TimeCasa, jogo.TimeVisitante) = (vis, casa);
+            await RepararJogadoresDeImportacaoCruzadaAsync(context, jogo, fx, ct);
+            await context.SaveChangesAsync(ct);
+
+            // Escalação de cada usuário: as copiadas da importação estão no lado certo,
+            // mas as montadas a partir do elenco seguiram o mandante errado. O time da
+            // jogadora (já reparado acima) decide o lado de todas.
+            int casaId = jogo.TimeCasaId, visId = jogo.TimeVisitanteId;
+            await context.Escalacoes
+                .Where(e => e.JogoId == jogo.Id && e.Jogador != null &&
+                            (e.Jogador.TimeId == casaId || e.Jogador.SelecaoId == casaId) &&
+                            e.Jogador.TimeId != visId && e.Jogador.SelecaoId != visId)
+                .ExecuteUpdateAsync(u => u.SetProperty(e => e.IsTimeCasa, true), ct);
+            await context.Escalacoes
+                .Where(e => e.JogoId == jogo.Id && e.Jogador != null &&
+                            (e.Jogador.TimeId == visId || e.Jogador.SelecaoId == visId) &&
+                            e.Jogador.TimeId != casaId && e.Jogador.SelecaoId != casaId)
+                .ExecuteUpdateAsync(u => u.SetProperty(e => e.IsTimeCasa, false), ct);
+            return true;
+        }
+
+        /// <summary>
+        /// Desfaz nos jogadores o que uma escalação importada com os times trocados
+        /// deixou. Só acontecia quando AvaliarLineups não barrava a importação — clube
+        /// marcado como seleção (competição com EhSelecaoNacional), que a trava pula:
+        ///
+        /// - SelecaoId apontando para o adversário (o "time seleção" em que a jogadora
+        ///   apareceu escalada);
+        /// - jogador sem id na API criado no time adversário;
+        /// - transferência registrada por este jogo para o adversário.
+        ///
+        /// Mexe só em quem está nas escalações deste fixture, e só no que aponta para o
+        /// outro lado DESTE jogo. Jogador sem id que já jogou outra partida pelo time em
+        /// que está fica como está — aí o cadastro não veio daqui.
+        /// </summary>
+        private async Task RepararJogadoresDeImportacaoCruzadaAsync(
+            FutebolContext context, Jogo jogo, AfFixture fx, CancellationToken ct)
+        {
+            var reparados = 0;
+            foreach (var lineup in fx.Lineups)
+            {
+                var ehCasa = lineup.Team.Id == fx.Teams.Home.Id;
+                var certo = ehCasa ? jogo.TimeCasa : jogo.TimeVisitante;
+                var errado = ehCasa ? jogo.TimeVisitante : jogo.TimeCasa;
+                int? selecaoCerta = certo.EhSelecao ? certo.Id : null;
+
+                foreach (var lp in lineup.StartXI.Concat(lineup.Substitutes))
+                {
+                    var idApi = lp.Player.Id ?? 0;
+                    Jogador? jogador;
+                    if (idApi > 0)
+                        jogador = await context.Jogadores.FirstOrDefaultAsync(j => j.IdApi == idApi, ct);
+                    else if (!string.IsNullOrWhiteSpace(lp.Player.Name))
+                        jogador = await context.Jogadores.FirstOrDefaultAsync(j =>
+                            (j.IdApi == null || j.IdApi == 0) && j.Nome == lp.Player.Name &&
+                            j.TimeId == errado.Id &&
+                            !context.Escalacoes.Any(e => e.JogadorId == j.Id && e.JogoId != jogo.Id), ct);
+                    else continue;
+                    if (jogador == null) continue;
+
+                    var mudou = false;
+                    if (jogador.TimeId == errado.Id)
+                    {
+                        var transferencia = await context.Transferencias.FirstOrDefaultAsync(t =>
+                            t.JogadorId == jogador.Id && t.JogoId == jogo.Id && t.TimeDestinoId == errado.Id, ct);
+                        if (transferencia?.TimeOrigemId is int origem)
+                        {
+                            jogador.TimeId = origem;
+                            context.Transferencias.Remove(transferencia);
+                            mudou = true;
+                        }
+                        else if (idApi <= 0 && await FundirEmHomonimoAsync(context, jogo, jogador, certo, ct))
+                        {
+                            reparados++;
+                            continue;
+                        }
+                        else if (idApi <= 0 || !await context.Escalacoes.AnyAsync(e =>
+                                     e.JogadorId == jogador.Id && e.JogoId != jogo.Id, ct))
+                        {
+                            // Criado por esta partida no time errado.
+                            jogador.TimeId = certo.Id;
+                            mudou = true;
+                        }
+                    }
+                    if (jogador.SelecaoId == errado.Id)
+                    {
+                        jogador.SelecaoId = jogador.TimeId == certo.Id ? selecaoCerta : null;
+                        mudou = true;
+                    }
+                    if (mudou) reparados++;
+                }
+            }
+
+            if (reparados > 0)
+                _logger.LogWarning("[ApiFoot] Jogo {Id}: {N} jogador(es) devolvidos ao time certo após importação com os times trocados.",
+                    jogo.Id, reparados);
+        }
+
+        /// <summary>
+        /// Jogador sem id criado no time errado por uma importação cruzada, quando o time
+        /// certo já tem um cadastro com o mesmo nome (ex.: "B. Aquino" com id no Corinthians, e uma
+        /// cópia sem id no Cruzeiro). O que a cópia tem NESTA partida passa para o
+        /// cadastro verdadeiro e a cópia é apagada.
+        ///
+        /// Só funde cópia que não tem nada além desta partida e nada escrito por usuário
+        /// (nota, craque, marcação, observação, anotação, escalação padrão) — nesses
+        /// casos devolve false e quem chamou só a muda de time.
+        /// </summary>
+        private async Task<bool> FundirEmHomonimoAsync(
+            FutebolContext context, Jogo jogo, Jogador copia, Time certo, CancellationToken ct)
+        {
+            // Nome exato, como ResolverJogador procura no time: com nome aproximado a
+            // cópia seria fundida e a importação seguinte a criaria de novo.
+            var verdadeiro = await context.Jogadores.FirstOrDefaultAsync(j =>
+                j.Id != copia.Id && j.Nome == copia.Nome &&
+                (j.TimeId == certo.Id || j.SelecaoId == certo.Id), ct);
+            if (verdadeiro == null) return false;
+
+            int id = copia.Id, alvo = verdadeiro.Id, jogoId = jogo.Id;
+            var temDadoDeUsuario =
+                await context.Notas.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.CraquesDaPartida.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.MarcacoesVideo.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.ObservacoesJogoTag.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.ObservacoesJogoTagMencoes.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.AnotacoesJogador.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.AnotacoesTimeMencoes.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.TimeEscalacaoPadrao.AnyAsync(x => x.JogadorId == id, ct) ||
+                await context.Escalacoes.AnyAsync(x => x.JogadorId == id && x.JogoId != jogoId, ct);
+            if (temDadoDeUsuario) return false;
+
+            await context.Escalacoes.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.Gols.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.Cartoes.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.Assistencias.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.PenaltisPerdidos.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.PenaltisDisputa.Where(x => x.JogoId == jogoId && x.JogadorId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorId, alvo), ct);
+            await context.Substituicoes.Where(x => x.JogoId == jogoId && x.JogadorEntrouId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorEntrouId, alvo), ct);
+            await context.Substituicoes.Where(x => x.JogoId == jogoId && x.JogadorSaiuId == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.JogadorSaiuId, alvo), ct);
+            // Estatística é por (jogo, jogador) e volta na próxima importação — a da
+            // cópia só sai, para não colidir com a do cadastro verdadeiro.
+            await context.EstatisticasJogador.Where(x => x.JogadorId == id).ExecuteDeleteAsync(ct);
+
+            context.Jogadores.Remove(copia);
+            _logger.LogInformation("[ApiFoot] Jogador {Nome} ({Id}) era cópia sem id criada no time errado — fundido em {Alvo}.",
+                copia.Nome, id, alvo);
+            return true;
         }
 
         /// <summary>
@@ -2205,6 +2525,57 @@ namespace ControleFutebolWeb.Services
                     .Concat(entraram.Select(l => "+" + Rotulo(l))));
 
             static string Rotulo(LanceGol l) => l.Contra ? $"{l.Nome} (contra)" : l.Nome;
+        }
+
+        /// <summary>
+        /// Grava os lances de um jogo finalizado que não tem NENHUM evento (gol, cartão
+        /// ou substituição) quando a api-football já os publica. Os lances só entravam
+        /// junto com a escalação da API: se ela veio vazia — a escalação ficou a cargo
+        /// do FotMob/ESPN — ou se os eventos saíram depois da janela de conferência,
+        /// o jogo ficava com placar e sem gol nenhum (Nice 2×1 Lille, Ligue 1, set/2026:
+        /// sumia dos gols por intervalo). Jogo com qualquer evento fica como está: pode
+        /// ser lance registrado na mão pelo analista. Devolve se importou algo.
+        /// </summary>
+        private async Task<bool> ImportarEventosFaltantesAsync(
+            FutebolContext context,
+            string? competicaoNome,
+            Jogo jogo,
+            AfFixture fx,
+            Time timeCasa,
+            Time timeVis,
+            Guid cicloId,
+            CancellationToken ct)
+        {
+            if (!fx.Events.Any()) return false;
+
+            if (await context.Gols.AnyAsync(g => g.JogoId == jogo.Id, ct) ||
+                await context.Cartoes.AnyAsync(c => c.JogoId == jogo.Id, ct) ||
+                await context.Substituicoes.AnyAsync(s => s.JogoId == jogo.Id, ct))
+                return false;
+
+            // Escalação de outra fonte não é base para mover jogador de clube.
+            var penaltisDisputa = await ImportarEventosAsync(context, jogo, fx, timeCasa, timeVis,
+                new Dictionary<int, Jogador>(), new Dictionary<string, Jogador>(),
+                permitirTrocaClube: false, somenteGols: false, ct);
+
+            if (penaltisDisputa.Count > 0)
+            {
+                jogo.PenaltisCasa = penaltisDisputa.Count(p => p.IsTimeCasa && p.Convertido);
+                jogo.PenaltisVisitante = penaltisDisputa.Count(p => !p.IsTimeCasa && p.Convertido);
+            }
+
+            await context.SaveChangesAsync(ct);
+
+            var gols = await context.Gols.CountAsync(g => g.JogoId == jogo.Id, ct);
+            _logger.LogInformation("[ApiFoot] Eventos que faltavam importados em {Casa} × {Vis} (jogo {Id}): {Gols} gols.",
+                fx.Teams.Home.Name, fx.Teams.Away.Name, jogo.Id, gols);
+
+            Log(context, cicloId, TipoLogEventos, "Importados",
+                competicaoNome: competicaoNome,
+                jogoDescricao: $"{jogo.Id}: {fx.Teams.Home.Name} × {fx.Teams.Away.Name}" +
+                               (jogo.Data is DateTime d ? $" ({d.ToLocalTime():dd/MM/yyyy})" : ""),
+                detalhes: $"Jogo sem nenhum evento gravado — {gols} gols e demais lances trazidos da api-football.");
+            return true;
         }
 
         /// <summary>

@@ -1,0 +1,280 @@
+@model ControleFutebolWeb.Models.ViewModels.CadastroViewModel
+@{
+    Layout = null;
+    decimal valor = ViewBag.Valor;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    var errosGerais = ViewData.ModelState.TryGetValue("", out var geral) ? geral.Errors.Select(e => e.ErrorMessage).ToList() : new List<string>();
+    var temErroCampo = !ViewData.ModelState.IsValid && errosGerais.Count == 0;
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Criar conta - Análise de Craque</title>
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg">
+  <link rel="alternate icon" href="~/favicon.ico">
+  <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true">
+  <link rel="stylesheet" href="~/css/assinatura.css" asp-append-version="true">
+</head>
+<body>
+
+<header class="topo">
+  <a class="marca" asp-action="Assine" aria-label="Análise de Craque">
+    <img src="~/favicon.svg" alt="">
+    <span class="marca-nome">Análise de Craque</span>
+  </a>
+  <a class="topo-link" asp-action="Login">Já tem conta? <b>Entrar</b></a>
+</header>
+
+<main class="cadastro">
+  <h1 class="titulo-cond">Crie a sua conta</h1>
+  <p class="sub">Preencha os dados abaixo. No final, geramos o PIX da assinatura; a conta é liberada assim que o pagamento é confirmado.</p>
+  <span class="selo-valor">Assinatura: R$ @valor.ToString("N2", ptBr) por mês</span>
+
+  @if (errosGerais.Count > 0 || temErroCampo)
+  {
+      <div class="erro" role="alert">
+        @if (errosGerais.Count > 0)
+        {
+            @foreach (var e in errosGerais) { <div>@e</div> }
+        }
+        else
+        {
+            <div>Confira os campos marcados abaixo.</div>
+        }
+      </div>
+  }
+
+  <form method="post" asp-action="Cadastro" class="form-cadastro" id="formCadastro" novalidate>
+    @Html.AntiForgeryToken()
+
+    <div class="honeypot" aria-hidden="true">
+      <label for="Site">Não preencha este campo</label>
+      <input asp-for="Site" tabindex="-1" autocomplete="off">
+    </div>
+
+    <section class="bloco">
+      <h2>Dados pessoais</h2>
+      <div class="grade">
+        <div class="campo c6">
+          <label asp-for="Nome">Nome completo</label>
+          <input asp-for="Nome" class="entrada" autocomplete="name" maxlength="100" required>
+          <span asp-validation-for="Nome" class="msg-campo"></span>
+        </div>
+        <div class="campo c3 meia">
+          <label asp-for="Cpf">CPF</label>
+          <input asp-for="Cpf" class="entrada" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" data-mascara="cpf" required>
+          <span asp-validation-for="Cpf" class="msg-campo"></span>
+        </div>
+        <div class="campo c3 meia">
+          <label asp-for="DataNascimento">Data de nascimento</label>
+          <input asp-for="DataNascimento" class="entrada" type="date" autocomplete="bday" required>
+          <span asp-validation-for="DataNascimento" class="msg-campo"></span>
+        </div>
+        <div class="campo c4">
+          <label asp-for="Email">E-mail</label>
+          <input asp-for="Email" class="entrada" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="150" required>
+          <span asp-validation-for="Email" class="msg-campo"></span>
+          <p class="dica-campo">Usado para recuperar a senha e avisar quando a conta for liberada.</p>
+        </div>
+        <div class="campo c2">
+          <label asp-for="Telefone">Celular</label>
+          <input asp-for="Telefone" class="entrada" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(00) 00000-0000" maxlength="15" data-mascara="telefone" required>
+          <span asp-validation-for="Telefone" class="msg-campo"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <h2>Endereço</h2>
+      <div class="grade">
+        <div class="campo c2">
+          <label asp-for="Cep">CEP</label>
+          <input asp-for="Cep" class="entrada" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" data-mascara="cep" required>
+          <span asp-validation-for="Cep" class="msg-campo"></span>
+          <p class="status-cep" id="statusCep" aria-live="polite"></p>
+        </div>
+        <div class="campo c4">
+          <label asp-for="Logradouro">Rua / avenida</label>
+          <input asp-for="Logradouro" class="entrada" autocomplete="address-line1" maxlength="150" required>
+          <span asp-validation-for="Logradouro" class="msg-campo"></span>
+        </div>
+        <div class="campo c2 meia">
+          <label asp-for="NumeroEndereco">Número</label>
+          <input asp-for="NumeroEndereco" class="entrada" maxlength="20" required>
+          <span asp-validation-for="NumeroEndereco" class="msg-campo"></span>
+        </div>
+        <div class="campo c4 meia">
+          <label asp-for="Complemento">Complemento <span class="opc">(opcional)</span></label>
+          <input asp-for="Complemento" class="entrada" autocomplete="address-line2" maxlength="60">
+          <span asp-validation-for="Complemento" class="msg-campo"></span>
+        </div>
+        <div class="campo c2">
+          <label asp-for="Bairro">Bairro</label>
+          <input asp-for="Bairro" class="entrada" maxlength="80" required>
+          <span asp-validation-for="Bairro" class="msg-campo"></span>
+        </div>
+        <div class="campo c3 meia">
+          <label asp-for="Cidade">Cidade</label>
+          <input asp-for="Cidade" class="entrada" autocomplete="address-level2" maxlength="80" required>
+          <span asp-validation-for="Cidade" class="msg-campo"></span>
+        </div>
+        <div class="campo c1 meia">
+          <label asp-for="Uf">UF</label>
+          <select asp-for="Uf" class="entrada" autocomplete="address-level1" required>
+            <option value="">—</option>
+            @foreach (var uf in ControleFutebolWeb.Helpers.DocumentoHelper.Ufs)
+            {
+                <option value="@uf">@uf</option>
+            }
+          </select>
+          <span asp-validation-for="Uf" class="msg-campo"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <h2>Acesso</h2>
+      <div class="grade">
+        <div class="campo c6">
+          <label asp-for="UserName">Login</label>
+          <input asp-for="UserName" class="entrada" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required>
+          <span asp-validation-for="UserName" class="msg-campo"></span>
+          <p class="dica-campo">É com ele que você entra no sistema. Letras sem acento, números, ponto, hífen ou sublinhado.</p>
+        </div>
+        <div class="campo c3">
+          <label asp-for="Senha">Senha</label>
+          <div class="senha-caixa">
+            <input asp-for="Senha" class="entrada" type="password" autocomplete="new-password" required aria-describedby="regrasSenha">
+            <button type="button" class="ver-senha" data-alvo="Senha" aria-pressed="false">Mostrar</button>
+          </div>
+          <span asp-validation-for="Senha" class="msg-campo"></span>
+        </div>
+        <div class="campo c3">
+          <label asp-for="ConfirmarSenha">Repita a senha</label>
+          <div class="senha-caixa">
+            <input asp-for="ConfirmarSenha" class="entrada" type="password" autocomplete="new-password" required>
+            <button type="button" class="ver-senha" data-alvo="ConfirmarSenha" aria-pressed="false">Mostrar</button>
+          </div>
+          <span asp-validation-for="ConfirmarSenha" class="msg-campo"></span>
+        </div>
+        <div class="c6">
+          <ul class="regras" id="regrasSenha" aria-label="Requisitos da senha">
+            <li data-regra="tam">8 caracteres ou mais</li>
+            <li data-regra="mai">uma maiúscula</li>
+            <li data-regra="min">uma minúscula</li>
+            <li data-regra="num">um número</li>
+            <li data-regra="sim">um símbolo</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <label class="termos">
+        <input asp-for="AceitoTermos" type="checkbox">
+        <span>Confirmo que os dados acima são verdadeiros e concordo que a conta fica em análise até a
+              confirmação do pagamento de R$ @valor.ToString("N2", ptBr) por mês, renovado por PIX.</span>
+      </label>
+      <span asp-validation-for="AceitoTermos" class="msg-campo"></span>
+    </section>
+
+    <div class="acoes">
+      <p class="ja-tenho">Já tem conta? <a asp-action="Login">Entrar</a></p>
+      <button type="submit" class="botao" id="btnCadastrar">Criar conta e gerar PIX</button>
+    </div>
+  </form>
+</main>
+
+<p class="rodape">© @DateTime.Now.Year Análise de Craque</p>
+
+<script>
+  (function () {
+    var form = document.getElementById('formCadastro');
+    var btn = document.getElementById('btnCadastrar');
+
+    // Máscaras simples (o servidor guarda só os dígitos, então a máscara é só visual).
+    var mascaras = {
+      cpf: function (d) { d = d.slice(0, 11); return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); },
+      cep: function (d) { d = d.slice(0, 8); return d.replace(/(\d{5})(\d)/, '$1-$2'); },
+      telefone: function (d) {
+        d = d.slice(0, 11);
+        if (d.length <= 2) return d.length ? '(' + d : d;
+        if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+        if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+        return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+      }
+    };
+    document.querySelectorAll('[data-mascara]').forEach(function (el) {
+      var fn = mascaras[el.getAttribute('data-mascara')];
+      var aplicar = function () { el.value = fn(el.value.replace(/\D/g, '')); };
+      el.addEventListener('input', aplicar);
+      if (el.value) aplicar();
+    });
+
+    // Mostrar/ocultar senha.
+    document.querySelectorAll('.ver-senha').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var alvo = document.getElementById(b.getAttribute('data-alvo'));
+        var mostrar = alvo.type === 'password';
+        alvo.type = mostrar ? 'text' : 'password';
+        b.textContent = mostrar ? 'Ocultar' : 'Mostrar';
+        b.setAttribute('aria-pressed', String(mostrar));
+      });
+    });
+
+    // Requisitos da senha (os mesmos da Identity em Program.cs), marcados ao digitar.
+    var senha = document.getElementById('Senha');
+    var regras = {
+      tam: function (s) { return s.length >= 8; },
+      mai: function (s) { return /[A-Z]/.test(s); },
+      min: function (s) { return /[a-z]/.test(s); },
+      num: function (s) { return /\d/.test(s); },
+      sim: function (s) { return /[^a-zA-Z0-9]/.test(s); }
+    };
+    function checarSenha() {
+      document.querySelectorAll('#regrasSenha li').forEach(function (li) {
+        li.classList.toggle('ok', regras[li.getAttribute('data-regra')](senha.value));
+      });
+    }
+    senha.addEventListener('input', checarSenha);
+    checarSenha();
+
+    // CEP completo: busca o endereço e preenche o que estiver vazio.
+    var cep = document.getElementById('Cep');
+    var status = document.getElementById('statusCep');
+    var ultimoCep = '';
+    cep.addEventListener('input', function () {
+      var d = cep.value.replace(/\D/g, '');
+      if (d.length !== 8 || d === ultimoCep) return;
+      ultimoCep = d;
+      status.textContent = 'Buscando endereço...';
+      fetch('@Url.Action("BuscarCep", "Account")?cep=' + d, { credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+        .then(function (e) {
+          var preencher = function (id, v) { var el = document.getElementById(id); if (v && !el.value.trim()) el.value = v; };
+          preencher('Logradouro', e.logradouro);
+          preencher('Bairro', e.bairro);
+          preencher('Cidade', e.cidade);
+          if (e.uf) document.getElementById('Uf').value = e.uf;
+          status.textContent = '';
+          document.getElementById(e.logradouro ? 'NumeroEndereco' : 'Logradouro').focus();
+        })
+        .catch(function (s) { status.textContent = s === 404 ? 'CEP não encontrado. Preencha o endereço à mão.' : 'Não deu para buscar o CEP agora. Preencha à mão.'; });
+    });
+
+    // Trava o botão para o duplo clique não criar duas contas.
+    form.addEventListener('submit', function () {
+      btn.disabled = true;
+      btn.textContent = 'Criando conta...';
+    });
+    window.addEventListener('pageshow', function () { btn.disabled = false; btn.textContent = 'Criar conta e gerar PIX'; });
+
+    // Volta com erro: leva até o primeiro campo marcado.
+    var primeiroErro = document.querySelector('.input-validation-error');
+    if (primeiroErro) primeiroErro.focus();
+  })();
+</script>
+</body>
+</html>

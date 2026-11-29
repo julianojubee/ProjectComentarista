@@ -95,8 +95,15 @@
 
     function autoResizeObsTagTexto(textarea) {
         if (!textarea) return;
+        // height=auto encolhe o campo por um instante; perto do fim da página a
+        // janela perdia altura e o navegador puxava a rolagem pra cima (a tela
+        // "pulava"). Guarda a posição e devolve depois de medir.
+        const y = window.scrollY;
         textarea.style.height = 'auto';
         textarea.style.height = `${textarea.scrollHeight}px`;
+        if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
+        // A barra .pr-salvar sai da frente via CSS (.obs-box:focus-within + .pr-salvar):
+        // nada de rolar a tela à força a cada tecla.
     }
 
     function adicionarLinhaObsTag(obs) {

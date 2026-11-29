@@ -140,6 +140,21 @@
     .creators b { display: block; font-size: .95rem; color: var(--texto); }
     .creators span { display: block; margin-top: 3px; font-size: .86rem; line-height: 1.45; color: var(--texto-3); }
 
+    /* Quem ainda não tem conta: leva para a tela da assinatura (/Account/Assine) */
+    .assine-cta {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--linha);
+    }
+    .assine-cta p { font-size: .92rem; line-height: 1.4; color: var(--texto-2); }
+    .assine-cta p b { display: block; color: var(--texto); }
+    .botao-assine {
+      flex-shrink: 0; display: inline-flex; align-items: center; height: 42px; padding: 0 20px; border-radius: 8px;
+      border: 1.5px solid var(--ouro); color: var(--ouro-claro); text-decoration: none;
+      font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.15rem; font-weight: 800;
+      transition: background .15s, color .15s;
+    }
+    .botao-assine:hover { background: var(--ouro); color: #111; }
+
     .rodape { margin-top: 28px; text-align: center; font-size: .78rem; color: #6f6f77; }
 
     @@media (max-width: 900px) {
@@ -231,6 +246,11 @@
 
         <button type="submit" class="botao" id="btnEntrar">Entrar</button>
       </form>
+
+      <div class="assine-cta">
+        <p><b>Ainda não tem conta?</b>Veja o que a assinatura inclui.</p>
+        <a class="botao-assine" asp-action="Assine">Assine</a>
+      </div>
 
       <a class="creators" href="/creators">
         <b>Ferramentas para creators</b>

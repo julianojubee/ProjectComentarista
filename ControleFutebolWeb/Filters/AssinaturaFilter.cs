@@ -36,7 +36,7 @@ namespace ControleFutebolWeb.Filters
 
             var dados = await _context.Users.AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new { u.IsAdmin, u.AcessoPagoAte, u.Modulos })
+                .Select(u => new { u.IsAdmin, u.AcessoPagoAte, u.Modulos, u.CadastroPendente })
                 .FirstOrDefaultAsync();
 
             if (dados == null || dados.IsAdmin)
@@ -46,6 +46,24 @@ namespace ControleFutebolWeb.Filters
             }
 
             var ehApi = context.HttpContext.Request.Path.StartsWithSegments("/api");
+
+            // Cadastro feito pela página pública e ainda não ativado pelo admin
+            // (aguardando o PIX da assinatura): só vê a tela com o QR.
+            if (dados.CadastroPendente)
+            {
+                if (ehApi)
+                {
+                    context.Result = new ObjectResult(new
+                    {
+                        erro = "Seu cadastro está em análise. O acesso é liberado assim que o pagamento da assinatura for confirmado."
+                    })
+                    { StatusCode = StatusCodes.Status403Forbidden };
+                    return;
+                }
+
+                context.Result = new RedirectToActionResult("AguardandoPagamento", "Account", null);
+                return;
+            }
 
             if (EstaInadimplente(dados.AcessoPagoAte))
             {

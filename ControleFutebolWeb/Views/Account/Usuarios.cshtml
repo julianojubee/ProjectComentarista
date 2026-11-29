@@ -4,6 +4,10 @@
 @{
     ViewData["Title"] = "Usuários";
     var limiteOnline = DateTime.UtcNow.AddMinutes(-5);
+    // Cadastros da página pública esperando o PIX (ver Account/AtivarCadastro).
+    var pendentes = Model.Where(u => u.CadastroPendente).OrderBy(u => u.DataCadastro).ToList();
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    var vencimentoSugerido = DateTime.UtcNow.AddHours(-3).Date.AddMonths(1).ToString("yyyy-MM-dd");
 }
 
 <style>
@@ -17,6 +21,15 @@
     }
     .users-hero h1 { font-size: 1.7rem; font-weight: 600; margin: 0; }
     .users-hero p { color: rgba(255,255,255,0.65); margin: 0.3rem 0 0; font-size: 0.9rem; }
+    .pendentes { border: 1px solid #f0c36d; background: #fffaf0; border-radius: 12px; padding: 1.1rem 1.2rem; margin-bottom: 1.5rem; }
+    .pendentes h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.2rem; }
+    .pendentes > p { font-size: 0.88rem; color: #6b5a33; margin: 0 0 0.9rem; }
+    .pendente { background: #fff; border: 1px solid #eadcc0; border-radius: 10px; padding: 0.9rem 1rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .pendente + .pendente { margin-top: 0.6rem; }
+    .pendente .dados { font-size: 0.88rem; color: #444; line-height: 1.5; min-width: 260px; flex: 1; }
+    .pendente .dados b { font-size: 1rem; color: #111; }
+    .pendente form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .pendente label { font-size: 0.8rem; color: #555; margin: 0; }
 </style>
 
 @if (TempData["Sucesso"] != null)
@@ -32,6 +45,43 @@
     <h1>👥 Usuários</h1>
     <p>Gerencie os usuários do sistema</p>
 </div>
+
+@if (pendentes.Count > 0)
+{
+    <section class="pendentes">
+        <h2>⏳ Cadastros aguardando pagamento (@pendentes.Count)</h2>
+        <p>Contas criadas pela página de assinatura. Confira o PIX no banco (pelo nome de quem pagou) e ative: o pagamento é lançado em /Pagamentos com o vencimento escolhido.</p>
+        @foreach (var p in pendentes)
+        {
+            var endereco = string.Join(", ", new[] { p.Logradouro, p.NumeroEndereco, p.Complemento, p.Bairro }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            <div class="pendente">
+                <div class="dados">
+                    <b>@p.Nome</b> · <code>@p.UserName</code> · R$ @((p.ValorMensalidade ?? 0).ToString("N2", ptBr))<br />
+                    CPF @ControleFutebolWeb.Helpers.DocumentoHelper.FormatarCpf(p.Cpf)
+                    @if (p.DataNascimento.HasValue) { <span>· nasc. @p.DataNascimento.Value.ToString("dd/MM/yyyy")</span> }
+                    · @p.Email · @ControleFutebolWeb.Helpers.DocumentoHelper.FormatarTelefone(p.Telefone)<br />
+                    @endereco — @p.Cidade/@p.Uf · CEP @ControleFutebolWeb.Helpers.DocumentoHelper.FormatarCep(p.Cep)<br />
+                    <span class="text-muted">Cadastrado em @(p.DataCadastro?.AddHours(-3).ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
+                </div>
+                <div class="d-flex gap-2 flex-wrap align-items-center">
+                    <form asp-action="AtivarCadastro" method="post"
+                          data-confirma="Confirmar o pagamento de @p.Nome e liberar o acesso?" onsubmit="return confirm(this.dataset.confirma)">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@p.Id" />
+                        <label for="pagoAte-@p.Id">Pago até</label>
+                        <input type="date" id="pagoAte-@p.Id" name="pagoAte" value="@vencimentoSugerido" class="form-control form-control-sm" style="width:auto" required />
+                        <button class="btn btn-sm btn-success">✅ Pagamento recebido — ativar</button>
+                    </form>
+                    <form asp-action="ExcluirUsuario" method="post" data-confirma="Excluir o cadastro de @p.Nome?" onsubmit="return confirm(this.dataset.confirma)">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@p.Id" />
+                        <button class="btn btn-sm btn-outline-danger">Recusar</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </section>
+}
 
 <div class="d-flex justify-content-end mb-3">
     <a asp-action="CriarUsuario" class="btn btn-success">+ Novo Usuário</a>
@@ -90,7 +140,11 @@
                         </form>
                     </td>
                     <td>
-                        @if (online)
+                        @if (u.CadastroPendente)
+                        {
+                            <span class="badge bg-warning text-dark">Aguardando pagamento</span>
+                        }
+                        else if (online)
                         {
                             <span class="badge bg-success">Online</span>
                         }
@@ -114,7 +168,7 @@
                         </button>
                         <!-- Excluir -->
                         <form asp-action="ExcluirUsuario" method="post" style="display:inline"
-                              onsubmit="return confirm('Excluir @u.Nome?')">
+                              data-confirma="Excluir @u.Nome?" onsubmit="return confirm(this.dataset.confirma)">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@u.Id" />
                             <button class="btn btn-sm btn-outline-danger">Excluir</button>

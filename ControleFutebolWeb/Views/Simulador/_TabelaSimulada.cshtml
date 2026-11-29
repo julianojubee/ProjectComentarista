@@ -1,15 +1,36 @@
-@model ControleFutebolWeb.Models.ViewModels.SimuladorViewModel
+﻿@model ControleFutebolWeb.Models.ViewModels.SimuladorViewModel
 
 @{
-    string ZonaCor(int pos, int total)
+    // Zonas cadastradas na competição (Competicoes/Edit), as mesmas da tabela oficial.
+    // Sem zona nenhuma, destaca só o líder — não inventa faixas.
+    var comp = Model.Competicao;
+    ViewData["CompeticaoId"] = comp?.Id; // link "cadastre as zonas" do _Cenarios
+    var totalTimes = Model.Classificacao.Count;
+    int topo = comp?.ZonaTopoVagas ?? 0;
+    int topo2 = comp?.ZonaTopo2Vagas ?? 0;
+    int rebaix = comp?.ZonaRebaixamentoVagas ?? 0;
+    int playoff = comp?.ZonaPlayoffVagas ?? 0;
+    var temZonas = topo + topo2 + rebaix + playoff > 0;
+
+    const string CorTopo = "#d4a520", CorTopo2 = "rgba(212,165,32,.45)",
+                 CorPlayoff = "rgba(239,68,68,.45)", CorRebaix = "#ef4444";
+
+    string ZonaCor(int pos)
     {
-        if (pos == 1) return "#3b82f6";
-        if (pos <= 4) return "#22c55e";
-        if (total > 4 && pos > total - 4) return "#ef4444";
+        if (!temZonas) return pos == 1 ? CorTopo : "var(--line-strong)";
+        if (pos <= topo) return CorTopo;
+        if (pos <= topo + topo2) return CorTopo2;
+        if (rebaix > 0 && pos > totalTimes - rebaix) return CorRebaix;
+        if (playoff > 0 && pos > totalTimes - rebaix - playoff) return CorPlayoff;
         return "var(--line-strong)";
     }
 
-    var totalTimes = Model.Classificacao.Count;
+    var legenda = new List<(string Cor, string Rotulo)>();
+    if (!temZonas) legenda.Add((CorTopo, "Líder"));
+    if (topo > 0) legenda.Add((CorTopo, comp!.ZonaTopoRotulo ?? (topo == 1 ? "Campeão" : $"{topo} primeiros")));
+    if (topo2 > 0) legenda.Add((CorTopo2, comp!.ZonaTopo2Rotulo ?? "Segunda zona"));
+    if (playoff > 0) legenda.Add((CorPlayoff, "Playoff de rebaixamento"));
+    if (rebaix > 0) legenda.Add((CorRebaix, "Rebaixamento"));
 }
 
 @* data-* é lido pelo simulador.js para atualizar o contador de jogos simulados
@@ -31,7 +52,7 @@
     @foreach (var item in Model.Classificacao)
     {
         var c = item.Linha;
-        var zc = ZonaCor(c.Posicao, totalTimes);
+        var zc = ZonaCor(c.Posicao);
         <div class="sim-row @(item.PontosSimulados > 0 ? "simulado" : "")">
             <div class="sim-zonebar" style="background:@zc;"></div>
             <span class="sim-pos">
@@ -70,9 +91,20 @@
     }
 
     <div class="sim-legend">
-        <span><i class="dot" style="background:#3b82f6;"></i>Líder</span>
-        <span><i class="dot" style="background:#22c55e;"></i>Classificação</span>
-        <span><i class="dot" style="background:#ef4444;"></i>Zona de risco</span>
+        @foreach (var (cor, rotulo) in legenda)
+        {
+            <span><i class="dot" style="background:@cor;"></i>@rotulo</span>
+        }
         <span><i class="dot" style="background:#d4a520;"></i>Pontos simulados</span>
     </div>
+
+    @* Os cenários moram num painel próprio, ao lado da tabela de projeções (#sim-cenarios).
+       Na página ele é renderizado direto; nas respostas AJAX (Salvar / tabela pública)
+       vem aqui num <template>, e o JS da tela o transplanta para o painel. *@
+    @if (Model.Cenarios != null && Model.Cenarios.Metas.Count > 0 && ViewData["CenariosNoPainel"] == null)
+    {
+        <template data-cenarios>
+            <partial name="~/Views/Simulador/_Cenarios.cshtml" model="Model.Cenarios" />
+        </template>
+    }
 </div>

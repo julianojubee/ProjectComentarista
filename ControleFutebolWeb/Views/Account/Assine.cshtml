@@ -1,0 +1,87 @@
+@{
+    Layout = null;
+    decimal valor = ViewBag.Valor;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    var logado = User.Identity?.IsAuthenticated == true;
+    var recursos = new (string Titulo, string Texto)[]
+    {
+        ("⚽ Análise de partidas", "Dê nota a cada jogador, monte o campinho com a escalação e registre os lances do jogo."),
+        ("📋 Pré-jogo e pós-jogo", "Prováveis escalações, retrospecto, curiosidades e o resumo de cada partida."),
+        ("🏆 Competições", "Brasileirão, Copa do Brasil, Libertadores, Sul-Americana, Champions, Copa do Mundo e mais."),
+        ("📊 Relatórios e rankings", "Melhores jogadores, médias de nota, equipe da rodada e estatísticas avançadas com radar."),
+        ("🔎 Scout de jogadores", "Perfil, números da temporada e da carreira e comparação entre jogadores parecidos."),
+        ("🧮 Simulador de tabela", "Simule os resultados das próximas rodadas e veja a classificação mudar."),
+        ("🔁 Transferências", "Acompanhe quem chega e quem sai dos times que você segue."),
+        ("🎬 Marcação por vídeo", "Marque os lances direto no vídeo da partida e guarde as suas anotações."),
+    };
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assine - Análise de Craque</title>
+  <meta name="description" content="Assine o Análise de Craque por R$ @valor.ToString("N2", ptBr) por mês: análise de partidas, notas, pré e pós-jogo, relatórios, scout e simulador.">
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg">
+  <link rel="alternate icon" href="~/favicon.ico">
+  <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true">
+  <link rel="stylesheet" href="~/css/assinatura.css" asp-append-version="true">
+</head>
+<body>
+
+<header class="topo">
+  <a class="marca" asp-action="Login" aria-label="Análise de Craque">
+    <img src="~/favicon.svg" alt="">
+    <span class="marca-nome">Análise de Craque</span>
+  </a>
+  @if (!logado)
+  {
+      <a class="topo-link" asp-action="Login">Já é assinante? <b>Entrar</b></a>
+  }
+</header>
+
+<main class="assine">
+  <section class="assine-intro">
+    <h1 class="titulo-cond">Tudo o que você precisa para <span class="ouro">analisar futebol</span> de verdade.</h1>
+    <p class="sub">Uma assinatura dá acesso ao sistema completo de análise: avalie jogadores partida a partida,
+       acompanhe as competições e transforme as suas observações em relatórios.</p>
+
+    <ul class="recursos">
+      @foreach (var r in recursos)
+      {
+          <li class="recurso"><b>@r.Titulo</b><span>@r.Texto</span></li>
+      }
+    </ul>
+  </section>
+
+  <aside class="plano" aria-labelledby="planoTitulo">
+    <p class="plano-rotulo" id="planoTitulo">Assinatura mensal</p>
+    <div class="preco">
+      <span class="moeda">R$</span>
+      <span class="valor">@valor.ToString("N2", ptBr)</span>
+      <span class="periodo">/mês</span>
+    </div>
+    <p class="plano-nota">Pagamento por PIX. Sem fidelidade: renove só se quiser continuar.</p>
+
+    @if (logado)
+    {
+        <a class="botao" asp-controller="Home" asp-action="Index">Ir para o sistema</a>
+    }
+    else
+    {
+        <a class="botao" asp-action="Cadastro">Criar minha conta</a>
+    }
+
+    <ol class="passos">
+      <li><span><b>Faça o cadastro</b> com os seus dados e escolha login e senha.</span></li>
+      <li><span><b>Pague o PIX</b> de R$ @valor.ToString("N2", ptBr) que aparece logo depois do cadastro.</span></li>
+      <li><span><b>Pronto:</b> assim que o pagamento é confirmado, a sua conta é liberada.</span></li>
+    </ol>
+
+    <p class="plano-rodape">Ferramentas para creators continuam abertas, sem conta: <a href="/creators">ver ferramentas</a></p>
+  </aside>
+</main>
+
+<p class="rodape">© @DateTime.Now.Year Análise de Craque</p>
+</body>
+</html>

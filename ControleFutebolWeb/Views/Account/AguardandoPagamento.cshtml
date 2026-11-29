@@ -1,0 +1,109 @@
+@using ControleFutebolWeb.Helpers
+@model ControleFutebolWeb.Models.ApplicationUser
+@{
+    Layout = null;
+    decimal valor = ViewBag.Valor;
+    string? pixPayload = ViewBag.PixPayload as string;
+    string? pixQrBase64 = ViewBag.PixQrBase64 as string;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    var endereco = string.Join(", ", new[] { Model.Logradouro, Model.NumeroEndereco, Model.Complemento, Model.Bairro }
+        .Where(s => !string.IsNullOrWhiteSpace(s)));
+    var primeiroNome = (Model.Nome ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro em análise - Análise de Craque</title>
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg">
+  <link rel="alternate icon" href="~/favicon.ico">
+  <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true">
+  <link rel="stylesheet" href="~/css/assinatura.css" asp-append-version="true">
+</head>
+<body>
+
+<header class="topo">
+  <span class="marca">
+    <img src="~/favicon.svg" alt="">
+    <span class="marca-nome">Análise de Craque</span>
+  </span>
+  <form asp-action="Logout" method="post">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="botao-sec">Sair</button>
+  </form>
+</header>
+
+<main class="aguardando">
+  <section>
+    <span class="status-pill">Cadastro em análise</span>
+    <h1 class="titulo-cond" style="margin-top:14px">Falta só o pagamento, @primeiroNome.</h1>
+    <p class="sub">A sua conta foi criada. Pague o PIX de <b>R$ @valor.ToString("N2", ptBr)</b> ao lado para liberar
+       o acesso. Assim que o pagamento for confirmado, a conta é ativada e você recebe um aviso por e-mail.</p>
+
+    <ul class="depois">
+      <li>De preferência, pague de uma conta no seu nome (CPF @DocumentoHelper.FormatarCpf(Model.Cpf)): é pelo nome de quem paga que o PIX é identificado.</li>
+      <li>Você pode fechar esta página. Para voltar, é só entrar com o login <b>@Model.UserName</b>; o PIX continua aqui.</li>
+      <li>A assinatura vale por um mês a partir da ativação. Perto do vencimento, o sistema mostra o PIX da renovação.</li>
+    </ul>
+
+    <div class="resumo">
+      <h2>Seus dados</h2>
+      <dl>
+        <dt>Nome</dt><dd>@Model.Nome</dd>
+        <dt>CPF</dt><dd>@DocumentoHelper.FormatarCpf(Model.Cpf)</dd>
+        <dt>E-mail</dt><dd>@Model.Email</dd>
+        <dt>Celular</dt><dd>@DocumentoHelper.FormatarTelefone(Model.Telefone)</dd>
+        <dt>Endereço</dt><dd>@endereco<br>@Model.Cidade/@Model.Uf · CEP @DocumentoHelper.FormatarCep(Model.Cep)</dd>
+        <dt>Login</dt><dd>@Model.UserName</dd>
+      </dl>
+    </div>
+  </section>
+
+  <aside>
+    @if (pixPayload != null && pixQrBase64 != null)
+    {
+        <div class="pix-cartao">
+          <p class="rotulo">PIX da assinatura</p>
+          <p class="valor-pix">R$ @valor.ToString("N2", ptBr)</p>
+          <img src="data:image/png;base64,@pixQrBase64" alt="QR code do PIX de R$ @valor.ToString("N2", ptBr)">
+          <p class="dica">Aponte a câmera do app do seu banco, ou use o PIX copia e cola:</p>
+          <div class="pix-copia" id="pixCopiaCola">@pixPayload</div>
+          <button type="button" class="botao" id="btnCopiarPix">Copiar código PIX</button>
+        </div>
+    }
+    else
+    {
+        <div class="pix-indisponivel">
+          O PIX automático não está disponível no momento. Entre em contato com o administrador para receber
+          os dados de pagamento de R$ @valor.ToString("N2", ptBr).
+        </div>
+    }
+  </aside>
+</main>
+
+<p class="rodape">© @DateTime.Now.Year Análise de Craque</p>
+
+@if (pixPayload != null)
+{
+    <script>
+      document.getElementById('btnCopiarPix').addEventListener('click', async function () {
+        var texto = document.getElementById('pixCopiaCola').textContent.trim();
+        try {
+          await navigator.clipboard.writeText(texto);
+        } catch (e) {
+          var ta = document.createElement('textarea');
+          ta.value = texto;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        var b = this;
+        b.textContent = 'Copiado!';
+        setTimeout(function () { b.textContent = 'Copiar código PIX'; }, 2000);
+      });
+    </script>
+}
+</body>
+</html>

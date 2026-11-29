@@ -1,0 +1,117 @@
+using ControleFutebolWeb.Helpers;
+using ControleFutebolWeb.Models;
+using Xunit;
+
+namespace ControleFutebolWeb.Tests.Helpers
+{
+    public class CenariosCampeonatoCalculatorTests
+    {
+        private static Classificacao Linha(int id, string nome, int pontos, int posicao) =>
+            new() { TimeId = id, Time = new Time { Id = id, Nome = nome }, Pontos = pontos, Posicao = posicao };
+
+        // 6 times, 2 caem. Inter (4º, 30) e Mirassol (5º, 29) brigam com o Sport (6º, 20).
+        private static List<Classificacao> Tabela() => new()
+        {
+            Linha(1, "Líder", 60, 1),
+            Linha(2, "Vice", 50, 2),
+            Linha(3, "Meio", 40, 3),
+            Linha(4, "Inter", 30, 4),
+            Linha(5, "Mirassol", 29, 5),
+            Linha(6, "Sport", 20, 6),
+        };
+
+        private static readonly List<MetaCenario> Metas = CenariosCampeonatoCalculator.MetasDaCompeticao(
+            new Competicao { ZonaRebaixamentoVagas = 2 }, 6);
+
+        [Fact]
+        public void Metas_UsamAsZonasDaCompeticao()
+        {
+            Assert.Equal(new[] { "TITULO", "REBAIX" }, Metas.Select(m => m.Codigo));
+            Assert.Equal(4, Metas[1].PosicaoLimite);
+        }
+
+        [Fact]
+        public void LiderComFolgaMaiorQueOsPontosEmDisputa_EhCampeao()
+        {
+            var jogos = new List<(int, int)> { (1, 2), (3, 4), (5, 6) };
+            var r = CenariosCampeonatoCalculator.Calcular(Tabela(), jogos, new List<Jogo>(), Metas, simulacoes: 500);
+
+            Assert.Equal(StatusCenario.Garantido, r.Times[0].Metas["TITULO"].Status);
+            Assert.Equal(1.0, r.Times[0].Metas["TITULO"].Probabilidade);
+            Assert.Contains(r.Destaques, d => d.Texto.Contains("Líder é campeão"));
+        }
+
+        [Fact]
+        public void InterVenceTudoEMirassolPerde_MirassolCaiEInterNao()
+        {
+            // Antes: Inter, Mirassol e Sport ainda podem cair.
+            var antes = new List<(int, int)> { (4, 1), (4, 2), (5, 3), (5, 6), (6, 1) };
+            var r0 = CenariosCampeonatoCalculator.Calcular(Tabela(), antes, new List<Jogo>(), Metas, simulacoes: 500);
+            Assert.NotEqual(StatusCenario.Garantido, r0.Times[3].Metas["REBAIX"].Status);
+            Assert.NotEqual(StatusCenario.Eliminado, r0.Times[4].Metas["REBAIX"].Status);
+
+            // Palpites: Inter venceu os 2 dele (+6) e Mirassol perdeu os 2 dele. Sobra Sport x Líder.
+            var depois = new List<Classificacao>
+            {
+                Linha(1, "Líder", 60, 1), Linha(2, "Vice", 50, 2), Linha(3, "Meio", 43, 3),
+                Linha(4, "Inter", 36, 4), Linha(5, "Mirassol", 29, 5), Linha(6, "Sport", 23, 6),
+            };
+            var r = CenariosCampeonatoCalculator.Calcular(depois, new List<(int, int)> { (6, 1) }, new List<Jogo>(), Metas, simulacoes: 500);
+
+            Assert.Equal(StatusCenario.Garantido, r.Times[3].Metas["REBAIX"].Status);  // Inter livre
+            Assert.Equal(StatusCenario.Eliminado, r.Times[4].Metas["REBAIX"].Status);  // Mirassol caiu
+            Assert.Contains(r.Destaques, d => d.Texto.StartsWith("Mirassol") && d.Texto.Contains("rebaixad"));
+        }
+
+        [Fact]
+        public void EmpateNoTeto_NaoCravaNada()
+        {
+            // Mirassol pode chegar a 32; Inter fica em 32 se perder tudo — desempate decide.
+            var tabela = new List<Classificacao>
+            {
+                Linha(1, "A", 60, 1), Linha(2, "B", 50, 2), Linha(3, "C", 40, 3),
+                Linha(4, "Inter", 32, 4), Linha(5, "Mirassol", 29, 5), Linha(6, "Sport", 10, 6),
+            };
+            var r = CenariosCampeonatoCalculator.Calcular(tabela, new List<(int, int)> { (5, 1), (4, 2) }, new List<Jogo>(), Metas, simulacoes: 500);
+
+            Assert.NotEqual(StatusCenario.Garantido, r.Times[3].Metas["REBAIX"].Status);
+            Assert.NotEqual(StatusCenario.Eliminado, r.Times[4].Metas["REBAIX"].Status);
+        }
+
+        [Fact]
+        public void VencerOConfrontoDireto_DependeDeSi()
+        {
+            // Inter 30 x Mirassol 31, só falta o jogo entre eles: quem vencer fica fora do Z.
+            var tabela = new List<Classificacao>
+            {
+                Linha(1, "A", 60, 1), Linha(2, "B", 50, 2), Linha(3, "C", 40, 3),
+                Linha(5, "Mirassol", 31, 4), Linha(4, "Inter", 30, 5), Linha(6, "Sport", 10, 6),
+            };
+            var r = CenariosCampeonatoCalculator.Calcular(tabela, new List<(int, int)> { (4, 5) }, new List<Jogo>(), Metas, simulacoes: 500);
+
+            var inter = r.Times.Single(t => t.TimeId == 4);
+            Assert.Equal(StatusCenario.DependeDeSi, inter.Metas["REBAIX"].Status);
+        }
+
+        [Fact]
+        public void SemJogosEmAberto_UsaATabelaFinal()
+        {
+            var r = CenariosCampeonatoCalculator.Calcular(Tabela(), new List<(int, int)>(), new List<Jogo>(), Metas);
+
+            Assert.All(r.Times, t => Assert.Equal(t.Posicao, t.MelhorPosicao));
+            Assert.Equal(StatusCenario.Eliminado, r.Times[4].Metas["REBAIX"].Status);
+            Assert.Equal(StatusCenario.Garantido, r.Times[3].Metas["REBAIX"].Status);
+        }
+
+        [Fact]
+        public void Probabilidades_SomamOsLugaresDaFaixa()
+        {
+            var jogos = new List<(int, int)> { (4, 5), (5, 6), (6, 4), (1, 2), (2, 3), (3, 1) };
+            var r = CenariosCampeonatoCalculator.Calcular(Tabela(), jogos, new List<Jogo>(), Metas, simulacoes: 2000);
+
+            // Exatamente 4 times ficam fora do Z em cada sorteio.
+            var soma = r.Times.Sum(t => t.Metas["REBAIX"].Probabilidade);
+            Assert.InRange(soma, 3.95, 4.05);
+        }
+    }
+}

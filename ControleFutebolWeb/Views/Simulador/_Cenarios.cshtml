@@ -1,0 +1,131 @@
+﻿@using ControleFutebolWeb.Helpers
+@model CenariosCampeonato
+
+@{
+    // Faixa "ruim" (Z, playoff) mostra a chance de CAIR, não a de ficar fora:
+    // é o número que o torcedor procura.
+    string Pct(double p)
+    {
+        if (p >= 1) return "100%";
+        if (p <= 0) return "0%";
+        if (p < 0.01) return "<1%";
+        if (p > 0.99) return ">99%";
+        return $"{p * 100:0}%";
+    }
+
+    (string Texto, string Classe, string Dica) Celula(MetaCenario meta, CenarioMetaTime cm)
+    {
+        var chance = meta.Ruim ? 1 - cm.Probabilidade : cm.Probabilidade;
+        var dica = cm.Status switch
+        {
+            StatusCenario.Garantido => meta.Ruim ? "Matematicamente livre" : "Garantido matematicamente",
+            StatusCenario.Eliminado => meta.Ruim ? "Caiu matematicamente" : "Sem chance matemática",
+            StatusCenario.DependeDeSi => "Depende só de si (vencendo todos os jogos)",
+            _ => "Precisa de tropeço dos rivais",
+        };
+        if (cm.PontosParaGarantir is int falta)
+            dica += $" · garante com +{falta} pts";
+
+        if (meta.Ruim)
+        {
+            return cm.Status switch
+            {
+                StatusCenario.Garantido => ("✓", "livre", dica),
+                StatusCenario.Eliminado => ("✗", "caiu", dica),
+                _ => (Pct(chance), chance >= 0.5 ? "risco alto" : chance >= 0.1 ? "risco" : "aberto", dica),
+            };
+        }
+
+        return cm.Status switch
+        {
+            StatusCenario.Garantido => ("✓", "garantido", dica),
+            StatusCenario.Eliminado => ("—", "fora", dica),
+            StatusCenario.DependeDeSi => (Pct(chance), "depende-si", dica),
+            _ => (Pct(chance), "aberto", dica),
+        };
+    }
+
+    var colunas = $"minmax(110px,1fr) 38px 52px repeat({Model.Metas.Count}, 54px)";
+}
+
+<div class="sim-cen">
+    <div class="sim-cen-head">
+        <h3>Cenários</h3>
+        <span>
+            @if (Model.JogosEmAberto == 0)
+            {
+                <text>Tabela final — sem jogos em aberto</text>
+            }
+            else
+            {
+                <text>@Model.JogosEmAberto @(Model.JogosEmAberto == 1 ? "jogo em aberto" : "jogos em aberto") · palpites contam como resultado</text>
+            }
+        </span>
+    </div>
+
+    @if (!Model.Metas.Any(m => m.Codigo != "TITULO"))
+    {
+        @* Sem zona cadastrada só existe o título — antes as colunas de vaga e Z
+           simplesmente não apareciam, sem dizer por quê. *@
+        <div class="sim-cen-aviso">
+            Esta competição não tem zonas cadastradas, então só o título entra nos cenários.
+            Cadastre as vagas (ex.: Libertadores, Sul-Americana) e o rebaixamento em
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a href="@Url.Action("Edit", "Competicoes", new { id = ViewData["CompeticaoId"] })">Competições › Editar</a>
+            }
+            else
+            {
+                <text>Competições</text>
+            }
+            para ver vagas e Z.
+        </div>
+    }
+
+    @* Projeções (frases) de um lado, tabela de chances do outro. *@
+    <div class="sim-cen-corpo">
+    @if (Model.Destaques.Count > 0)
+    {
+        <ul class="sim-cen-frases">
+            @foreach (var d in Model.Destaques)
+            {
+                <li class="tom-@d.Tom"><b>@d.Meta</b><span>@d.Texto</span></li>
+            }
+        </ul>
+    }
+
+    <div class="sim-cen-tabela">
+        <div class="sim-cen-row cab" style="grid-template-columns:@colunas;">
+            <span class="left">Clube</span>
+            <span title="Pontos máximos possíveis">Máx</span>
+            <span title="Melhor e pior posição ainda possíveis">Faixa</span>
+            @foreach (var meta in Model.Metas)
+            {
+                <span title="@(meta.Ruim ? $"Chance de terminar abaixo do {meta.PosicaoLimite}º" : $"Chance de terminar até o {meta.PosicaoLimite}º")">
+                    @(meta.Ruim ? (meta.Codigo == "REBAIX" ? "Z" : "Playoff") : meta.Rotulo)
+                </span>
+            }
+        </div>
+
+        @foreach (var t in Model.Times)
+        {
+            <div class="sim-cen-row" style="grid-template-columns:@colunas;">
+                <span class="left nome"><i>@t.Posicao</i>@t.Time?.Nome</span>
+                <span>@t.PontosMaximos</span>
+                <span class="faixa">@(t.MelhorPosicao == t.PiorPosicao ? $"{t.MelhorPosicao}º" : $"{t.MelhorPosicao}º–{t.PiorPosicao}º")</span>
+                @foreach (var meta in Model.Metas)
+                {
+                    var (texto, classe, dica) = Celula(meta, t.Metas[meta.Codigo]);
+                    <span class="sim-cen-cel @classe" title="@dica">@texto</span>
+                }
+            </div>
+        }
+    </div>
+    </div>
+
+    <p class="sim-cen-nota">
+        ✓ e ✗ são certeza matemática; os percentuais vêm de @(Model.Simulacoes > 0 ? $"{Model.Simulacoes:N0}" : "") sorteios dos jogos
+        em aberto, pela força de ataque e defesa de cada time nos jogos oficiais. Empate em pontos conta como
+        indefinido até o fim, porque o desempate ainda pode virar.
+    </p>
+</div>

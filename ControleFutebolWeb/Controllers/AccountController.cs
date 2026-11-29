@@ -153,17 +153,334 @@ namespace ControleFutebolWeb.Controllers
                 var payload = Helpers.PixHelper.GerarPayload(
                     _pixOptions.Chave, _pixOptions.NomeRecebedor, _pixOptions.Cidade, valor);
 
-                using var gerador = new QRCoder.QRCodeGenerator();
-                using var dados = gerador.CreateQrCode(payload, QRCoder.QRCodeGenerator.ECCLevel.M);
-                var png = new QRCoder.PngByteQRCode(dados).GetGraphic(pixelsPerModule: 8);
-
                 ViewBag.PixPayload = payload;
-                ViewBag.PixQrBase64 = Convert.ToBase64String(png);
+                ViewBag.PixQrBase64 = Helpers.PixHelper.GerarQrPngBase64(payload);
                 ViewBag.PixValor = valor;
             }
 
             return View();
         }
+
+        // ── Assinatura e cadastro público ────────────────────────────────
+
+        // Tela do botão "Assine": valor e o que a assinatura inclui.
+        [AllowAnonymous]
+        public IActionResult Assine()
+        {
+            ViewBag.Valor = _pixOptions.ValorAssinatura;
+            return View();
+        }
+
+        [AllowAnonymous]
+        public IActionResult Cadastro()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+                return RedirectToAction("Index", "Home");
+
+            ViewBag.Valor = _pixOptions.ValorAssinatura;
+            return View(new CadastroViewModel());
+        }
+
+        // Cria a conta "sob análise" (CadastroPendente), já entra com ela e manda
+        // para a tela do PIX. O acesso só é liberado quando o admin confirma o
+        // pagamento em /Account/Usuarios (AtivarCadastro).
+        [HttpPost, AllowAnonymous, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cadastro(CadastroViewModel model)
+        {
+            if (User.Identity?.IsAuthenticated == true)
+                return RedirectToAction("Index", "Home");
+
+            ViewBag.Valor = _pixOptions.ValorAssinatura;
+
+            // Robô que preencheu o campo escondido: finge que deu certo e não grava nada.
+            if (!string.IsNullOrEmpty(model.Site))
+                return RedirectToAction(nameof(Login));
+
+            // Freio para cadastro em massa: até 5 tentativas por IP a cada hora.
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "?";
+            var chaveIp = $"cadastro:ip:{ip}";
+            var tentativas = _cache.Get<int>(chaveIp);
+            if (tentativas >= 5)
+            {
+                ModelState.AddModelError("", "Muitos cadastros feitos a partir desta conexão. Tente de novo daqui a uma hora.");
+                return View(model);
+            }
+
+            var cpf = Helpers.DocumentoHelper.SoDigitos(model.Cpf);
+            var cep = Helpers.DocumentoHelper.SoDigitos(model.Cep);
+            var telefone = Helpers.DocumentoHelper.SoDigitos(model.Telefone);
+            var uf = (model.Uf ?? "").Trim().ToUpperInvariant();
+            var email = model.Email.Trim();
+            var login = model.UserName.Trim();
+
+            if (!string.IsNullOrEmpty(model.Cpf) && !Helpers.DocumentoHelper.CpfValido(cpf))
+                ModelState.AddModelError(nameof(model.Cpf), "CPF inválido. Confira os números.");
+            if (!string.IsNullOrEmpty(model.Cep) && cep.Length != 8)
+                ModelState.AddModelError(nameof(model.Cep), "O CEP tem 8 números.");
+            if (!string.IsNullOrEmpty(model.Telefone) && telefone.Length is not (10 or 11))
+                ModelState.AddModelError(nameof(model.Telefone), "Informe o celular com DDD.");
+            if (!string.IsNullOrEmpty(model.Uf) && !Helpers.DocumentoHelper.Ufs.Contains(uf))
+                ModelState.AddModelError(nameof(model.Uf), "Escolha o estado.");
+            if (model.DataNascimento is DateTime nasc)
+            {
+                var hoje = DateTime.UtcNow.AddHours(-3).Date;
+                if (nasc.Date > hoje.AddYears(-12) || nasc.Date < hoje.AddYears(-110))
+                    ModelState.AddModelError(nameof(model.DataNascimento), "Confira a data de nascimento.");
+            }
+
+            if (!ModelState.IsValid) return View(model);
+
+            if (await _context.Users.AnyAsync(u => u.Cpf == cpf))
+                ModelState.AddModelError(nameof(model.Cpf), "Já existe uma conta com este CPF. Se ela é sua, entre com o seu login ou use \"Esqueci minha senha\".");
+            if (await _userManager.FindByNameAsync(login) != null)
+                ModelState.AddModelError(nameof(model.UserName), "Este login já está em uso. Escolha outro.");
+            if (await _userManager.FindByEmailAsync(email) != null)
+                ModelState.AddModelError(nameof(model.Email), "Já existe uma conta com este e-mail.");
+
+            if (!ModelState.IsValid) return View(model);
+
+            _cache.Set(chaveIp, tentativas + 1, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1),
+                Size = 1
+            });
+
+            string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+            var novo = new ApplicationUser
+            {
+                UserName = login,
+                Email = email,
+                Nome = model.Nome.Trim(),
+                Cpf = cpf,
+                DataNascimento = DateTime.SpecifyKind(model.DataNascimento!.Value.Date.AddHours(12), DateTimeKind.Utc),
+                Telefone = telefone,
+                PhoneNumber = telefone,
+                Cep = cep,
+                Logradouro = Limpo(model.Logradouro),
+                NumeroEndereco = Limpo(model.NumeroEndereco),
+                Complemento = Limpo(model.Complemento),
+                Bairro = Limpo(model.Bairro),
+                Cidade = Limpo(model.Cidade),
+                Uf = uf,
+                CadastroPendente = true,
+                DataCadastro = DateTime.UtcNow,
+                ValorMensalidade = _pixOptions.ValorAssinatura,
+                Modulos = ModuloSistema.Analise,
+                // Confirmado na ativação: até lá ninguém conferiu o e-mail.
+                EmailConfirmed = false
+            };
+
+            IdentityResult resultado;
+            try
+            {
+                resultado = await _userManager.CreateAsync(novo, model.Senha);
+            }
+            catch (DbUpdateException)
+            {
+                // Dois envios simultâneos com o mesmo CPF: o índice único barra o segundo.
+                ModelState.AddModelError(nameof(model.Cpf), "Já existe uma conta com este CPF.");
+                return View(model);
+            }
+            if (!resultado.Succeeded)
+            {
+                foreach (var erro in resultado.Errors)
+                    ModelState.AddModelError(CampoDoErro(erro.Code), TraduzirErroIdentity(erro));
+                return View(model);
+            }
+
+            _logger.LogInformation("[Cadastro] Nova conta {Login} ({Nome}) aguardando pagamento.", novo.UserName, novo.Nome);
+            AvisarAdminsNovoCadastro(novo);
+
+            await _signInManager.SignInAsync(novo, isPersistent: false);
+            return RedirectToAction(nameof(AguardandoPagamento));
+        }
+
+        // Tela de "cadastro em análise" com o QR do PIX da assinatura. Destino do
+        // AssinaturaFilter para toda conta com CadastroPendente.
+        [Authorize]
+        public async Task<IActionResult> AguardandoPagamento()
+        {
+            var usuario = await _userManager.GetUserAsync(User);
+            if (usuario == null || !usuario.CadastroPendente)
+                return RedirectToAction("Index", "Home");
+
+            var valor = usuario.ValorMensalidade ?? _pixOptions.ValorAssinatura;
+            ViewBag.Valor = valor;
+            if (!string.IsNullOrWhiteSpace(_pixOptions.Chave) && valor > 0)
+            {
+                var payload = Helpers.PixHelper.GerarPayload(
+                    _pixOptions.Chave, _pixOptions.NomeRecebedor, _pixOptions.Cidade, valor);
+                ViewBag.PixPayload = payload;
+                ViewBag.PixQrBase64 = Helpers.PixHelper.GerarQrPngBase64(payload);
+            }
+
+            return View(usuario);
+        }
+
+        // Preenche o endereço a partir do CEP (ViaCEP). Passa pelo servidor porque
+        // a CSP do site só deixa o navegador falar com a própria origem.
+        [AllowAnonymous, HttpGet]
+        public async Task<IActionResult> BuscarCep(string cep, [FromServices] IHttpClientFactory httpFactory)
+        {
+            var digitos = Helpers.DocumentoHelper.SoDigitos(cep);
+            if (digitos.Length != 8) return BadRequest();
+
+            var chaveIp = $"cep:ip:{HttpContext.Connection.RemoteIpAddress}";
+            var consultas = _cache.Get<int>(chaveIp);
+            if (consultas >= 60) return StatusCode(StatusCodes.Status429TooManyRequests);
+            _cache.Set(chaveIp, consultas + 1, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1),
+                Size = 1
+            });
+
+            var endereco = await _cache.GetOrCreateAsync<CepEndereco?>($"cep:{digitos}", async e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1);
+                e.Size = 1;
+                try
+                {
+                    var http = httpFactory.CreateClient();
+                    http.Timeout = TimeSpan.FromSeconds(6);
+                    using var doc = System.Text.Json.JsonDocument.Parse(
+                        await http.GetStringAsync($"https://viacep.com.br/ws/{digitos}/json/"));
+                    var r = doc.RootElement;
+                    if (r.TryGetProperty("erro", out _)) return null;
+                    string Ler(string p) => r.TryGetProperty(p, out var v) ? v.GetString() ?? "" : "";
+                    return new CepEndereco(Ler("logradouro"), Ler("bairro"), Ler("localidade"), Ler("uf"));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "[Cadastro] Falha ao consultar o CEP {Cep} no ViaCEP.", digitos);
+                    e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(1);
+                    return null;
+                }
+            });
+
+            return endereco == null ? NotFound()
+                : Json(new { logradouro = endereco.Logradouro, bairro = endereco.Bairro, cidade = endereco.Cidade, uf = endereco.Uf });
+        }
+
+        private sealed record CepEndereco(string Logradouro, string Bairro, string Cidade, string Uf);
+
+        // Admin confirmou o PIX: libera a conta e lança o pagamento, o que fixa o
+        // vencimento (AcessoPagoAte) — a partir daí vale a cobrança mensal comum.
+        [HttpPost, Authorize, ValidateAntiForgeryToken]
+        public async Task<IActionResult> AtivarCadastro(string id, DateTime? pagoAte)
+        {
+            var admin = await _userManager.GetUserAsync(User);
+            if (admin == null || !admin.IsAdmin) return Forbid();
+
+            var usuario = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (usuario == null || !usuario.CadastroPendente)
+            {
+                TempData["Erro"] = "Cadastro não encontrado ou já ativado.";
+                return RedirectToAction(nameof(Usuarios));
+            }
+
+            var hoje = DateTime.UtcNow.AddHours(-3).Date;
+            var vencimento = (pagoAte ?? hoje.AddMonths(1)).Date;
+            if (vencimento < hoje)
+            {
+                TempData["Erro"] = "O acesso pago até precisa ser hoje ou uma data futura.";
+                return RedirectToAction(nameof(Usuarios));
+            }
+
+            var pagamento = new PagamentoUsuario
+            {
+                UsuarioId = usuario.Id,
+                DataPagamento = DateTime.SpecifyKind(hoje.AddHours(12), DateTimeKind.Utc),
+                PagoAte = DateTime.SpecifyKind(vencimento.AddHours(12), DateTimeKind.Utc),
+                Valor = usuario.ValorMensalidade ?? _pixOptions.ValorAssinatura,
+                Observacao = "Ativação do cadastro (PIX da assinatura)",
+                DataRegistro = DateTime.UtcNow
+            };
+            _context.PagamentosUsuario.Add(pagamento);
+
+            usuario.CadastroPendente = false;
+            usuario.EmailConfirmed = true;
+            usuario.AcessoPagoAte = pagamento.PagoAte;
+            await _context.SaveChangesAsync();
+            _cache.Remove($"layout-menu:{usuario.Id}");
+
+            _logger.LogInformation("[Cadastro] {Login} ativado por {Admin}, pago até {PagoAte:yyyy-MM-dd}.",
+                usuario.UserName, admin.UserName, pagamento.PagoAte);
+
+            if (!string.IsNullOrWhiteSpace(usuario.Email))
+            {
+                var corpo = $"""
+                    <p>Olá, {HtmlEncoder.Default.Encode(usuario.Nome)}.</p>
+                    <p>Recebemos o seu pagamento e a sua conta no Análise de Craque está liberada até {pagamento.PagoAte:dd/MM/yyyy}.</p>
+                    <p><a href="{Url.Action("Login", "Account", null, Request.Scheme)}">Entre com o seu login: {HtmlEncoder.Default.Encode(usuario.UserName ?? "")}</a></p>
+                    """;
+                EnviarEmailEmSegundoPlano(usuario.Email, "Sua conta foi ativada — Análise de Craque", corpo);
+            }
+
+            TempData["Sucesso"] = $"Cadastro de {usuario.Nome} ativado — acesso liberado até {pagamento.PagoAte:dd/MM/yyyy}.";
+            return RedirectToAction(nameof(Usuarios));
+        }
+
+        // Avisa por e-mail os admins que têm e-mail: o cadastro só anda quando
+        // alguém confere o PIX e ativa a conta.
+        private void AvisarAdminsNovoCadastro(ApplicationUser novo)
+        {
+            var emails = _userManager.Users
+                .Where(u => u.IsAdmin && u.Email != null && u.Email != "")
+                .Select(u => u.Email!)
+                .ToList();
+            if (emails.Count == 0) return;
+
+            var h = HtmlEncoder.Default;
+            var corpo = $"""
+                <p>Novo cadastro aguardando o PIX de R$ {(novo.ValorMensalidade ?? 0):N2}:</p>
+                <ul>
+                  <li><b>{h.Encode(novo.Nome)}</b> — login <code>{h.Encode(novo.UserName ?? "")}</code></li>
+                  <li>CPF {Helpers.DocumentoHelper.FormatarCpf(novo.Cpf)} · {h.Encode(novo.Email ?? "")} · {Helpers.DocumentoHelper.FormatarTelefone(novo.Telefone)}</li>
+                  <li>{h.Encode(novo.Cidade ?? "")}/{h.Encode(novo.Uf ?? "")}</li>
+                </ul>
+                <p>Quando o pagamento cair, ative em <a href="{Url.Action("Usuarios", "Account", null, Request.Scheme)}">Usuários</a>.</p>
+                """;
+            foreach (var email in emails)
+                EnviarEmailEmSegundoPlano(email, $"Novo cadastro: {novo.Nome}", corpo);
+        }
+
+        // SMTP pode levar segundos (ou estourar o timeout): não segura a resposta
+        // do cadastro/ativação por causa do e-mail. O SmtpEmailSender só depende
+        // de configuração e logger, então sobrevive ao fim da requisição.
+        private void EnviarEmailEmSegundoPlano(string para, string assunto, string corpo)
+        {
+            var sender = _emailSender;
+            var logger = _logger;
+            _ = Task.Run(async () =>
+            {
+                try { await sender.EnviarAsync(para, assunto, corpo); }
+                catch (Exception ex) { logger.LogError(ex, "[Cadastro] Falha ao enviar e-mail \"{Assunto}\" para {Para}.", assunto, para); }
+            });
+        }
+
+        private static string CampoDoErro(string codigo) => codigo switch
+        {
+            var c when c.StartsWith("Password") => nameof(CadastroViewModel.Senha),
+            "DuplicateUserName" or "InvalidUserName" => nameof(CadastroViewModel.UserName),
+            "DuplicateEmail" or "InvalidEmail" => nameof(CadastroViewModel.Email),
+            _ => ""
+        };
+
+        private static string TraduzirErroIdentity(IdentityError erro) => erro.Code switch
+        {
+            "PasswordTooShort" => "A senha precisa ter pelo menos 8 caracteres.",
+            "PasswordRequiresDigit" => "A senha precisa ter pelo menos um número.",
+            "PasswordRequiresLower" => "A senha precisa ter pelo menos uma letra minúscula.",
+            "PasswordRequiresUpper" => "A senha precisa ter pelo menos uma letra maiúscula.",
+            "PasswordRequiresNonAlphanumeric" => "A senha precisa ter pelo menos um símbolo (ex.: ! @ # $).",
+            "PasswordRequiresUniqueChars" => "A senha precisa ter pelo menos 4 caracteres diferentes.",
+            "DuplicateUserName" => "Este login já está em uso. Escolha outro.",
+            "InvalidUserName" => "Login inválido: use letras sem acento, números, ponto, hífen ou sublinhado.",
+            "DuplicateEmail" => "Já existe uma conta com este e-mail.",
+            "InvalidEmail" => "E-mail inválido.",
+            _ => erro.Description
+        };
 
         // ── Recuperação de senha ─────────────────────────────────────────
 

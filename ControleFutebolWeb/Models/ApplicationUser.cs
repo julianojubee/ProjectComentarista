@@ -29,5 +29,26 @@ namespace ControleFutebolWeb.Models
         // Módulos contratados. Quem já existia fica com Analise (o sistema de
         // hoje) pelo default da coluna; admin ignora e acessa tudo.
         public Campeonatos.ModuloSistema Modulos { get; set; } = Campeonatos.ModuloSistema.Analise;
+
+        // ── Cadastro público (/Account/Cadastro) ──────────────────────────
+        // Conta criada pelo próprio visitante fica "sob análise" até o admin
+        // confirmar o PIX e ativar (Account/AtivarCadastro). Enquanto isso o
+        // AssinaturaFilter só deixa ver /Account/AguardandoPagamento.
+        // Quem foi criado pelo admin (ou já existia) fica com false.
+        public bool CadastroPendente { get; set; } = false;
+        public DateTime? DataCadastro { get; set; }
+
+        // CPF só com dígitos (11). Único quando informado (índice filtrado).
+        public string? Cpf { get; set; }
+        public DateTime? DataNascimento { get; set; }
+        public string? Telefone { get; set; }
+
+        public string? Cep { get; set; }
+        public string? Logradouro { get; set; }
+        public string? NumeroEndereco { get; set; }
+        public string? Complemento { get; set; }
+        public string? Bairro { get; set; }
+        public string? Cidade { get; set; }
+        public string? Uf { get; set; }
     }
 }

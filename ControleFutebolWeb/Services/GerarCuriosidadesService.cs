@@ -144,7 +144,9 @@ namespace ControleFutebolWeb.Services
             var context = scope.ServiceProvider.GetRequiredService<FutebolContext>();
             var paineis = scope.ServiceProvider.GetRequiredService<PainelJogoService>();
 
-            var usuarios = await context.Users.AsNoTracking().Select(u => u.Id).ToListAsync(ct);
+            // Cadastro ainda sem pagamento fica de fora: ele não vê o pós-jogo e, se for
+            // recusado, as anotações dele travariam a exclusão da conta (FK).
+            var usuarios = await context.Users.AsNoTracking().Where(u => !u.CadastroPendente).Select(u => u.Id).ToListAsync(ct);
 
             var agora = DateTime.UtcNow;
             var desde = agora - Janela;

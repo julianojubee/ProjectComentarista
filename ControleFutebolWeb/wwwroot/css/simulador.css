@@ -1,4 +1,4 @@
-/* ── Simulador de tabela (/Simulador) ────────────────────────────────────────
+﻿/* ── Simulador de tabela (/Simulador) ────────────────────────────────────────
    Painel fechado em si mesmo, no mesmo visual das telas de competição
    (Competicoes/Detalhes). As cores saem dos tokens do site.css, então o painel
    acompanha o tema — só o herói continua escuro (.theme-dark-zone na view). */
@@ -310,3 +310,64 @@
     .sim-cols, .sim-row { min-width: 520px; }
     .sim-time-nome { font-size: 12px; }
 }
+
+/* ── Cenários (título, vagas, rebaixamento) ── */
+/* Painel próprio, abaixo de Classificação + Jogos, com as projeções (frases) e a
+   tabela de chances lado a lado. */
+.sim-cen-painel { margin: 0 2rem 30px; overflow: visible; } /* hidden anularia o sticky da tabela */
+.sim-cen-corpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 18px;
+    align-items: start;
+    padding: 4px 16px 0;
+}
+.sim-cen-corpo > .sim-cen-frases { padding: 0; }
+/* A lista de frases costuma ser mais comprida: a tabela acompanha a rolagem. */
+.sim-cen-corpo > .sim-cen-tabela { border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; position: sticky; top: 76px; }
+.sim-cen-corpo > .sim-cen-tabela:only-child { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+    .sim-cen-corpo { grid-template-columns: 1fr; }
+    .sim-cen-corpo > .sim-cen-tabela { position: static; }
+}
+.sim-cen-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 16px 6px; flex-wrap: wrap; }
+.sim-cen-head h3 { margin: 0; font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.15rem; font-weight: 800; color: var(--text-strong); }
+.sim-cen-head span { font-size: 11px; color: var(--text-dim); }
+
+.sim-cen-frases { list-style: none; margin: 0; padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 5px; }
+.sim-cen-frases li { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--text-2); padding: 5px 9px; border-radius: 8px; background: var(--p-1); border-left: 3px solid var(--line-strong); }
+.sim-cen-frases li b { flex: 0 0 104px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); line-height: 1.3; overflow-wrap: anywhere; }
+.sim-cen-frases li.tom-ouro { border-left-color: #d4a520; }
+.sim-cen-frases li.tom-ok { border-left-color: var(--ok); }
+.sim-cen-frases li.tom-ruim { border-left-color: var(--bad); }
+
+.sim-cen-tabela { padding: 0 0 6px; }
+.sim-cen-row { display: grid; gap: 4px; align-items: center; padding: 5px 14px; font-size: 12px; text-align: center; color: var(--text-2); border-bottom: 1px solid var(--line-soft); }
+.sim-cen-row.cab { font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.sim-cen-row .left { text-align: left; }
+.sim-cen-row .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.sim-cen-row .nome i { font-style: normal; display: inline-block; width: 22px; color: var(--text-dim); }
+.sim-cen-row .faixa { color: var(--text-muted); font-size: 11px; }
+
+.sim-cen-cel { font-weight: 700; border-radius: 6px; padding: 2px 0; }
+.sim-cen-cel.garantido { color: #d4a520; background: rgba(212,165,32,.12); }
+.sim-cen-cel.livre { color: var(--ok); background: rgba(34,197,94,.10); }
+.sim-cen-cel.depende-si { color: var(--ok-2); }
+.sim-cen-cel.aberto { color: var(--text-2); }
+.sim-cen-cel.fora { color: var(--text-dimmer); font-weight: 400; }
+.sim-cen-cel.risco { color: var(--warn); }
+.sim-cen-cel.risco.alto { color: var(--bad); }
+.sim-cen-cel.caiu { color: #fff; background: var(--bad); }
+
+.sim-cen-nota { margin: 0; padding: 8px 16px 14px; font-size: 11px; color: var(--text-dim); line-height: 1.45; }
+
+@media (max-width: 720px) {
+    .sim-cen-painel { margin: 0 1rem 24px; }
+    .sim-cen-corpo { padding: 4px 10px 0; }
+    .sim-cen-tabela { overflow-x: auto; }
+    .sim-cen-row { min-width: 520px; }
+    .sim-cen-frases li { flex-direction: column; gap: 2px; }
+    .sim-cen-frases li b { flex-basis: auto; }
+}
+.sim-cen-aviso { margin: 4px 16px 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--text-2); background: rgba(212,165,32,.08); border: 1px solid rgba(212,165,32,.35); }
+.sim-cen-aviso a { color: var(--gold-ink); font-weight: 600; }

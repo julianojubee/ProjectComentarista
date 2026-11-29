@@ -344,10 +344,42 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("acessopagoate");
 
+                    b.Property<string>("Bairro")
+                        .HasColumnType("text")
+                        .HasColumnName("bairro");
+
+                    b.Property<bool>("CadastroPendente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cadastropendente");
+
+                    b.Property<string>("Cep")
+                        .HasColumnType("text")
+                        .HasColumnName("cep");
+
+                    b.Property<string>("Cidade")
+                        .HasColumnType("text")
+                        .HasColumnName("cidade");
+
+                    b.Property<string>("Complemento")
+                        .HasColumnType("text")
+                        .HasColumnName("complemento");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text")
                         .HasColumnName("concurrencystamp");
+
+                    b.Property<string>("Cpf")
+                        .HasColumnType("text")
+                        .HasColumnName("cpf");
+
+                    b.Property<DateTime?>("DataCadastro")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("datacadastro");
+
+                    b.Property<DateTime?>("DataNascimento")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("datanascimento");
 
                     b.Property<bool>("EhAutorBlog")
                         .HasColumnType("boolean")
@@ -374,6 +406,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lockoutend");
 
+                    b.Property<string>("Logradouro")
+                        .HasColumnType("text")
+                        .HasColumnName("logradouro");
+
                     b.Property<int>("Modulos")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -395,6 +431,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("normalizedusername");
 
+                    b.Property<string>("NumeroEndereco")
+                        .HasColumnType("text")
+                        .HasColumnName("numeroendereco");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
                         .HasColumnName("passwordhash");
@@ -411,9 +451,17 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("text")
                         .HasColumnName("securitystamp");
 
+                    b.Property<string>("Telefone")
+                        .HasColumnType("text")
+                        .HasColumnName("telefone");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("twofactorenabled");
+
+                    b.Property<string>("Uf")
+                        .HasColumnType("text")
+                        .HasColumnName("uf");
 
                     b.Property<DateTime?>("UltimoAcesso")
                         .HasColumnType("timestamp with time zone")
@@ -429,6 +477,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnName("valormensalidade");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Cpf")
+                        .IsUnique()
+                        .HasFilter("cpf IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");

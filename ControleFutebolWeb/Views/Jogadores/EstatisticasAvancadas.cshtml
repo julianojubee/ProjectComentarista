@@ -188,6 +188,29 @@
         font-size: .7rem; font-weight: 600; color: var(--text-muted); background: var(--p-3);
     }
 
+    /* ── Radar de características ──────────────────────────────────────
+       Cada eixo é a média dos percentis das métricas dele (EixoRadar). O polígono
+       puxa para o lado em que o jogador se destaca na competição. */
+    .ea-radar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+        background: var(--p-1); border: 1px solid var(--line); border-radius: 12px;
+        padding: 14px 18px; margin-bottom: 14px;
+    }
+    .ea-radar svg { width: 100%; max-width: 400px; height: auto; flex: 1 1 300px; overflow: visible; }
+    .ea-radar-anel { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+    .ea-radar-anel.ext { stroke: var(--text-dim); stroke-width: 1.5; }
+    .ea-radar-raio { stroke: var(--line); stroke-width: 1; }
+    .ea-radar-area { fill: rgba(212,165,32,.55); stroke: #d4a520; stroke-width: 2; stroke-linejoin: round; }
+    .ea-radar-ponto { fill: #d4a520; }
+    .ea-radar-rot { fill: var(--text-2); font-size: 13px; font-weight: 600; font-family: 'Barlow', Arial, sans-serif; }
+    .ea-radar-rot tspan.n { fill: var(--text-dim); font-weight: 500; font-size: 12px; }
+    .ea-radar-esc { fill: var(--text-dim); font-size: 10px; font-family: 'Barlow', Arial, sans-serif; }
+    .ea-radar-leg { flex: 1 1 220px; display: grid; gap: 8px; }
+    .ea-radar-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: .85rem; color: var(--text-2); }
+    .ea-radar-item strong { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.05rem; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+    .ea-radar-item .ea-barra { grid-column: 1 / -1; margin-top: 0; }
+    .ea-radar-item small { grid-column: 1 / -1; font-size: .72rem; color: var(--text-dim); }
+
     .ea-vazio { font-size: .9rem; color: var(--text-dim); padding: 14px; background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; }
 
     /* ── Tabelas ─────────────────────────────────────────────────────── */
@@ -544,6 +567,81 @@
 
                 @if (Model.TemDesempenho)
                 {
+                    var radar = Model.Radar;
+                    if (radar.Count > 0)
+                    {
+                        // Coordenadas sempre com ponto decimal: com cultura pt-BR o SVG
+                        // receberia "12,5" e quebraria o desenho.
+                        var inv = System.Globalization.CultureInfo.InvariantCulture;
+                        const double cx = 200, cy = 170, raio = 115;
+                        var n = radar.Count;
+                        (double x, double y) Ponto(int i, double r)
+                        {
+                            var ang = -Math.PI / 2 + 2 * Math.PI * i / n;
+                            return (cx + r * Math.Cos(ang), cy + r * Math.Sin(ang));
+                        }
+                        string Poligono(Func<int, double> r) => string.Join(" ",
+                            Enumerable.Range(0, n).Select(i => { var p = Ponto(i, r(i)); return $"{p.x.ToString("0.#", inv)},{p.y.ToString("0.#", inv)}"; }));
+
+                        <div class="ea-radar">
+                            <svg viewBox="0 0 400 340" role="img"
+                                 aria-label="Radar de características: @string.Join(", ", radar.Select(e => $"{e.Nome} {e.Nota:0}"))">
+                                @foreach (var nivel in new[] { 20, 40, 60, 80, 100 })
+                                {
+                                    <polygon class="ea-radar-anel @(nivel == 100 ? "ext" : "")" points="@Poligono(_ => raio * nivel / 100.0)" />
+                                }
+                                @for (var i = 0; i < n; i++)
+                                {
+                                    var p = Ponto(i, raio);
+                                    <line class="ea-radar-raio" x1="@cx.ToString(inv)" y1="@cy.ToString(inv)" x2="@p.x.ToString("0.#", inv)" y2="@p.y.ToString("0.#", inv)" />
+                                }
+                                @foreach (var nivel in new[] { 20, 40, 60, 80, 100 })
+                                {
+                                    @* <g> em volta: solto no laço, o Razor leria <text> como a tag dele. *@
+                                    <g><text class="ea-radar-esc" x="@((cx + 4).ToString(inv))" y="@((cy - raio * nivel / 100.0 + 3).ToString("0.#", inv))">@nivel</text></g>
+                                }
+
+                                <polygon class="ea-radar-area" points="@Poligono(i => raio * Math.Max(radar[i].Nota, 3) / 100.0)" />
+                                @for (var i = 0; i < n; i++)
+                                {
+                                    var p = Ponto(i, raio * Math.Max(radar[i].Nota, 3) / 100.0);
+                                    <circle class="ea-radar-ponto" cx="@p.x.ToString("0.#", inv)" cy="@p.y.ToString("0.#", inv)" r="3.5">
+                                        <title>@radar[i].Nome: @radar[i].Nota.ToString("0")</title>
+                                    </circle>
+                                }
+
+                                @for (var i = 0; i < n; i++)
+                                {
+                                    var p = Ponto(i, raio + 22);
+                                    var ancora = Math.Abs(p.x - cx) < 8 ? "middle" : p.x > cx ? "start" : "end";
+                                    var dy = p.y < cy - raio ? -2 : p.y > cy + raio ? 10 : 4;
+                                    <g><text class="ea-radar-rot" x="@p.x.ToString("0.#", inv)" y="@((p.y + dy).ToString("0.#", inv))" text-anchor="@ancora">
+                                        @radar[i].Nome <tspan class="n">@radar[i].Nota.ToString("0")</tspan>
+                                        <title>Média dos percentis de: @string.Join(", ", radar[i].Metricas)</title>
+                                    </text></g>
+                                }
+                            </svg>
+
+                            <div class="ea-radar-leg">
+                                @foreach (var e in radar.OrderByDescending(e => e.Nota))
+                                {
+                                    var nivelEixo = e.Nota >= 70 ? "" : e.Nota >= 40 ? "medio" : "baixo";
+                                    <div class="ea-radar-item">
+                                        <span>@e.Nome</span>
+                                        <strong>@e.Nota.ToString("0")</strong>
+                                        <div class="ea-barra" aria-hidden="true">
+                                            <div class="ea-barra-fill @nivelEixo" style="width:@e.Nota.ToString("0", inv)%"></div>
+                                        </div>
+                                        <small>@string.Join(" · ", e.Metricas)</small>
+                                    </div>
+                                }
+                                <p class="ea-secao-nota" style="margin:4px 0 0">
+                                    Nota de 0 a 100 por característica: a média de quanto o jogador supera os outros da mesma competição nas métricas de cada eixo.
+                                </p>
+                            </div>
+                        </div>
+                    }
+
                     <div class="ea-grupos">
                         @foreach (var g in Model.Grupos)
                         {

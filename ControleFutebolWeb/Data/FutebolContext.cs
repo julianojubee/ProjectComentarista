@@ -296,6 +296,8 @@ namespace ControleFutebolWeb.Data
 
             // 🔹 Índices para acelerar filtros/joins frequentes em relatórios e listagens.
             // (As FKs JogoId/JogadorId/CompeticaoId já são indexadas automaticamente pelo EF.)
+            // CPF do cadastro público: um por conta (contas antigas não têm, daí o filtro).
+            modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.Cpf).IsUnique().HasFilter("cpf IS NOT NULL");
             modelBuilder.Entity<Jogo>().HasIndex(j => j.Temporada);
             // Data é filtrada por intervalo em "Jogos de Hoje" e usada em ORDER BY
             // em várias listagens — sem índice vira seq scan com a tabela grande.
