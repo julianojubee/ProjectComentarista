@@ -8,6 +8,8 @@
     var pendentes = Model.Where(u => u.CadastroPendente).OrderBy(u => u.DataCadastro).ToList();
     var ptBr = new System.Globalization.CultureInfo("pt-BR");
     var vencimentoSugerido = DateTime.UtcNow.AddHours(-3).Date.AddMonths(1).ToString("yyyy-MM-dd");
+    // Garantia de 7 dias: cancelamentos com o PIX ainda por devolver.
+    var devolucoes = ViewBag.Devolucoes as List<ControleFutebolWeb.Models.CancelamentoAssinatura> ?? new();
 }
 
 <style>
@@ -30,6 +32,9 @@
     .pendente .dados b { font-size: 1rem; color: #111; }
     .pendente form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
     .pendente label { font-size: 0.8rem; color: #555; margin: 0; }
+    .devolucoes { border-color: #f1a7a7; background: #fff6f6; }
+    .devolucoes > p { color: #7a3b3b; }
+    .devolucoes .pendente { border-color: #efcaca; }
 </style>
 
 @if (TempData["Sucesso"] != null)
@@ -78,6 +83,37 @@
                         <button class="btn btn-sm btn-outline-danger">Recusar</button>
                     </form>
                 </div>
+            </div>
+        }
+    </section>
+}
+
+@if (devolucoes.Count > 0)
+{
+    <section class="pendentes devolucoes">
+        <h2>💸 Devoluções da garantia de 7 dias (@devolucoes.Count)</h2>
+        <p>Clientes que cancelaram dentro de 7 dias após a ativação. O acesso já foi encerrado. Devolva o PIX pelo banco
+           (sem chave informada, use "devolver" na transação recebida) e depois confirme aqui: o cliente é avisado por e-mail.</p>
+        @foreach (var c in devolucoes)
+        {
+            <div class="pendente">
+                <div class="dados">
+                    <b>@c.Usuario.Nome</b> · <code>@c.Usuario.UserName</code> · devolver <b>R$ @c.Valor.ToString("N2", ptBr)</b><br />
+                    CPF @ControleFutebolWeb.Helpers.DocumentoHelper.FormatarCpf(c.Usuario.Cpf) · @c.Usuario.Email<br />
+                    Destino: @(string.IsNullOrEmpty(c.ChavePix) ? "conta de origem do PIX" : $"chave PIX {c.ChavePix}")<br />
+                    @if (!string.IsNullOrEmpty(c.Motivo))
+                    {
+                        <span>Motivo: @c.Motivo</span><br />
+                    }
+                    <span class="text-muted">Pedido em @c.DataSolicitacao.AddHours(-3).ToString("dd/MM/yyyy HH:mm")
+                        · ativado em @(c.Usuario.DataAtivacao?.AddHours(-3).ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
+                </div>
+                <form asp-action="ConfirmarDevolucao" method="post"
+                      data-confirma="Confirmar que os R$ @c.Valor.ToString("N2", ptBr) de @c.Usuario.Nome já foram devolvidos?" onsubmit="return confirm(this.dataset.confirma)">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@c.Id" />
+                    <button class="btn btn-sm btn-success">✅ PIX devolvido</button>
+                </form>
             </div>
         }
     </section>
@@ -143,6 +179,10 @@
                         @if (u.CadastroPendente)
                         {
                             <span class="badge bg-warning text-dark">Aguardando pagamento</span>
+                        }
+                        else if (u.CanceladoEm.HasValue)
+                        {
+                            <span class="badge bg-danger" title="Cancelou pela garantia de 7 dias">Cancelado em @u.CanceladoEm.Value.AddHours(-3).ToString("dd/MM")</span>
                         }
                         else if (online)
                         {

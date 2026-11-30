@@ -1,0 +1,74 @@
+@using ControleFutebolWeb.Models
+@model ApplicationUser
+@{
+    Layout = null;
+    var pedido = ViewBag.Pedido as CancelamentoAssinatura;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    string Br(DateTime utc) => GarantiaAssinatura.Brasilia(utc).ToString("dd/MM/yyyy 'às' HH:mm", ptBr);
+    var primeiroNome = (Model.Nome ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    var devolvido = pedido?.DevolvidoEm != null;
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assinatura cancelada - Análise de Craque</title>
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg">
+  <link rel="alternate icon" href="~/favicon.ico">
+  <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true">
+  <link rel="stylesheet" href="~/css/assinatura.css" asp-append-version="true">
+</head>
+<body>
+
+<header class="topo">
+  <span class="marca">
+    <img src="~/favicon.svg" alt="">
+    <span class="marca-nome">Análise de Craque</span>
+  </span>
+  <form asp-action="Logout" method="post">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="botao-sec">Sair</button>
+  </form>
+</header>
+
+<main class="conta">
+  <span class="status-pill @(devolvido ? "ok" : "")">@(devolvido ? "Devolução feita" : "Devolução em andamento")</span>
+  <h1 class="titulo-cond" style="margin-top:14px">Assinatura cancelada, @primeiroNome.</h1>
+
+  @if (pedido == null)
+  {
+      <p class="sub">O seu acesso foi encerrado em @Br(Model.CanceladoEm!.Value). Para qualquer dúvida, fale com o administrador.</p>
+  }
+  else if (devolvido)
+  {
+      <p class="sub">Devolvemos <b>R$ @pedido.Valor.ToString("N2", ptBr)</b> por PIX em @Br(pedido.DevolvidoEm!.Value).
+         Confira no extrato do seu banco.</p>
+  }
+  else
+  {
+      <p class="sub">O acesso foi encerrado e vamos devolver <b>R$ @pedido.Valor.ToString("N2", ptBr)</b> por PIX
+         @(pedido.ChavePix == null ? "para a conta de onde o pagamento saiu" : $"para a chave {pedido.ChavePix}").
+         Você recebe um e-mail assim que a devolução for feita.</p>
+  }
+
+  @if (pedido != null)
+  {
+      <div class="resumo">
+        <h2>Pedido</h2>
+        <dl>
+          <dt>Feito em</dt><dd>@Br(pedido.DataSolicitacao)</dd>
+          <dt>Valor</dt><dd>R$ @pedido.Valor.ToString("N2", ptBr)</dd>
+          <dt>Destino</dt><dd>@(pedido.ChavePix ?? "Conta de origem do PIX")</dd>
+          <dt>Situação</dt><dd>@(devolvido ? $"Devolvido em {Br(pedido.DevolvidoEm!.Value)}" : "Aguardando a devolução")</dd>
+        </dl>
+      </div>
+  }
+
+  <p class="sub" style="margin-top:22px">Obrigado por ter testado. As ferramentas para creators continuam abertas, sem conta:
+     <a class="link-ouro" href="/creators">ver ferramentas</a>.</p>
+</main>
+
+<p class="rodape">© @DateTime.Now.Year Análise de Craque</p>
+</body>
+</html>

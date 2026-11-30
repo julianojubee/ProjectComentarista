@@ -352,6 +352,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("cadastropendente");
 
+                    b.Property<DateTime?>("CanceladoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("canceladoem");
+
                     b.Property<string>("Cep")
                         .HasColumnType("text")
                         .HasColumnName("cep");
@@ -372,6 +376,10 @@ namespace ControleFutebolWeb.Migrations
                     b.Property<string>("Cpf")
                         .HasColumnType("text")
                         .HasColumnName("cpf");
+
+                    b.Property<DateTime?>("DataAtivacao")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dataativacao");
 
                     b.Property<DateTime?>("DataCadastro")
                         .HasColumnType("timestamp with time zone")
@@ -1259,6 +1267,55 @@ namespace ControleFutebolWeb.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("timesproprios");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.CancelamentoAssinatura", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ChavePix")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("chavepix");
+
+                    b.Property<DateTime>("DataSolicitacao")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("datasolicitacao");
+
+                    b.Property<DateTime?>("DevolvidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("devolvidoem");
+
+                    b.Property<string>("DevolvidoPor")
+                        .HasColumnType("text")
+                        .HasColumnName("devolvidopor");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuarioid");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DevolvidoEm");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("cancelamentosassinatura");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.Cartao", b =>
@@ -4040,6 +4097,17 @@ namespace ControleFutebolWeb.Migrations
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.Campeonatos.TimeProprio", b =>
+                {
+                    b.HasOne("ControleFutebolWeb.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.CancelamentoAssinatura", b =>
                 {
                     b.HasOne("ControleFutebolWeb.Models.ApplicationUser", "Usuario")
                         .WithMany()

@@ -401,6 +401,7 @@ namespace ControleFutebolWeb.Controllers
             usuario.CadastroPendente = false;
             usuario.EmailConfirmed = true;
             usuario.AcessoPagoAte = pagamento.PagoAte;
+            usuario.DataAtivacao = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             _cache.Remove($"layout-menu:{usuario.Id}");
 
@@ -413,6 +414,8 @@ namespace ControleFutebolWeb.Controllers
                     <p>Olá, {HtmlEncoder.Default.Encode(usuario.Nome)}.</p>
                     <p>Recebemos o seu pagamento e a sua conta no Análise de Craque está liberada até {pagamento.PagoAte:dd/MM/yyyy}.</p>
                     <p><a href="{Url.Action("Login", "Account", null, Request.Scheme)}">Entre com o seu login: {HtmlEncoder.Default.Encode(usuario.UserName ?? "")}</a></p>
+                    <p>Garantia de {GarantiaAssinatura.Dias} dias: se não gostar, cancele até {GarantiaAssinatura.Brasilia(GarantiaAssinatura.PrazoAte(usuario)!.Value):dd/MM/yyyy 'às' HH:mm} em
+                       <a href="{Url.Action("MinhaAssinatura", "Account", null, Request.Scheme)}">Minha assinatura</a> e devolvemos o valor pago.</p>
                     """;
                 EnviarEmailEmSegundoPlano(usuario.Email, "Sua conta foi ativada — Análise de Craque", corpo);
             }
@@ -421,14 +424,183 @@ namespace ControleFutebolWeb.Controllers
             return RedirectToAction(nameof(Usuarios));
         }
 
+        // ── Garantia de 7 dias ───────────────────────────────────────────
+
+        // Situação da assinatura do cliente e, dentro dos 7 dias após a ativação,
+        // o botão para cancelar e pedir o dinheiro de volta.
+        [Authorize]
+        public async Task<IActionResult> MinhaAssinatura()
+        {
+            var usuario = await _userManager.GetUserAsync(User);
+            if (usuario == null) return RedirectToAction(nameof(Login));
+            if (usuario.CanceladoEm != null) return RedirectToAction(nameof(AssinaturaCancelada));
+            if (usuario.CadastroPendente) return RedirectToAction(nameof(AguardandoPagamento));
+
+            ViewBag.PodeCancelar = GarantiaAssinatura.PodeCancelar(usuario, DateTime.UtcNow);
+            ViewBag.PrazoAte = GarantiaAssinatura.PrazoAte(usuario);
+            ViewBag.ValorDevolucao = await ValorADevolverAsync(usuario);
+            ViewBag.Valor = usuario.ValorMensalidade ?? _pixOptions.ValorAssinatura;
+            return View(usuario);
+        }
+
+        // O cliente desiste dentro da garantia: o acesso acaba na hora, o pedido
+        // fica registrado com o valor a devolver e os admins recebem o aviso para
+        // devolver o PIX pelo banco.
+        [HttpPost, Authorize, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelarAssinatura(string? chavePix, string? motivo, bool confirmo)
+        {
+            var usuarioId = _userManager.GetUserId(User);
+            var usuario = await _context.Users.FirstOrDefaultAsync(u => u.Id == usuarioId);
+            if (usuario == null) return RedirectToAction(nameof(Login));
+            if (usuario.CanceladoEm != null) return RedirectToAction(nameof(AssinaturaCancelada));
+
+            if (!GarantiaAssinatura.PodeCancelar(usuario, DateTime.UtcNow))
+            {
+                TempData["Erro"] = $"O prazo de {GarantiaAssinatura.Dias} dias para cancelar com devolução já terminou.";
+                return RedirectToAction(nameof(MinhaAssinatura));
+            }
+            if (!confirmo)
+            {
+                TempData["Erro"] = "Marque a caixa de confirmação para cancelar.";
+                return RedirectToAction(nameof(MinhaAssinatura));
+            }
+
+            static string? Cortar(string? s, int max)
+            {
+                s = s?.Trim();
+                return string.IsNullOrEmpty(s) ? null : s.Length > max ? s[..max] : s;
+            }
+
+            var pedido = new CancelamentoAssinatura
+            {
+                UsuarioId = usuario.Id,
+                DataSolicitacao = DateTime.UtcNow,
+                Valor = await ValorADevolverAsync(usuario),
+                ChavePix = Cortar(chavePix, 140),
+                Motivo = Cortar(motivo, 500)
+            };
+            _context.CancelamentosAssinatura.Add(pedido);
+            usuario.CanceladoEm = pedido.DataSolicitacao;
+            await _context.SaveChangesAsync();
+            _cache.Remove($"layout-menu:{usuario.Id}");
+
+            _logger.LogInformation("[Garantia] {Login} cancelou a assinatura; devolver R$ {Valor:N2}.", usuario.UserName, pedido.Valor);
+
+            var h = HtmlEncoder.Default;
+            var destino = pedido.ChavePix == null
+                ? "para a conta de onde o pagamento saiu"
+                : $"para a chave {h.Encode(pedido.ChavePix)}";
+            if (!string.IsNullOrWhiteSpace(usuario.Email))
+            {
+                var corpo = $"""
+                    <p>Olá, {h.Encode(usuario.Nome)}.</p>
+                    <p>Recebemos o seu pedido de cancelamento da assinatura do Análise de Craque. O acesso foi encerrado e vamos devolver
+                       <b>R$ {pedido.Valor:N2}</b> por PIX {destino}.</p>
+                    <p>Você recebe outro e-mail assim que a devolução for feita.</p>
+                    """;
+                EnviarEmailEmSegundoPlano(usuario.Email, "Cancelamento recebido — Análise de Craque", corpo);
+            }
+
+            var paraAdmin = pedido.ChavePix == null
+                ? "a conta de origem do PIX (opção \"devolver\" na transação recebida)"
+                : $"chave PIX {h.Encode(pedido.ChavePix)}";
+            var motivoAdmin = pedido.Motivo == null ? "" : $"<li>Motivo: {h.Encode(pedido.Motivo)}</li>";
+            var corpoAdmin = $"""
+                <p><b>{h.Encode(usuario.Nome)}</b> (login <code>{h.Encode(usuario.UserName ?? "")}</code>, CPF {Helpers.DocumentoHelper.FormatarCpf(usuario.Cpf)})
+                   cancelou dentro da garantia de {GarantiaAssinatura.Dias} dias.</p>
+                <ul>
+                  <li>Devolver: <b>R$ {pedido.Valor:N2}</b></li>
+                  <li>Para: {paraAdmin}</li>
+                  {motivoAdmin}
+                </ul>
+                <p>Depois de devolver, confirme em <a href="{Url.Action("Usuarios", "Account", null, Request.Scheme)}">Usuários</a>: o cliente é avisado por e-mail.</p>
+                """;
+            foreach (var email in EmailsDosAdmins())
+                EnviarEmailEmSegundoPlano(email, $"Cancelamento com devolução: {usuario.Nome}", corpoAdmin);
+
+            return RedirectToAction(nameof(AssinaturaCancelada));
+        }
+
+        // Destino do AssinaturaFilter para quem cancelou: mostra se a devolução
+        // ainda está pendente ou já foi feita.
+        [Authorize]
+        public async Task<IActionResult> AssinaturaCancelada()
+        {
+            var usuario = await _userManager.GetUserAsync(User);
+            if (usuario == null || usuario.CanceladoEm == null) return RedirectToAction("Index", "Home");
+
+            ViewBag.Pedido = await _context.CancelamentosAssinatura.AsNoTracking()
+                .Where(c => c.UsuarioId == usuario.Id)
+                .OrderByDescending(c => c.DataSolicitacao)
+                .FirstOrDefaultAsync();
+            return View(usuario);
+        }
+
+        // Admin devolveu o PIX no banco: fecha o pedido, anota nos lançamentos
+        // de /Pagamentos e avisa o cliente.
+        [HttpPost, Authorize, ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmarDevolucao(int id)
+        {
+            var admin = await _userManager.GetUserAsync(User);
+            if (admin == null || !admin.IsAdmin) return Forbid();
+
+            var pedido = await _context.CancelamentosAssinatura.Include(c => c.Usuario).FirstOrDefaultAsync(c => c.Id == id);
+            if (pedido == null || pedido.DevolvidoEm != null)
+            {
+                TempData["Erro"] = "Pedido não encontrado ou devolução já confirmada.";
+                return RedirectToAction(nameof(Usuarios));
+            }
+
+            pedido.DevolvidoEm = DateTime.UtcNow;
+            pedido.DevolvidoPor = admin.UserName;
+
+            var desde = pedido.Usuario.DataAtivacao?.AddMinutes(-1) ?? DateTime.MinValue;
+            var nota = $"Devolvido em {GarantiaAssinatura.Brasilia(DateTime.UtcNow):dd/MM/yyyy} (garantia de {GarantiaAssinatura.Dias} dias)";
+            foreach (var p in await _context.PagamentosUsuario
+                         .Where(p => p.UsuarioId == pedido.UsuarioId && p.DataRegistro >= desde).ToListAsync())
+                p.Observacao = string.IsNullOrWhiteSpace(p.Observacao) ? nota : $"{p.Observacao} · {nota}";
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation("[Garantia] Devolução de R$ {Valor:N2} para {Login} confirmada por {Admin}.",
+                pedido.Valor, pedido.Usuario.UserName, admin.UserName);
+
+            if (!string.IsNullOrWhiteSpace(pedido.Usuario.Email))
+            {
+                var corpo = $"""
+                    <p>Olá, {HtmlEncoder.Default.Encode(pedido.Usuario.Nome)}.</p>
+                    <p>Devolvemos <b>R$ {pedido.Valor:N2}</b> por PIX, referente ao cancelamento da sua assinatura do Análise de Craque.
+                       Confira no extrato do seu banco.</p>
+                    """;
+                EnviarEmailEmSegundoPlano(pedido.Usuario.Email, "Devolução feita — Análise de Craque", corpo);
+            }
+
+            TempData["Sucesso"] = $"Devolução de R$ {pedido.Valor:N2} para {pedido.Usuario.Nome} confirmada; o cliente foi avisado por e-mail.";
+            return RedirectToAction(nameof(Usuarios));
+        }
+
+        // Tudo o que foi pago desde a ativação (normalmente só o PIX dela).
+        private async Task<decimal> ValorADevolverAsync(ApplicationUser usuario)
+        {
+            if (usuario.DataAtivacao == null) return 0m;
+            var desde = usuario.DataAtivacao.Value.AddMinutes(-1);
+            var valores = await _context.PagamentosUsuario
+                .Where(p => p.UsuarioId == usuario.Id && p.DataRegistro >= desde)
+                .Select(p => p.Valor)
+                .ToListAsync();
+            var pago = valores.Sum();
+            return pago > 0 ? pago : usuario.ValorMensalidade ?? _pixOptions.ValorAssinatura;
+        }
+
+        private List<string> EmailsDosAdmins() => _userManager.Users
+            .Where(u => u.IsAdmin && u.Email != null && u.Email != "")
+            .Select(u => u.Email!)
+            .ToList();
+
         // Avisa por e-mail os admins que têm e-mail: o cadastro só anda quando
         // alguém confere o PIX e ativa a conta.
         private void AvisarAdminsNovoCadastro(ApplicationUser novo)
         {
-            var emails = _userManager.Users
-                .Where(u => u.IsAdmin && u.Email != null && u.Email != "")
-                .Select(u => u.Email!)
-                .ToList();
+            var emails = EmailsDosAdmins();
             if (emails.Count == 0) return;
 
             var h = HtmlEncoder.Default;
@@ -577,6 +749,13 @@ namespace ControleFutebolWeb.Controllers
                 .OrderByDescending(u => u.UltimoAcesso)
                 .ThenBy(u => u.Nome)
                 .ToList();
+
+            // Garantia de 7 dias: pedidos com o PIX ainda por devolver.
+            ViewBag.Devolucoes = await _context.CancelamentosAssinatura.AsNoTracking()
+                .Include(c => c.Usuario)
+                .Where(c => c.DevolvidoEm == null)
+                .OrderBy(c => c.DataSolicitacao)
+                .ToListAsync();
             return View(usuarios);
         }
 

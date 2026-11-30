@@ -75,6 +75,11 @@ a { color: inherit; }
 .preco .valor { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 4rem; font-weight: 800; line-height: 1; }
 .preco .periodo { font-size: 1rem; color: var(--texto-3); }
 .plano-nota { margin-top: 6px; font-size: .9rem; color: var(--texto-3); }
+.plano-garantia {
+  margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: .86rem; line-height: 1.45; color: var(--texto-2);
+  background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.28);
+}
+.plano-garantia b { color: #86efac; }
 .plano .botao { width: 100%; margin-top: 24px; }
 .passos { list-style: none; margin-top: 26px; display: grid; gap: 14px; counter-reset: passo; }
 .passos li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; font-size: .92rem; line-height: 1.45; color: var(--texto-2); counter-increment: passo; }
@@ -173,6 +178,26 @@ select.entrada option { background: #1a1a1a; color: var(--texto); }
 .depois li::before { content: "→"; position: absolute; left: 0; color: var(--ouro); }
 .sair { margin-top: 26px; }
 
+/* ── Minha assinatura e Assinatura cancelada (garantia de 7 dias) ─────── */
+.conta { max-width: 720px; margin: 0 auto; padding: 12px 24px 0; animation: surgir .5s ease both; }
+.conta h1 { font-size: 2.4rem; }
+.conta > .sub { margin-top: 10px; }
+.conta .erro { margin-top: 18px; }
+.garantia { margin-top: 22px; background: var(--painel); border: 1px solid rgba(212,165,32,.35); border-radius: 12px; padding: 22px; }
+.garantia h2 { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.35rem; font-weight: 800; color: var(--ouro-claro); }
+.garantia > p { margin-top: 8px; font-size: .95rem; line-height: 1.55; color: var(--texto-2); }
+.garantia > p b { color: var(--texto); }
+.garantia.encerrada { border-color: var(--linha); }
+.garantia.encerrada h2 { color: var(--texto); }
+.form-garantia { margin-top: 20px; display: grid; gap: 18px; }
+.entrada.texto-longo { height: auto; min-height: 84px; padding: 12px 14px; resize: vertical; line-height: 1.45; }
+.botao-perigo { background: #dc2626; color: #fff; justify-self: start; }
+.botao-perigo:hover { background: #ef4444; }
+.status-pill.ok { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.4); color: #86efac; }
+.status-pill.ok::before { background: var(--verde); animation: none; }
+.link-ouro { color: var(--ouro-claro); font-weight: 600; text-decoration: none; }
+.link-ouro:hover { text-decoration: underline; }
+
 @media (max-width: 900px) {
   .assine { grid-template-columns: 1fr; gap: 28px; }
   .assine-intro h1 { font-size: 2.3rem; }
@@ -191,6 +216,6 @@ select.entrada option { background: #1a1a1a; color: var(--texto); }
   .resumo dd { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .assine-intro, .plano, .cadastro, .aguardando { animation: none; }
+  .assine-intro, .plano, .cadastro, .aguardando, .conta { animation: none; }
   .status-pill::before { animation: none; }
 }

@@ -56,6 +56,7 @@ namespace ControleFutebolWeb.Data
         public DbSet<Transferencia> Transferencias { get; set; }
         public DbSet<CompeticaoFase> CompeticaoFases { get; set; }
         public DbSet<PagamentoUsuario> PagamentosUsuario { get; set; }
+        public DbSet<CancelamentoAssinatura> CancelamentosAssinatura { get; set; }
         public DbSet<AnaliseCompartilhada> AnalisesCompartilhadas { get; set; }
         public DbSet<BlogPost> BlogPosts { get; set; }
         public DbSet<BlogCategoria> BlogCategorias { get; set; }
@@ -298,6 +299,14 @@ namespace ControleFutebolWeb.Data
             // (As FKs JogoId/JogadorId/CompeticaoId já são indexadas automaticamente pelo EF.)
             // CPF do cadastro público: um por conta (contas antigas não têm, daí o filtro).
             modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.Cpf).IsUnique().HasFilter("cpf IS NOT NULL");
+            // Garantia de 7 dias: o pedido some junto se a conta for excluída.
+            modelBuilder.Entity<CancelamentoAssinatura>(e =>
+            {
+                e.HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+                e.Property(c => c.ChavePix).HasMaxLength(140);
+                e.Property(c => c.Motivo).HasMaxLength(500);
+                e.HasIndex(c => c.DevolvidoEm);
+            });
             modelBuilder.Entity<Jogo>().HasIndex(j => j.Temporada);
             // Data é filtrada por intervalo em "Jogos de Hoje" e usada em ORDER BY
             // em várias listagens — sem índice vira seq scan com a tabela grande.
