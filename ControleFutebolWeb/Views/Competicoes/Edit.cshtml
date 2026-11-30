@@ -76,6 +76,16 @@
         <span asp-validation-for="LinkTransfermarket" class="text-danger"></span>
     </div>
     <div class="form-group mb-3">
+        <label asp-for="CbfTabela">Tabela da CBF (cartões oficiais)</label>
+        <input asp-for="CbfTabela" class="form-control" placeholder="campeonato-brasileiro/serie-a" />
+        <small class="text-muted">
+            Caminho da competição em <code>cbf.com.br/futebol-brasileiro/tabelas/</code>, sem o ano.
+            Preenchido, os cartões amarelos e vermelhos de cada time passam a vir da tabela da CBF
+            (que conta também técnico e comissão) e valem no desempate no lugar dos cartões importados.
+            Atualiza sozinho a cada 6 horas.
+        </small>
+    </div>
+    <div class="form-group mb-3">
         <label asp-for="IdApi">ID da Liga na API (api-football)</label>
         <input asp-for="IdApi" type="number" class="form-control" placeholder="Ex.: 71 = Brasileirão Série A" />
         <small class="text-muted">

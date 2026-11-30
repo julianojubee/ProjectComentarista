@@ -1359,6 +1359,62 @@ namespace ControleFutebolWeb.Migrations
                     b.ToTable("cartoes", (string)null);
                 });
 
+            modelBuilder.Entity("ControleFutebolWeb.Models.CartaoOficialTime", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amarelos")
+                        .HasColumnType("integer")
+                        .HasColumnName("amarelos");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizadoem");
+
+                    b.Property<string>("CodigoFonte")
+                        .HasColumnType("text")
+                        .HasColumnName("codigofonte");
+
+                    b.Property<int>("CompeticaoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("competicaoid");
+
+                    b.Property<string>("Fonte")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fonte");
+
+                    b.Property<int?>("Rodada")
+                        .HasColumnType("integer")
+                        .HasColumnName("rodada");
+
+                    b.Property<int>("Temporada")
+                        .HasColumnType("integer")
+                        .HasColumnName("temporada");
+
+                    b.Property<int>("TimeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("timeid");
+
+                    b.Property<int>("Vermelhos")
+                        .HasColumnType("integer")
+                        .HasColumnName("vermelhos");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TimeId");
+
+                    b.HasIndex("CompeticaoId", "Temporada", "TimeId")
+                        .IsUnique();
+
+                    b.ToTable("cartoesoficiaistimes");
+                });
+
             modelBuilder.Entity("ControleFutebolWeb.Models.Competicao", b =>
                 {
                     b.Property<int>("Id")
@@ -1367,6 +1423,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CbfTabela")
+                        .HasColumnType("text")
+                        .HasColumnName("cbftabela");
 
                     b.Property<string>("CriteriosDesempate")
                         .HasColumnType("text")
@@ -4139,6 +4199,25 @@ namespace ControleFutebolWeb.Migrations
                     b.Navigation("Jogador");
 
                     b.Navigation("Jogo");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.CartaoOficialTime", b =>
+                {
+                    b.HasOne("ControleFutebolWeb.Models.Competicao", "Competicao")
+                        .WithMany()
+                        .HasForeignKey("CompeticaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ControleFutebolWeb.Models.Time", "Time")
+                        .WithMany()
+                        .HasForeignKey("TimeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Competicao");
+
+                    b.Navigation("Time");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.CompeticaoFase", b =>

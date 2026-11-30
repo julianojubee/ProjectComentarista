@@ -582,8 +582,12 @@ namespace ControleFutebolWeb.Controllers
             var escalacoesCartoes = await LadoJogadorHelper.EscalacoesDosEventos(
                 _context, jogoIds, cartoes.Select(c => c.JogadorId)).ToListAsync();
 
+            // Cartões oficiais da organizadora (tabela da CBF), quando sincronizados.
+            var cartoesOficiais = await CartoesOficiaisCbfService.CarregarAsync(
+                _context, vm.CompeticaoId.Value, vm.Temporada);
+
             vm.Painel = CompeticaoPainelBuilder.Montar(
-                vm.Competicao, fases, jogos, criterios, cartoes, escalacoesCartoes);
+                vm.Competicao, fases, jogos, criterios, cartoes, escalacoesCartoes, cartoesOficiais);
             vm.TotalJogos = jogoIds.Count;
 
             return View(vm);

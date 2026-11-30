@@ -865,8 +865,11 @@ namespace ControleFutebolWeb.Controllers
             var escalacoesCartoes = LadoJogadorHelper.EscalacoesDosEventos(
                 _context, jogoIdsRealizados, cartoes.Select(c => c.JogadorId)).ToList();
 
+            // Cartões oficiais da organizadora (tabela da CBF), quando sincronizados.
+            var cartoesOficiais = CartoesOficiaisCbfService.Carregar(_context, id, temporadaSel);
+
             var painel = CompeticaoPainelBuilder.Montar(
-                competicao, fasesDeclaradas, jogosDaTemporada, criterios, cartoes, escalacoesCartoes);
+                competicao, fasesDeclaradas, jogosDaTemporada, criterios, cartoes, escalacoesCartoes, cartoesOficiais);
 
             vm.Fases = painel.Fases;
             vm.Classificacao = painel.Classificacao;
@@ -981,7 +984,7 @@ namespace ControleFutebolWeb.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id,
-            [Bind("Id,Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket,IdApi," +
+            [Bind("Id,Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket,IdApi,CbfTabela," +
                   "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaTopo3Vagas,ZonaTopo3Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
             List<string>? criterios = null, string? returnUrl = null)
         {
@@ -1015,6 +1018,8 @@ namespace ControleFutebolWeb.Controllers
             existente.EhSelecaoNacional = competicao.EhSelecaoNacional;
             existente.LinkTransfermarket = competicao.LinkTransfermarket;
             existente.IdApi = competicao.IdApi;
+            existente.CbfTabela = string.IsNullOrWhiteSpace(competicao.CbfTabela)
+                ? null : competicao.CbfTabela.Trim().Trim('/');
             existente.CriteriosDesempate = CriteriosDesempateHelper.Serializar(criterios);
 
             // Zonas da tabela: 0 ou vazio = a liga não tem essa zona.

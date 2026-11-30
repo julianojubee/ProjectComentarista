@@ -21,6 +21,7 @@ namespace ControleFutebolWeb.Data
         public DbSet<EscalacaoSeta> SetasEscalacao { get; set; }
         public DbSet<Gol> Gols { get; set; }
         public DbSet<Cartao> Cartoes { get; set; }
+        public DbSet<CartaoOficialTime> CartoesOficiaisTimes { get; set; }
         public DbSet<Competicao> Competicoes { get; set; }
         public DbSet<TimeEscalacaoPadrao> TimeEscalacaoPadrao { get; set; }
         public DbSet<Notadetalhe> NotaDetalhes { get; set; }
@@ -528,6 +529,15 @@ namespace ControleFutebolWeb.Data
             // concorrentes (salvar nota e abrir a análise, por exemplo) tentariam gravar
             // a mesma eleição duas vezes. Apagar o jogo, o jogador ou o usuário leva a
             // coroa junto: ela não sobrevive a nenhum dos três.
+            modelBuilder.Entity<CartaoOficialTime>(entity =>
+            {
+                entity.HasOne(c => c.Competicao).WithMany()
+                    .HasForeignKey(c => c.CompeticaoId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(c => c.Time).WithMany()
+                    .HasForeignKey(c => c.TimeId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(c => new { c.CompeticaoId, c.Temporada, c.TimeId }).IsUnique();
+            });
+
             modelBuilder.Entity<CraqueDaPartida>(entity =>
             {
                 entity.HasOne(c => c.Jogo).WithMany()

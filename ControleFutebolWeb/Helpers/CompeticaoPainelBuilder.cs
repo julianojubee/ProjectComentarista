@@ -34,7 +34,8 @@ namespace ControleFutebolWeb.Helpers
             List<Jogo> jogosDaTemporada,
             IReadOnlyList<string>? criterios = null,
             IEnumerable<Cartao>? cartoes = null,
-            IEnumerable<Escalacao>? escalacoes = null)
+            IEnumerable<Escalacao>? escalacoes = null,
+            CartoesOficiais? cartoesOficiais = null)
         {
             var painel = new Painel();
             var jogosRealizados = jogosDaTemporada
@@ -116,7 +117,7 @@ namespace ControleFutebolWeb.Helpers
 
                 painel.Classificacao = CalcularTabela(jogosRealizados
                     .Where(j => FaseJogoClassifier.Classificar(j.Grupo) != FaseCategoria.MataMata)
-                    .ToList(), criterios, cartoes, escalacoes);
+                    .ToList(), criterios, cartoes, escalacoes, cartoesOficiais);
                 painel.FasesMataMata = jogosEliminatorios.Any() ? MontarMataMata(jogosEliminatorios) : new();
             }
 
@@ -127,7 +128,8 @@ namespace ControleFutebolWeb.Helpers
             ICollection<Jogo> jogos,
             IReadOnlyList<string>? criterios = null,
             IEnumerable<Cartao>? cartoes = null,
-            IEnumerable<Escalacao>? escalacoes = null)
+            IEnumerable<Escalacao>? escalacoes = null,
+            CartoesOficiais? cartoesOficiais = null)
         {
             var tabela = new Dictionary<int, Classificacao>();
 
@@ -180,7 +182,7 @@ namespace ControleFutebolWeb.Helpers
             return CriteriosDesempateHelper.Ordenar(
                 tabela.Values,
                 criterios ?? CriteriosDesempateHelper.Padrao,
-                DadosDesempate.Construir(jogos, cartoes, escalacoes));
+                DadosDesempate.Construir(jogos, cartoes, escalacoes, cartoesOficiais));
         }
 
         // Distingue uma "fase de grupos" real (pontos corridos, rotulada "Group X"/"Grupo X")

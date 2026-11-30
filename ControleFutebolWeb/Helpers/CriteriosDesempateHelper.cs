@@ -203,10 +203,16 @@ namespace ControleFutebolWeb.Helpers
         /// mesma regra do EstatisticaTimeCalculator — passar <paramref name="escalacoes"/>
         /// evita que o fair play cobre de um clube o cartão que o jogador tomou por outro
         /// antes de ser transferido.
+        ///
+        /// <paramref name="oficiais"/>: totais publicados pela organizadora (tabela da CBF).
+        /// Para o time que tem total oficial, os cartões dos jogos até a rodada que a fonte
+        /// já contabilizou são trocados por esse total; os de rodadas posteriores (jogo
+        /// importado antes de a CBF atualizar) continuam somando por cima.
         /// </summary>
         public static DadosDesempate Construir(
             IEnumerable<Jogo> jogos, IEnumerable<Cartao>? cartoes = null,
-            IEnumerable<Escalacao>? escalacoes = null)
+            IEnumerable<Escalacao>? escalacoes = null,
+            CartoesOficiais? oficiais = null)
         {
             var lista = jogos.ToList();
             var amarelos = new Dictionary<int, int>();
@@ -224,13 +230,58 @@ namespace ControleFutebolWeb.Helpers
                     var timeId = LadoJogadorHelper.TimeDoAutor(jogo, c.Jogador, atuacoes);
                     if (timeId == null) continue;
 
+                    if (oficiais != null && oficiais.Cobre(timeId.Value, jogo)) continue;
+
                     var destino = c.Tipo != null && c.Tipo.StartsWith("Verm", StringComparison.OrdinalIgnoreCase)
                         ? vermelhos : amarelos;
                     destino[timeId.Value] = destino.GetValueOrDefault(timeId.Value) + 1;
                 }
             }
 
+            if (oficiais != null)
+            {
+                foreach (var (timeId, total) in oficiais.PorTime)
+                {
+                    amarelos[timeId] = amarelos.GetValueOrDefault(timeId) + total.Amarelos;
+                    vermelhos[timeId] = vermelhos.GetValueOrDefault(timeId) + total.Vermelhos;
+                }
+            }
+
             return new DadosDesempate { Jogos = lista, Amarelos = amarelos, Vermelhos = vermelhos };
+        }
+    }
+
+    /// <summary>
+    /// Cartões por time publicados pela organizadora (ver <see cref="CartaoOficialTime"/>),
+    /// já prontos para o desempate.
+    /// </summary>
+    public sealed class CartoesOficiais
+    {
+        public IReadOnlyDictionary<int, (int Amarelos, int Vermelhos)> PorTime { get; init; }
+            = new Dictionary<int, (int, int)>();
+
+        /// <summary>Última rodada contabilizada pela fonte; null = o total cobre todos os jogos.</summary>
+        public int? Rodada { get; init; }
+
+        /// <summary>
+        /// O total oficial do time já inclui os cartões deste jogo? Sim quando o time tem
+        /// total oficial e o jogo é de uma rodada que a fonte já contabilizou.
+        /// </summary>
+        public bool Cobre(int timeId, Jogo jogo)
+            => PorTime.ContainsKey(timeId) && (Rodada == null || jogo.Rodada <= Rodada);
+
+        public static CartoesOficiais? De(IEnumerable<CartaoOficialTime> linhas)
+        {
+            var lista = linhas.ToList();
+            if (lista.Count == 0) return null;
+
+            return new CartoesOficiais
+            {
+                PorTime = lista.ToDictionary(l => l.TimeId, l => (l.Amarelos, l.Vermelhos)),
+                // Times diferentes podem ter sido lidos em momentos diferentes; a menor
+                // rodada é a que todos com certeza já têm.
+                Rodada = lista.Any(l => l.Rodada == null) ? null : lista.Min(l => l.Rodada),
+            };
         }
     }
 }

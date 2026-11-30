@@ -211,6 +211,11 @@ internal class Program
         builder.Services.AddSingleton<GerarCuriosidadesService>();
         builder.Services.AddHostedService(sp =>
             sp.GetRequiredService<GerarCuriosidadesService>());
+        // Cartões oficiais (CA/CV) da tabela da CBF para o desempate — ver CartoesOficiaisCbfService.
+        builder.Services.AddHttpClient<CartoesOficiaisCbfService>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        builder.Services.AddSingleton<AtualizarCartoesOficiaisService>();
+        builder.Services.AddHostedService(sp =>
+            sp.GetRequiredService<AtualizarCartoesOficiaisService>());
         //builder.Services.AddHostedService<AtualizacaoJogosService>();
         //builder.Services.AddHostedService<AtualizarCopaSulAmericanaService>();
         builder.Services.AddHttpClient();

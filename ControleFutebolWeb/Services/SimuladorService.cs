@@ -121,8 +121,13 @@ namespace ControleFutebolWeb.Services
             var escalacoesCartoes = await LadoJogadorHelper.EscalacoesDosEventos(
                 _context, idsRealizados, cartoes.Select(c => c.JogadorId)).ToListAsync();
 
+            // Cartões oficiais da organizadora (tabela da CBF), quando sincronizados:
+            // valem no lugar dos da api-football nas rodadas que a CBF já contou.
+            var cartoesOficiais = await CartoesOficiaisCbfService.CarregarAsync(_context, competicao.Id, temporadaSel);
+
             var tabelaReal = ClassificacaoCalculator.Calcular(
-                realizados, participantes, criterios, DadosDesempate.Construir(realizados, cartoes, escalacoesCartoes));
+                realizados, participantes, criterios,
+                DadosDesempate.Construir(realizados, cartoes, escalacoesCartoes, cartoesOficiais));
 
             // Jogos simulados: cópia rasa do jogo pendente com o placar do palpite.
             var jogosComSimulacao = new List<Jogo>(realizados);
@@ -144,7 +149,7 @@ namespace ControleFutebolWeb.Services
 
             var tabelaSimulada = ClassificacaoCalculator.Calcular(
                 jogosComSimulacao, participantes, criterios,
-                DadosDesempate.Construir(jogosComSimulacao, cartoes, escalacoesCartoes));
+                DadosDesempate.Construir(jogosComSimulacao, cartoes, escalacoesCartoes, cartoesOficiais));
 
             var posicaoReal = tabelaReal.ToDictionary(c => c.TimeId, c => c.Posicao);
             var pontosReais = tabelaReal.ToDictionary(c => c.TimeId, c => c.Pontos);

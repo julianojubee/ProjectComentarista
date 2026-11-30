@@ -50,6 +50,12 @@ namespace ControleFutebolWeb.Models
         // (ver Helpers.CriteriosDesempateHelper.Padrao).
         public string? CriteriosDesempate { get; set; }
 
+        // Caminho da competição na tabela pública da CBF, sem o ano
+        // (ex.: "campeonato-brasileiro/serie-a" → cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a/2026).
+        // Preenchido = os cartões oficiais (CA/CV) de cada time são lidos de lá e valem
+        // no desempate no lugar dos cartões da api-football (ver CartoesOficiaisCbfService).
+        public string? CbfTabela { get; set; }
+
         // ── Zonas da tabela (cores e legenda da classificação) ─────────────
         // Cada liga tem as suas: a Bundesliga rebaixa 2 e manda 1 ao playoff, o
         // Brasileirão tem 6 vagas na Libertadores. Nulo/0 = zona não existe; sem
