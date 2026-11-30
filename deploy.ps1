@@ -17,11 +17,30 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+# Para o servico ANTES de copiar: trocar as DLLs com o app rodando derrubava
+# o processo antigo com BadImageFormatException ("Index not found") no
+# shutdown (visto nos deploys de 29/11/2026). O site fica fora do ar so
+# durante a copia.
+Write-Host "==> Parando servico..." -ForegroundColor Cyan
+ssh root@76.13.160.202 "systemctl stop analisedecraque"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "==> FALHA ao parar o servico - deploy abortado (nada foi enviado)." -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "==> Enviando arquivos para o servidor..." -ForegroundColor Cyan
 scp -r "C:/GitHub/ProjectComentarista/ControleFutebolWeb/publish/*" root@76.13.160.202:/var/www/analisedecraque/
+$scpFalhou = $LASTEXITCODE -ne 0
 
-Write-Host "==> Reiniciando servico..." -ForegroundColor Cyan
-ssh root@76.13.160.202 "systemctl restart analisedecraque"
+# Sobe o servico mesmo se o scp falhou: o site nao pode ficar parado
+# esperando alguem perceber. O /health abaixo diz se a versao no ar subiu.
+Write-Host "==> Iniciando servico..." -ForegroundColor Cyan
+ssh root@76.13.160.202 "systemctl start analisedecraque"
+
+if ($scpFalhou) {
+    Write-Host "==> FALHA no scp: a copia pode ter ficado pela metade. Servico religado; rode o deploy de novo." -ForegroundColor Red
+    exit 1
+}
 
 # Verificação pós-deploy: consulta /health (que também checa a conexão com o
 # Postgres) até responder 200. Se não subir em ~60s, o deploy FALHOU — o
