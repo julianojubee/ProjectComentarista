@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     1. Gera o build de publicacao (dotnet publish -c Release).
-    2. Copia os arquivos publicados para o servidor via scp.
-    3. Reinicia o servico systemd "analisedecraque" via ssh.
+    2. Para o servico systemd "analisedecraque" via ssh.
+    3. Copia os arquivos publicados para o servidor via scp.
+    4. Inicia o servico de novo (mesmo se o scp falhar).
 
 .PARAMETER ServerHost
     Usuario@host do servidor (default: root@76.13.160.202).
@@ -14,7 +15,7 @@
     Caminho remoto onde a aplicacao roda (default: /var/www/analisedecraque/).
 
 .PARAMETER ServiceName
-    Nome do servico systemd a reiniciar (default: analisedecraque).
+    Nome do servico systemd a parar e iniciar (default: analisedecraque).
 
 .PARAMETER SkipPublish
     Pula a etapa de "dotnet publish" e reaproveita o conteudo atual de ./publish.
@@ -66,15 +67,26 @@ try {
         }
     }
 
+    # Para o servico ANTES de copiar: trocar as DLLs com o app rodando derrubava
+    # o processo antigo com BadImageFormatException ("Index not found") no
+    # shutdown (visto nos deploys de 29/11/2026).
+    Write-Step "Parando servico '$ServiceName' no servidor (ssh)"
+    ssh $ServerHost "systemctl stop $ServiceName"
+    if ($LASTEXITCODE -ne 0) { throw "ssh/systemctl stop falhou (exit code $LASTEXITCODE) - nada foi enviado" }
+
     Write-Step "Enviando arquivos para $ServerHost`:$RemotePath (scp)"
     # Barra final em \* garante que o CONTEUDO da pasta publish seja copiado, nao a pasta em si.
     $sourceGlob = Join-Path $publishDir "*"
     scp -r $sourceGlob "${ServerHost}:${RemotePath}"
-    if ($LASTEXITCODE -ne 0) { throw "scp falhou (exit code $LASTEXITCODE)" }
+    $scpExit = $LASTEXITCODE
 
-    Write-Step "Reiniciando servico '$ServiceName' no servidor (ssh)"
-    ssh $ServerHost "systemctl restart $ServiceName"
-    if ($LASTEXITCODE -ne 0) { throw "ssh/systemctl restart falhou (exit code $LASTEXITCODE)" }
+    # Sobe o servico mesmo se o scp falhou: o site nao pode ficar parado.
+    Write-Step "Iniciando servico '$ServiceName' no servidor (ssh)"
+    ssh $ServerHost "systemctl start $ServiceName"
+    $startExit = $LASTEXITCODE
+
+    if ($scpExit -ne 0) { throw "scp falhou (exit code $scpExit): a copia pode ter ficado pela metade. Servico religado; rode o deploy de novo." }
+    if ($startExit -ne 0) { throw "ssh/systemctl start falhou (exit code $startExit) - o site pode estar fora do ar!" }
 
     Write-Host ""
     Write-Host "Deploy concluido com sucesso." -ForegroundColor Green
