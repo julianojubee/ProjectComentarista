@@ -766,7 +766,8 @@ namespace ControleFutebolWeb.Controllers
                 gols.Select(g => g.JogadorId).Concat(cartoes.Select(c => c.JogadorId))).ToList();
 
             return View(EstatisticaTimeCalculator.Calcular(jogosRealizados, gols, cartoes, escalacoesEstat,
-                DesarmesPorTimeHelper.Carregar(_context, jogosRealizados)));
+                DesarmesPorTimeHelper.Carregar(_context, jogosRealizados),
+                CartoesOficiaisCbfService.Carregar(_context, id, temporadaSel)));
         }
 
         // GET: Competicoes/EstatisticasJogadores/5?temporada=2025&baseEstat=jogo&mando=casa&minJogos=3
@@ -921,7 +922,7 @@ namespace ControleFutebolWeb.Controllers
                 golsEstat.Select(g => g.JogadorId).Concat(cartoes.Select(c => c.JogadorId))).ToList();
             ViewBag.EstatisticasTimes = EstatisticaTimeCalculator.Calcular(
                 jogosRealizados, golsEstat, cartoes, escalacoesEstat,
-                DesarmesPorTimeHelper.Carregar(_context, jogosRealizados));
+                DesarmesPorTimeHelper.Carregar(_context, jogosRealizados), cartoesOficiais);
 
             return View(vm);
         }

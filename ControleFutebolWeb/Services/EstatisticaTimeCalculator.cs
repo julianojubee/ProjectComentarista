@@ -29,7 +29,8 @@ namespace ControleFutebolWeb.Services
         public static List<EstatisticaTimeViewModel> Calcular(
             List<Jogo> jogos, List<Gol> gols, List<Cartao> cartoes,
             IEnumerable<Escalacao>? escalacoes = null,
-            IReadOnlyDictionary<(int JogoId, int TimeId), int>? desarmes = null)
+            IReadOnlyDictionary<(int JogoId, int TimeId), int>? desarmes = null,
+            CartoesOficiais? cartoesOficiais = null)
         {
             int IndiceBucket(int minuto) => minuto switch
             {
@@ -176,8 +177,21 @@ namespace ControleFutebolWeb.Services
                 if (!jogoPorId.TryGetValue(c.JogoId, out var jogo)) continue;
                 var timeId = TimeDoAutor(jogo, c.Jogador);
                 if (timeId == null || !mapa.TryGetValue(timeId.Value, out var vm)) continue;
+                // Rodada já contada pela organizadora: vale o total oficial (somado abaixo).
+                if (cartoesOficiais != null && cartoesOficiais.Cobre(timeId.Value, jogo)) continue;
                 if (c.Tipo != null && c.Tipo.StartsWith("Verm", StringComparison.OrdinalIgnoreCase)) vm.Vermelhos++;
                 else vm.Amarelos++;
+            }
+
+            // Cartões oficiais (tabela da CBF): mesma regra do desempate, ver DadosDesempate.Construir.
+            if (cartoesOficiais != null)
+            {
+                foreach (var (timeId, total) in cartoesOficiais.PorTime)
+                {
+                    if (!mapa.TryGetValue(timeId, out var vm)) continue;
+                    vm.Amarelos += total.Amarelos;
+                    vm.Vermelhos += total.Vermelhos;
+                }
             }
 
             double? Media(string chave, int timeId) =>

@@ -228,8 +228,10 @@ namespace ControleFutebolWeb.Controllers
                 _context, jogos.Select(j => j.Id),
                 golsEstat.Select(g => g.JogadorId).Concat(cartoesEstat.Select(c => c.JogadorId))).ToListAsync();
 
+            // Cartões oficiais da CBF (gráfico "Disciplina"), quando sincronizados.
             ViewBag.EstatisticasTimes = EstatisticaTimeCalculator.Calcular(jogos, golsEstat, cartoesEstat, escalacoesEstat,
-                DesarmesPorTimeHelper.Carregar(_context, jogos));
+                DesarmesPorTimeHelper.Carregar(_context, jogos),
+                await CartoesOficiaisCbfService.CarregarAsync(_context, 1, temporadaSel));
 
             return View(tabela);
         }

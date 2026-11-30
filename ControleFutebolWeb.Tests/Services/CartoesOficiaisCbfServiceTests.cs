@@ -105,6 +105,29 @@ namespace ControleFutebolWeb.Tests.Services
         }
 
         [Fact]
+        public void EstatisticaTime_GraficoDisciplinaUsaTotalOficial()
+        {
+            var a = T(345, "Mirassol");
+            var b = T(338, "Gremio");
+            var jogA = new Jogador { Id = 10, Nome = "a1", TimeId = 345 };
+            var jogo = new Jogo { Id = 100, Rodada = 37, TimeCasa = a, TimeCasaId = 345, TimeVisitante = b, TimeVisitanteId = 338, PlacarCasa = 1, PlacarVisitante = 0 };
+            var cartoes = new List<Cartao> { new() { JogoId = 100, JogadorId = 10, Jogador = jogA, Tipo = "Amarelo" } };
+            var oficiais = new CartoesOficiais
+            {
+                PorTime = new Dictionary<int, (int, int)> { [345] = (95, 10), [338] = (96, 10) },
+                Rodada = 37,
+            };
+
+            var stats = EstatisticaTimeCalculator.Calcular(new List<Jogo> { jogo }, new List<Gol>(), cartoes,
+                cartoesOficiais: oficiais);
+
+            var mirassol = stats.Single(s => s.TimeId == 345);
+            Assert.Equal(95, mirassol.Amarelos);
+            Assert.Equal(10, mirassol.Vermelhos);
+            Assert.Equal(96, stats.Single(s => s.TimeId == 338).Amarelos);
+        }
+
+        [Fact]
         public void Ordenar_EmpateAteOsVermelhos_DecideNosAmarelosOficiais()
         {
             // Cenário da rodada 38 de 2026: Grêmio vence o Mirassol por 1 gol e os dois
