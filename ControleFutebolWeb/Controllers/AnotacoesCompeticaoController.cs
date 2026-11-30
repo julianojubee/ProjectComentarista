@@ -27,7 +27,7 @@ namespace ControleFutebolWeb.Controllers
 
         // De onde o usuário veio: as competições com tela fixa (Brasileirão, Libertadores,
         // Copa do Brasil, Sul-Americana, Champions, Copa do Mundo) mandam a própria URL no
-        // returnUrl pelo partial _LinksEstatisticasCompeticao, para o "voltar" cair na tela
+        // returnUrl pelo partial _AcoesCompeticao, para o "voltar" cair na tela
         // de origem e não em /Competicoes/Detalhes. Só aceita caminho local (sem isso o
         // parâmetro viraria um open redirect).
         private string? VoltarPara(string? returnUrl) =>

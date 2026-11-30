@@ -1,0 +1,543 @@
+{
+  "_comentario": "De-para da Copa do Brasil Feminina 2026 entre o Flashscore e a nossa base. Nem a api-football nem o FotMob cobrem o torneio. Os jogos ficam com LinkDetalhes 'flashscore:<id>' e o 'Reimportar dados' usa o FlashscoreService. idApi = times.idapi (api-football) dos times que ja existiam; novo = criado por scripts/copa-do-brasil-feminina-2026-flashscore.sql (idapi 0, achado pelo nome).",
+  "competicao": {
+    "nome": "Copa do Brasil Feminina 2026",
+    "competicaoId": 99,
+    "competicaoIdProducao": 117,
+    "urlFlashscore": "https://www.flashscore.com.br/futebol/brasil/copa-do-brasil-women/",
+    "torneioTemplate": "z7AqHW5F",
+    "torneioTemporada": "h4aLYPi2",
+    "fase": "4jVWsYBC",
+    "_grupo": "jogos.grupo segue os rounds da api-football: 128 avos -> '1/128-finals', 64 avos -> 'Round of 128', 32 avos -> 'Round of 64', 16 avos -> 'Round of 32', oitavas -> 'Round of 16', quartas -> 'Quarter-finals', semifinais -> 'Semi-finals', final -> 'Final'."
+  },
+  "times": [
+    {
+      "idFlashscore": "8Aa1uTgO",
+      "nomeFlashscore": "3B da Amazônia F",
+      "slug": "3b-da-amazonia",
+      "nomeBase": "3B da Amazônia W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "4xVVf8gB",
+      "nomeFlashscore": "América-MG F",
+      "slug": "america-mg",
+      "nomeBase": "America Mineiro W",
+      "idApi": 1802,
+      "novo": false
+    },
+    {
+      "idFlashscore": "0YkLBRcL",
+      "nomeFlashscore": "Araguari F",
+      "slug": "araguari",
+      "nomeBase": "Araguari W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "l6WLSjW7",
+      "nomeFlashscore": "Atletico-PI F",
+      "slug": "atletico-pi",
+      "nomeBase": "Atlético-PI W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "fcCAhlyI",
+      "nomeFlashscore": "Atlético de Alagoinhas F",
+      "slug": "alagoinhas",
+      "nomeBase": "Atlético de Alagoinhas W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "tzr2c1F9",
+      "nomeFlashscore": "Atlético-MG F",
+      "slug": "atletico-mg",
+      "nomeBase": "Atlético Mineiro W",
+      "idApi": 18727,
+      "novo": false
+    },
+    {
+      "idFlashscore": "v9t6hy8A",
+      "nomeFlashscore": "Ação F",
+      "slug": "acao",
+      "nomeBase": "Ação W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "tbHEpGs4",
+      "nomeFlashscore": "Bahia F",
+      "slug": "bahia",
+      "nomeBase": "Bahia W",
+      "idApi": 16496,
+      "novo": false
+    },
+    {
+      "idFlashscore": "8InmcPIF",
+      "nomeFlashscore": "Botafogo F",
+      "slug": "botafogo-rj",
+      "nomeBase": "Botafogo W",
+      "idApi": 16497,
+      "novo": false
+    },
+    {
+      "idFlashscore": "lhPk8MMq",
+      "nomeFlashscore": "Bragantino F",
+      "slug": "bragantino",
+      "nomeBase": "RB Bragantino W",
+      "idApi": 18728,
+      "novo": false
+    },
+    {
+      "idFlashscore": "Asabt76G",
+      "nomeFlashscore": "Brasil de Farroupilha F",
+      "slug": "brasil-de-farroupilha",
+      "nomeBase": "Brasil de Farroupilha W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "vi2HGHD9",
+      "nomeFlashscore": "Ceará F",
+      "slug": "ceara",
+      "nomeBase": "Ceará W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "GM2EGpIu",
+      "nomeFlashscore": "Corinthians F",
+      "slug": "corinthians",
+      "nomeBase": "Corinthians W",
+      "idApi": 1798,
+      "novo": false
+    },
+    {
+      "idFlashscore": "UivlpDFj",
+      "nomeFlashscore": "Coritiba F",
+      "slug": "coritiba",
+      "nomeBase": "Coritiba W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "z5Ut3KCL",
+      "nomeFlashscore": "Cresspom F",
+      "slug": "cresspom",
+      "nomeBase": "Cresspom W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "n5wgMug6",
+      "nomeFlashscore": "Criciúma F",
+      "slug": "criciuma",
+      "nomeBase": "Criciúma W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "riL9CeMs",
+      "nomeFlashscore": "Cruzeiro F",
+      "slug": "cruzeiro",
+      "nomeBase": "Cruzeiro W",
+      "idApi": 9980,
+      "novo": false
+    },
+    {
+      "idFlashscore": "MsFyKsuH",
+      "nomeFlashscore": "Doce Mel F",
+      "slug": "doce-mel",
+      "nomeBase": "Doce Mel W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "ObnQqNUk",
+      "nomeFlashscore": "Ferroviária F",
+      "slug": "ferroviaria",
+      "nomeBase": "Ferroviaria W",
+      "idApi": 1795,
+      "novo": false
+    },
+    {
+      "idFlashscore": "b18FMqgM",
+      "nomeFlashscore": "Flamengo F",
+      "slug": "flamengo",
+      "nomeBase": "Flamengo W",
+      "idApi": 1794,
+      "novo": false
+    },
+    {
+      "idFlashscore": "2kWAeupM",
+      "nomeFlashscore": "Fluminense F",
+      "slug": "fluminense",
+      "nomeBase": "Fluminense W",
+      "idApi": 23157,
+      "novo": false
+    },
+    {
+      "idFlashscore": "0OEs4erg",
+      "nomeFlashscore": "Galvez F",
+      "slug": "galvez",
+      "nomeBase": "Galvez W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "MmwIIKP9",
+      "nomeFlashscore": "Grêmio F",
+      "slug": "gremio",
+      "nomeBase": "Gremio W",
+      "idApi": 1817,
+      "novo": false
+    },
+    {
+      "idFlashscore": "xCfpSzno",
+      "nomeFlashscore": "Guarani de Paripueira F",
+      "slug": "guarani-de-paripueira",
+      "nomeBase": "Guarani de Paripueira W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "80YOwe3s",
+      "nomeFlashscore": "Heips F",
+      "slug": "heips",
+      "nomeBase": "Heips W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "fHiUlG3I",
+      "nomeFlashscore": "Internacional F",
+      "slug": "internacional",
+      "nomeBase": "Internacional RS W",
+      "idApi": 3826,
+      "novo": false
+    },
+    {
+      "idFlashscore": "2JfV3Tkp",
+      "nomeFlashscore": "Ipojuca F",
+      "slug": "ipojuca",
+      "nomeBase": "Ipojuca W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "xpEQROic",
+      "nomeFlashscore": "Itabirito F",
+      "slug": "itabirito",
+      "nomeBase": "Itabirito W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "hMwKDraM",
+      "nomeFlashscore": "Itacoatiara F",
+      "slug": "itacoatiara",
+      "nomeBase": "Itacoatiara W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "AqPIfP5S",
+      "nomeFlashscore": "Itapuense F",
+      "slug": "itapuense",
+      "nomeBase": "Itapuense W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "riGXKNPA",
+      "nomeFlashscore": "Juventude F",
+      "slug": "juventude",
+      "nomeBase": "Juventude W",
+      "idApi": 25825,
+      "novo": false
+    },
+    {
+      "idFlashscore": "j5gH3FnQ",
+      "nomeFlashscore": "Juventude F",
+      "slug": "juventude",
+      "nomeBase": "Juventude-SE W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "rTenNqt2",
+      "nomeFlashscore": "Mauaense F",
+      "slug": "mauaense",
+      "nomeBase": "Mauaense W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "UFHCxt63",
+      "nomeFlashscore": "Minas Brasilia F",
+      "slug": "minas-brasilia",
+      "nomeBase": "Minas Brasília W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "nsHwaO27",
+      "nomeFlashscore": "Mixto F",
+      "slug": "mixto",
+      "nomeBase": "Mixto W",
+      "idApi": 27652,
+      "novo": false
+    },
+    {
+      "idFlashscore": "jJ0JIXLF",
+      "nomeFlashscore": "Mixto PB F",
+      "slug": "mixto-pb",
+      "nomeBase": "Mixto-PB W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "GKpN8J07",
+      "nomeFlashscore": "Palmeiras F",
+      "slug": "palmeiras",
+      "nomeBase": "Palmeiras W",
+      "idApi": 9981,
+      "novo": false
+    },
+    {
+      "idFlashscore": "x2qxbtCE",
+      "nomeFlashscore": "Pantanal F",
+      "slug": "pantanal",
+      "nomeBase": "Pantanal W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "dfpBF4U9",
+      "nomeFlashscore": "Paraíso EC F",
+      "slug": "paraiso-ec",
+      "nomeBase": "Paraíso EC W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "8bRFbCUq",
+      "nomeFlashscore": "Paysandu F",
+      "slug": "paysandu",
+      "nomeBase": "Paysandu W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "rFpUSBAt",
+      "nomeFlashscore": "Peñarol F",
+      "slug": "penarol",
+      "nomeBase": "Peñarol W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "06ZEi6WG",
+      "nomeFlashscore": "Planalto EC F",
+      "slug": "planalto-ec",
+      "nomeBase": "Planalto EC W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "YTxodKtR",
+      "nomeFlashscore": "Portuguesa-AP F",
+      "slug": "portuguesa-ap",
+      "nomeBase": "Portuguesa-AP W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "KUOGKU9d",
+      "nomeFlashscore": "Prosperidade F",
+      "slug": "prosperidade",
+      "nomeBase": "Prosperidade W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "dMIctOar",
+      "nomeFlashscore": "Pérolas Negras F",
+      "slug": "perolas-negras",
+      "nomeBase": "Pérolas Negras W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "IT86LZyc",
+      "nomeFlashscore": "R4 EC F",
+      "slug": "r4-ec",
+      "nomeBase": "R4 EC W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "b9mIkZiT",
+      "nomeFlashscore": "Realidade Jovem F",
+      "slug": "realidade-jovem",
+      "nomeBase": "Realidade Jovem W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "U7IqIL9T",
+      "nomeFlashscore": "Remo F",
+      "slug": "remo",
+      "nomeBase": "Remo W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "xGzp4Y6M",
+      "nomeFlashscore": "Rio Negro F",
+      "slug": "atletico-rio-negro-roraima",
+      "nomeBase": "Rio Negro-RR W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "zJ6qGyGG",
+      "nomeFlashscore": "Rolim de Moura F",
+      "slug": "rolim-de-moura",
+      "nomeBase": "Rolim de Moura W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "rLxJCnun",
+      "nomeFlashscore": "Sampaio Corrêa F",
+      "slug": "sampaio-correa",
+      "nomeBase": "Sampaio Corrêa W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "MJMWMFRI",
+      "nomeFlashscore": "Santos F",
+      "slug": "santos",
+      "nomeBase": "Santos W",
+      "idApi": 1811,
+      "novo": false
+    },
+    {
+      "idFlashscore": "tzp5WYWr",
+      "nomeFlashscore": "Sao Joao PI F",
+      "slug": "sao-joao-pi",
+      "nomeBase": "São João-PI W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "p2CDqdza",
+      "nomeFlashscore": "Sport F",
+      "slug": "sport-recife",
+      "nomeBase": "Sport W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "ABzlxx6b",
+      "nomeFlashscore": "São José F",
+      "slug": "sao-jose",
+      "nomeBase": "São José W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "QNUAmMz8",
+      "nomeFlashscore": "São Paulo F",
+      "slug": "sao-paulo",
+      "nomeBase": "São Paulo W",
+      "idApi": 9982,
+      "novo": false
+    },
+    {
+      "idFlashscore": "I3o7GpF3",
+      "nomeFlashscore": "São Raimundo-RR F",
+      "slug": "sao-raimundo-rr",
+      "nomeBase": "São Raimundo-RR W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "Q9LkDTIK",
+      "nomeFlashscore": "Taubaté F",
+      "slug": "taubate",
+      "nomeBase": "Taubaté W",
+      "idApi": null,
+      "novo": false
+    },
+    {
+      "idFlashscore": "zVtIDxVq",
+      "nomeFlashscore": "Tiradentes-PA F",
+      "slug": "tiradentes",
+      "nomeBase": "Tiradentes-PA W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "KlTJcA9h",
+      "nomeFlashscore": "UD Alagoana F",
+      "slug": "ud-alagoana",
+      "nomeBase": "UD Alagoana W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "vqcFJD69",
+      "nomeFlashscore": "Uniao RN F",
+      "slug": "uniao-rn",
+      "nomeBase": "União-RN W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "htf1ZG8n",
+      "nomeFlashscore": "Vasco F",
+      "slug": "vasco",
+      "nomeBase": "Vasco W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "hzkwStSR",
+      "nomeFlashscore": "Vila Nova F",
+      "slug": "vila-nova-fc",
+      "nomeBase": "Vila Nova W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "jPI8wMjc",
+      "nomeFlashscore": "Vitória F",
+      "slug": "vitoria",
+      "nomeBase": "Vitória BA W",
+      "idApi": 3828,
+      "novo": false
+    },
+    {
+      "idFlashscore": "88UfaNpc",
+      "nomeFlashscore": "Várzea Grande F",
+      "slug": "varzea-grande-ec",
+      "nomeBase": "Várzea Grande W",
+      "idApi": null,
+      "novo": true
+    },
+    {
+      "idFlashscore": "lKmgewOi",
+      "nomeFlashscore": "Ypiranga-AP F",
+      "slug": "ypiranga",
+      "nomeBase": "Ypiranga-AP W",
+      "idApi": null,
+      "novo": true
+    }
+  ]
+}

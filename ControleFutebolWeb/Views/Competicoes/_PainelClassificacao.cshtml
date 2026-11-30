@@ -13,13 +13,14 @@
     var total = Model.Count;
     int topo = comp?.ZonaTopoVagas ?? 0;
     int topo2 = comp?.ZonaTopo2Vagas ?? 0;
+    int topo3 = comp?.ZonaTopo3Vagas ?? 0;
     int rebaix = comp?.ZonaRebaixamentoVagas ?? 0;
     int playoff = comp?.ZonaPlayoffVagas ?? 0;
-    var temZonas = topo + topo2 + rebaix + playoff > 0;
+    var temZonas = topo + topo2 + topo3 + rebaix + playoff > 0;
 
     // Uma escala de dourado para cima e uma de vermelho para baixo: a cor diz "subiu"
     // ou "caiu", e a intensidade diz quanto.
-    const string CorTopo = "#d4a520", CorTopo2 = "rgba(212,165,32,.45)",
+    const string CorTopo = "#d4a520", CorTopo2 = "rgba(212,165,32,.45)", CorTopo3 = "#38bdf8",
                  CorPlayoff = "rgba(239,68,68,.45)", CorRebaix = "#ef4444";
 
     string? ZonaCor(int pos)
@@ -27,6 +28,7 @@
         if (!temZonas) return pos == 1 ? CorTopo : null;
         if (pos <= topo) return CorTopo;
         if (pos <= topo + topo2) return CorTopo2;
+        if (pos <= topo + topo2 + topo3) return CorTopo3;
         if (rebaix > 0 && pos > total - rebaix) return CorRebaix;
         if (playoff > 0 && pos > total - rebaix - playoff) return CorPlayoff;
         return null;
@@ -36,6 +38,7 @@
     if (!temZonas) legenda.Add((CorTopo, "Líder"));
     if (topo > 0) legenda.Add((CorTopo, comp!.ZonaTopoRotulo ?? (topo == 1 ? "Campeão" : $"{topo} primeiros")));
     if (topo2 > 0) legenda.Add((CorTopo2, comp!.ZonaTopo2Rotulo ?? "Segunda zona"));
+    if (topo3 > 0) legenda.Add((CorTopo3, comp!.ZonaTopo3Rotulo ?? "Terceira zona"));
     if (playoff > 0) legenda.Add((CorPlayoff, "Playoff de rebaixamento"));
     if (rebaix > 0) legenda.Add((CorRebaix, "Rebaixamento"));
 }

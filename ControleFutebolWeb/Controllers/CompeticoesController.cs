@@ -145,7 +145,7 @@ namespace ControleFutebolWeb.Controllers
         {
             // returnUrl: as telas fixas (Brasileirão, Copa do Brasil, Libertadores,
             // Sul-Americana, Champions) chamam esta ação pelo partial
-            // _BotaoSincronizarJogos e voltam para si mesmas, não para a lista.
+            // _AcoesCompeticao e voltam para si mesmas, não para a lista.
             var voltarPara = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
 
             var competicao = await _context.Competicoes.FindAsync(id);
@@ -958,10 +958,14 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Competicoes/Edit/5
-        public async Task<IActionResult> Edit(int id)
+        // returnUrl: o menu "Mais" das telas fixas (_AcoesCompeticao) abre a edição e,
+        // ao salvar, volta para a tela de onde veio em vez da lista de competições.
+        public async Task<IActionResult> Edit(int id, string? returnUrl = null)
         {
             var competicao = await _context.Competicoes.FindAsync(id);
             if (competicao == null) return NotFound();
+
+            ViewBag.ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
 
             ViewBag.Fases = await _context.CompeticaoFases
                 .Where(f => f.CompeticaoId == id)
@@ -978,10 +982,11 @@ namespace ControleFutebolWeb.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id,
             [Bind("Id,Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket,IdApi," +
-                  "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
-            List<string>? criterios = null)
+                  "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaTopo3Vagas,ZonaTopo3Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
+            List<string>? criterios = null, string? returnUrl = null)
         {
             if (id != competicao.Id) return NotFound();
+            var voltarPara = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
 
             // Atualiza só os campos do formulário para não apagar
             // TopTier e demais colunas que não estão na tela.
@@ -995,6 +1000,7 @@ namespace ControleFutebolWeb.Controllers
             if (!ModelState.IsValid)
             {
                 ViewBag.CriteriosDesempate = CriteriosDesempateHelper.Parse(string.Join(';', criterios ?? new()));
+                ViewBag.ReturnUrl = voltarPara;
                 ViewBag.Fases = await _context.CompeticaoFases
                     .Where(f => f.CompeticaoId == id)
                     .OrderBy(f => f.Ordem).ThenBy(f => f.Id)
@@ -1018,11 +1024,14 @@ namespace ControleFutebolWeb.Controllers
             existente.ZonaTopoRotulo = Rotulo(competicao.ZonaTopoRotulo);
             existente.ZonaTopo2Vagas = Vagas(competicao.ZonaTopo2Vagas);
             existente.ZonaTopo2Rotulo = Rotulo(competicao.ZonaTopo2Rotulo);
+            existente.ZonaTopo3Vagas = Vagas(competicao.ZonaTopo3Vagas);
+            existente.ZonaTopo3Rotulo = Rotulo(competicao.ZonaTopo3Rotulo);
             existente.ZonaPlayoffVagas = Vagas(competicao.ZonaPlayoffVagas);
             existente.ZonaRebaixamentoVagas = Vagas(competicao.ZonaRebaixamentoVagas);
 
             await _context.SaveChangesAsync();
 
+            if (voltarPara != null) return LocalRedirect(voltarPara);
             return RedirectToAction(nameof(Index));
         }
 
@@ -1039,7 +1048,7 @@ namespace ControleFutebolWeb.Controllers
         // são associados em tempo de leitura pelo FaseJogoClassifier).
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SalvarFases(int id, List<CompeticaoFaseInput> fases)
+        public async Task<IActionResult> SalvarFases(int id, List<CompeticaoFaseInput> fases, string? returnUrl = null)
         {
             var competicao = await _context.Competicoes.FindAsync(id);
             if (competicao == null) return NotFound();
@@ -1070,7 +1079,7 @@ namespace ControleFutebolWeb.Controllers
             TempData["Sucesso"] = validas.Count > 0
                 ? $"Fases da competição salvas ({validas.Count})."
                 : "Fases removidas — a competição volta a usar apenas o Tipo.";
-            return RedirectToAction(nameof(Edit), new { id });
+            return RedirectToAction(nameof(Edit), new { id, returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
         }
         // Ação Index e Detalhes...
 

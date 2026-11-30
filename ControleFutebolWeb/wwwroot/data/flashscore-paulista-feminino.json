@@ -1,0 +1,35 @@
+{
+  "_comentario": "De-para do Paulistao F 2026 (Paulista Feminino) entre o Flashscore e a nossa base. Nem a api-football nem o FotMob cobrem o torneio; o Flashscore cobre tabela, chaveamento, artilharia, sumula e estatisticas por jogo. Feeds em https://401.flashscore.ninja/401/x/feed/<nome> com o header x-fsign (valor em feed_sign no HTML da pagina; muda entre versoes do site). timeId = times.id; idApi = times.idapi (api-football); null = time sem equipe feminina na api-football (gravado com idapi 0 na base).",
+  "competicao": {
+    "nome": "Paulistão F 2026",
+    "competicaoId": 96,
+    "competicaoIdProducao": 116,
+    "_timeId": "timeId abaixo e competicaoId sao os ids do banco de dev; em producao o script scripts/paulistao-feminino-2026-flashscore.sql acha os times por idapi/nome.",
+    "_jogos": "jogos.linkdetalhes = 'flashscore:<idJogo>'; jogos.grupo segue o padrao da api-football ('Regular Season - N', 'Quarter-finals', 'Semi-finals', 'Final').",
+    "urlFlashscore": "https://www.flashscore.com.br/futebol/brasil/paulista-feminino/",
+    "torneioTemplate": "rZtAtvJ3",
+    "torneioTemporada": "bZnR9B2m",
+    "fases": {
+      "principal": "zTKLVnuS",
+      "playoffs": "p26iQQ2k"
+    },
+    "feeds": {
+      "classificacao": "to_rZtAtvJ3_zTKLVnuS_1",
+      "artilharia": "tt_rZtAtvJ3_zTKLVnuS",
+      "chaveamento": "dr_bZnR9B2m_p26iQQ2k",
+      "estatisticasJogo": "df_st_1_{idJogo}",
+      "sumulaJogo": "df_sui_1_{idJogo}",
+      "jogadoresJogo": "df_psn_1_{idJogo}"
+    }
+  },
+  "times": [
+    { "idFlashscore": "ObnQqNUk", "nomeFlashscore": "Ferroviária F",  "slug": "ferroviaria", "timeId": 1963, "nomeBase": "Ferroviaria W",       "idApi": 1795 },
+    { "idFlashscore": "GKpN8J07", "nomeFlashscore": "Palmeiras F",    "slug": "palmeiras",   "timeId": 1952, "nomeBase": "Palmeiras W",         "idApi": 9981 },
+    { "idFlashscore": "GM2EGpIu", "nomeFlashscore": "Corinthians F",  "slug": "corinthians", "timeId": 1955, "nomeBase": "Corinthians W",       "idApi": 1798 },
+    { "idFlashscore": "QNUAmMz8", "nomeFlashscore": "São Paulo F",    "slug": "sao-paulo",   "timeId": 1967, "nomeBase": "São Paulo W",         "idApi": 9982 },
+    { "idFlashscore": "MJMWMFRI", "nomeFlashscore": "Santos F",       "slug": "santos",      "timeId": 1964, "nomeBase": "Santos W",            "idApi": 1811 },
+    { "idFlashscore": "lhPk8MMq", "nomeFlashscore": "Bragantino F",   "slug": "bragantino",  "timeId": 1962, "nomeBase": "RB Bragantino W",     "idApi": 18728 },
+    { "idFlashscore": "Q9LkDTIK", "nomeFlashscore": "Taubaté F",      "slug": "taubate",     "timeId": 2394, "nomeBase": "Taubaté W",           "idApi": null },
+    { "idFlashscore": "UT7BB9u3", "nomeFlashscore": "Mirassol F",     "slug": "mirassol",    "timeId": 2393, "nomeBase": "Mirassol W",          "idApi": null }
+  ]
+}

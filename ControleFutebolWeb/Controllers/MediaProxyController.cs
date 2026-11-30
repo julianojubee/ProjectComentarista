@@ -22,8 +22,24 @@ namespace ControleFutebolWeb.Controllers
             _apiSportsHosts.Append("flagcdn.com")   // bandeiras de países (FlagHelper.GetFlagImageUrl)
                            .Append(_hostEscudos)    // escudos das telas de estatística avançada
                            .Append(_hostFifa)       // bandeiras e artes das competições da FIFA
-                           .Append(_hostFotosFifa), // fotos oficiais de jogadoras e técnicos da FIFA
+                           .Append(_hostFotosFifa)  // fotos oficiais de jogadoras e técnicos da FIFA
+                           .Append(_hostFlashscore) // escudos dos times importados do Flashscore
+                           .Append(_hostOgol)       // escudos dos times importados do ogol
+                           .Append(_hostFotosOgol), // fotos das jogadoras importadas do ogol
             StringComparer.OrdinalIgnoreCase);
+
+        // CDN de imagens do ogol/zerozero: as fotos do elenco
+        // (scripts/copinha-feminina-jogadoras-ogol.py). Responde 200 do VPS.
+        private const string _hostFotosOgol = "cdn-img.staticzz.com";
+
+        // Escudos dos times W criados pelos scripts do Paulistão e da Copa do Brasil
+        // Feminina (scripts/*-flashscore.sql), que não existem na api-football.
+        private const string _hostFlashscore = "static.flashscore.com";
+
+        // Escudos dos times da Copinha Feminina (scripts/copinha-feminina-2026-ogol.sql).
+        // O Cloudflare do ogol barra as PÁGINAS pedidas do VPS (ver OgolService), mas
+        // as imagens de /img/logos respondem 200 de lá — conferido em 24/11/2026.
+        private const string _hostOgol = "www.ogol.com.br";
 
         // Host dos escudos usados pela tela de estatísticas avançadas do jogador.
         // Fica aqui, e não na view, para que a página servida ao usuário não carregue

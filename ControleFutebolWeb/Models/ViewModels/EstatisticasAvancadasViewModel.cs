@@ -99,7 +99,21 @@
         /// métricas dele, então o desenho puxa para o lado em que o jogador se destaca
         /// em relação à própria competição. Ver <see cref="EixoRadar.Montar"/>.
         /// </summary>
-        public List<EixoRadar> Radar => EixoRadar.Montar(Grupos, EhGoleiro);
+        public List<EixoRadar> Radar => EixoRadar.Montar(Grupos, EhGoleiro, SiglaPosicaoRadar);
+
+        /// <summary>
+        /// Sigla da posição que define os pesos do radar: a primeira do nosso cadastro
+        /// (a mais frequente nas escalações) e, sem ela, a principal do FotMob.
+        /// </summary>
+        public string? SiglaPosicaoRadar
+        {
+            get
+            {
+                static string? Primeira(string? p) =>
+                    ControleFutebolWeb.Helpers.PosicaoJogadorHelper.Sigla(p).Split('/')[0] is { Length: > 0 } s ? s : null;
+                return Primeira(Cadastro?.Posicao) ?? Primeira(PosicaoPrincipal);
+            }
+        }
 
         /// <summary>
         /// Goleiro pelo nosso cadastro (ou pela posição principal da fonte, na falta
@@ -395,13 +409,57 @@
             ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa" }),
         };
 
+        /// <summary>Percentil puro (média das métricas), antes do peso da posição.</summary>
+        public double NotaBruta { get; set; }
+
+        /// <summary>Peso da posição aplicado a este eixo (1 = característica principal).</summary>
+        public double Peso { get; set; } = 1;
+
+        // Peso de cada eixo por posição. O percentil compara o jogador com a liga
+        // INTEIRA, então um centroavante que pressiona muito fica no topo de desarmes
+        // e ganhava 95 de Defesa — maior que a nota da função dele. O peso desconta o
+        // que não é o principal da posição: 1 = característica da função, abaixo
+        // disso o eixo vale proporcionalmente menos. Posição desconhecida = sem peso.
+        private static readonly Dictionary<string, Dictionary<string, double>> _pesos = new()
+        {
+            ["ZAG"] = new() { ["Defesa"] = 1, ["Duelos"] = 1, ["Passe"] = 0.9, ["Criação"] = 0.7, ["Drible"] = 0.65, ["Finalização"] = 0.6 },
+            ["LAT"] = new() { ["Defesa"] = 1, ["Duelos"] = 0.9, ["Passe"] = 0.9, ["Criação"] = 0.95, ["Drible"] = 0.85, ["Finalização"] = 0.7 },
+            ["VOL"] = new() { ["Defesa"] = 1, ["Duelos"] = 1, ["Passe"] = 1, ["Criação"] = 0.85, ["Drible"] = 0.8, ["Finalização"] = 0.7 },
+            ["MEI"] = new() { ["Passe"] = 1, ["Criação"] = 1, ["Drible"] = 0.95, ["Finalização"] = 0.9, ["Duelos"] = 0.8, ["Defesa"] = 0.75 },
+            ["PON"] = new() { ["Drible"] = 1, ["Criação"] = 1, ["Finalização"] = 1, ["Passe"] = 0.85, ["Duelos"] = 0.75, ["Defesa"] = 0.65 },
+            ["CA"]  = new() { ["Finalização"] = 1, ["Duelos"] = 0.95, ["Criação"] = 0.9, ["Drible"] = 0.85, ["Passe"] = 0.75, ["Defesa"] = 0.6 },
+        };
+
+        private static Dictionary<string, double>? PesosDa(string? sigla) => sigla switch
+        {
+            "ZAG" => _pesos["ZAG"],
+            "LD" or "LE" or "AD" or "AE" => _pesos["LAT"],
+            "VOL" => _pesos["VOL"],
+            "MEI" or "MEO" => _pesos["MEI"],
+            "PD" or "PE" => _pesos["PON"],
+            "CA" or "ATA" => _pesos["CA"],
+            _ => null,
+        };
+
+        /// <summary>
+        /// Abaixo disso a característica principal é "baixíssima": aí um eixo
+        /// secundário pode passar dela (o zagueiro que é, na prática, um atacante).
+        /// </summary>
+        private const double PrincipalBaixa = 40;
+
         /// <summary>
         /// Monta os eixos com o que a competição escolhida tem de percentil. Eixo sem
         /// nenhuma métrica fica de fora (em vez de aparecer como zero e mentir que o
         /// jogador é ruim naquilo); com menos de três eixos não há polígono, e a lista
         /// volta vazia para a tela omitir o gráfico.
+        ///
+        /// Com a posição conhecida, cada eixo é multiplicado pelo peso dela (ver
+        /// <see cref="_pesos"/>), e um eixo secundário não passa da melhor
+        /// característica principal — salvo quando ela é baixíssima
+        /// (<see cref="PrincipalBaixa"/>), o caso raro em que o secundário é mesmo o
+        /// forte do jogador.
         /// </summary>
-        public static List<EixoRadar> Montar(IEnumerable<GrupoMetricasFotMob> grupos, bool goleiro)
+        public static List<EixoRadar> Montar(IEnumerable<GrupoMetricasFotMob> grupos, bool goleiro, string? siglaPosicao = null)
         {
             var porNome = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in grupos.SelectMany(g => g.Metricas))
@@ -417,15 +475,38 @@
             {
                 var achadas = metricas.Where(porNome.ContainsKey).ToList();
                 if (achadas.Count == 0) continue;
+                var bruta = achadas.Average(n => porNome[n]);
                 eixos.Add(new EixoRadar
                 {
                     Nome = eixo,
-                    Nota = achadas.Average(n => porNome[n]),
+                    NotaBruta = bruta,
+                    Nota = bruta,
                     Metricas = achadas,
                 });
             }
 
-            return eixos.Count >= 3 ? eixos : new List<EixoRadar>();
+            if (eixos.Count < 3) return new List<EixoRadar>();
+
+            var pesos = goleiro ? null : PesosDa(siglaPosicao);
+            if (pesos != null)
+            {
+                foreach (var e in eixos)
+                {
+                    e.Peso = pesos.TryGetValue(e.Nome, out var p) ? p : 1;
+                    e.Nota = e.NotaBruta * e.Peso;
+                }
+
+                var principais = eixos.Where(e => e.Peso >= 1).ToList();
+                if (principais.Count > 0)
+                {
+                    var teto = principais.Max(e => e.Nota);
+                    if (teto >= PrincipalBaixa)
+                        foreach (var e in eixos.Where(e => e.Peso < 1))
+                            e.Nota = Math.Min(e.Nota, teto);
+                }
+            }
+
+            return eixos;
         }
     }
 

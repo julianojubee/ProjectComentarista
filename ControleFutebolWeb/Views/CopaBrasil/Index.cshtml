@@ -171,7 +171,7 @@
                 <h1>Copa do Brasil</h1>
                 <p class="cb-hero-sub">@(string.IsNullOrEmpty(vm.FaseChaveAtual) ? "Confrontos de ida e volta" : $"{vm.FaseAtual}, {(vm.JogoUnico ? "jogo único" : "jogos de ida e volta")}")</p>
                 <div style="margin-top:10px;">
-                    @await Html.PartialAsync("_BotaoSincronizarJogos", 3)
+                    @await Html.PartialAsync("_AcoesCompeticao", 3)
                 </div>
             </div>
             @if (temporadasCb.Count > 1)

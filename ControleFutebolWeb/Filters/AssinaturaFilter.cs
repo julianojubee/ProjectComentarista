@@ -36,7 +36,7 @@ namespace ControleFutebolWeb.Filters
 
             var dados = await _context.Users.AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new { u.IsAdmin, u.AcessoPagoAte, u.Modulos, u.CadastroPendente })
+                .Select(u => new { u.IsAdmin, u.AcessoPagoAte, u.Modulos, u.CadastroPendente, u.CanceladoEm })
                 .FirstOrDefaultAsync();
 
             if (dados == null || dados.IsAdmin)
@@ -62,6 +62,21 @@ namespace ControleFutebolWeb.Filters
                 }
 
                 context.Result = new RedirectToActionResult("AguardandoPagamento", "Account", null);
+                return;
+            }
+
+            // Cancelou dentro da garantia de 7 dias: acesso encerrado, só vê a
+            // tela do cancelamento (com a situação da devolução).
+            if (dados.CanceladoEm != null)
+            {
+                if (ehApi)
+                {
+                    context.Result = new ObjectResult(new { erro = "Assinatura cancelada." })
+                    { StatusCode = StatusCodes.Status403Forbidden };
+                    return;
+                }
+
+                context.Result = new RedirectToActionResult("AssinaturaCancelada", "Account", null);
                 return;
             }
 

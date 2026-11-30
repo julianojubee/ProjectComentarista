@@ -175,7 +175,8 @@
       <label class="termos">
         <input asp-for="AceitoTermos" type="checkbox">
         <span>Confirmo que os dados acima são verdadeiros e concordo que a conta fica em análise até a
-              confirmação do pagamento de R$ @valor.ToString("N2", ptBr) por mês, renovado por PIX.</span>
+              confirmação do pagamento de R$ @valor.ToString("N2", ptBr) por mês, renovado por PIX. Se eu cancelar em até
+              @ControleFutebolWeb.Models.GarantiaAssinatura.Dias dias depois da ativação, o valor é devolvido.</span>
       </label>
       <span asp-validation-for="AceitoTermos" class="msg-campo"></span>
     </section>

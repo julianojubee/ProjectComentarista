@@ -278,6 +278,9 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int Valor { get; set; }
         // Jogos com estatística importada; 0 quando a métrica veio só de gol/assistência.
         public int Partidas { get; set; }
+        // Preenchido nas métricas de taxa ("% de vitórias"): é ele que ordena e
+        // aparece; Valor fica com o numerador (vitórias).
+        public double? Percentual { get; set; }
     }
 
     // ── "Recordes em um jogo": maiores marcas individuais numa única partida ─

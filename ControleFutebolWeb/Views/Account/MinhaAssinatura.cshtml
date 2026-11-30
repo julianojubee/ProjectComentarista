@@ -1,0 +1,111 @@
+@using ControleFutebolWeb.Models
+@model ApplicationUser
+@{
+    Layout = null;
+    bool podeCancelar = ViewBag.PodeCancelar;
+    DateTime? prazoAte = ViewBag.PrazoAte;
+    decimal valorDevolucao = ViewBag.ValorDevolucao;
+    decimal valor = ViewBag.Valor;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    string Br(DateTime utc) => GarantiaAssinatura.Brasilia(utc).ToString("dd/MM/yyyy 'às' HH:mm", ptBr);
+    var primeiroNome = (Model.Nome ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha assinatura - Análise de Craque</title>
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg">
+  <link rel="alternate icon" href="~/favicon.ico">
+  <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true">
+  <link rel="stylesheet" href="~/css/assinatura.css" asp-append-version="true">
+</head>
+<body>
+
+<header class="topo">
+  <a class="marca" asp-controller="Home" asp-action="Index" aria-label="Análise de Craque">
+    <img src="~/favicon.svg" alt="">
+    <span class="marca-nome">Análise de Craque</span>
+  </a>
+  <a class="botao-sec" asp-controller="Home" asp-action="Index">Voltar ao sistema</a>
+</header>
+
+<main class="conta">
+  <h1 class="titulo-cond">Minha assinatura</h1>
+  <p class="sub">Olá, @primeiroNome. Aqui ficam o vencimento e a garantia da sua assinatura.</p>
+
+  @if (TempData["Erro"] != null)
+  {
+      <div class="erro" role="alert">@TempData["Erro"]</div>
+  }
+
+  <div class="resumo">
+    <h2>Situação</h2>
+    <dl>
+      @if (Model.IsAdmin)
+      {
+          <dt>Plano</dt><dd>Administrador, sem cobrança</dd>
+      }
+      else
+      {
+          <dt>Plano</dt><dd>Assinatura mensal · R$ @valor.ToString("N2", ptBr)</dd>
+          @if (Model.DataAtivacao.HasValue)
+          {
+              <dt>Ativada em</dt><dd>@Br(Model.DataAtivacao.Value)</dd>
+          }
+          <dt>Acesso pago até</dt>
+          <dd>@(Model.AcessoPagoAte?.ToString("dd/MM/yyyy", ptBr) ?? "sem vencimento")</dd>
+          <dt>Pagamento</dt><dd>PIX, sem fidelidade: para encerrar depois da garantia, é só não renovar.</dd>
+      }
+    </dl>
+  </div>
+
+  @if (podeCancelar)
+  {
+      <section class="garantia" aria-labelledby="garantiaTitulo">
+        <h2 id="garantiaTitulo">Garantia de @GarantiaAssinatura.Dias dias</h2>
+        <p>Não gostou? Cancele até <b>@Br(prazoAte!.Value)</b> e devolvemos <b>R$ @valorDevolucao.ToString("N2", ptBr)</b> por PIX.
+           O acesso ao sistema termina assim que você confirmar.</p>
+
+        <form asp-action="CancelarAssinatura" method="post" class="form-garantia"
+              onsubmit="return confirm('Cancelar a assinatura agora? O acesso termina na hora e o valor é devolvido por PIX.')">
+          @Html.AntiForgeryToken()
+          <div class="campo">
+            <label for="chavePix">Chave PIX para a devolução <span class="opc">(opcional)</span></label>
+            <input class="entrada" id="chavePix" name="chavePix" maxlength="140" autocomplete="off"
+                   placeholder="CPF, e-mail, celular ou chave aleatória">
+            <p class="dica-campo">Sem chave, devolvemos para a mesma conta de onde o PIX saiu.</p>
+          </div>
+          <div class="campo">
+            <label for="motivo">O que não funcionou para você? <span class="opc">(opcional)</span></label>
+            <textarea class="entrada texto-longo" id="motivo" name="motivo" maxlength="500" rows="3"></textarea>
+          </div>
+          <label class="termos">
+            <input type="checkbox" name="confirmo" value="true" required>
+            <span>Entendo que o meu acesso ao Análise de Craque termina agora.</span>
+          </label>
+          <button type="submit" class="botao botao-perigo">Cancelar e pedir a devolução</button>
+        </form>
+      </section>
+  }
+  else if (!Model.IsAdmin && prazoAte.HasValue)
+  {
+      <section class="garantia encerrada">
+        <h2>Garantia de @GarantiaAssinatura.Dias dias</h2>
+        <p>O prazo para cancelar com devolução terminou em @Br(prazoAte.Value). Como a assinatura não tem fidelidade,
+           para encerrar é só não pagar a próxima mensalidade.</p>
+      </section>
+  }
+  else if (!Model.IsAdmin)
+  {
+      <section class="garantia encerrada">
+        <h2>Cancelamento</h2>
+        <p>A sua conta não foi criada pela assinatura online. Para cancelar, fale com o administrador.</p>
+      </section>
+  }
+</main>
+
+<p class="rodape">© @DateTime.Now.Year Análise de Craque</p>
+</body>
+</html>

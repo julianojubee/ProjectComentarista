@@ -28,6 +28,34 @@
     };
 
     var estatisticasTimes = ViewBag.EstatisticasTimes as List<ControleFutebolWeb.Models.ViewModels.EstatisticaTimeViewModel> ?? new();
+
+    // Zonas do cadastro da competição (Competicoes/Edit). A paleta é a desta página:
+    // azul para a Libertadores (forte = grupos, claro = Pré), laranja para a
+    // Sul-Americana, vermelho para a queda. Sem zona cadastrada, fica o desenho antigo.
+    var zonasBr = ViewBag.ZonasBrasileirao as ControleFutebolWeb.Models.Competicao;
+    int totalTimesBr = Model.Count;
+    int zTopo = zonasBr?.ZonaTopoVagas ?? 0, zTopo2 = zonasBr?.ZonaTopo2Vagas ?? 0, zTopo3 = zonasBr?.ZonaTopo3Vagas ?? 0;
+    int zPlayoff = zonasBr?.ZonaPlayoffVagas ?? 0, zRebaix = zonasBr?.ZonaRebaixamentoVagas ?? 0;
+    if (zTopo + zTopo2 + zTopo3 + zPlayoff + zRebaix == 0) { zTopo = 6; zTopo3 = 6; zRebaix = 4; }
+    const string BrCorTopo = "#3b82f6", BrCorTopo2 = "rgba(59,130,246,.45)", BrCorTopo3 = "#f97316",
+                 BrCorPlayoff = "rgba(239,68,68,.45)", BrCorRebaix = "#ef4444";
+
+    string ZonaCorBr(int pos)
+    {
+        if (pos <= zTopo) return BrCorTopo;
+        if (pos <= zTopo + zTopo2) return BrCorTopo2;
+        if (pos <= zTopo + zTopo2 + zTopo3) return BrCorTopo3;
+        if (zRebaix > 0 && pos > totalTimesBr - zRebaix) return BrCorRebaix;
+        if (zPlayoff > 0 && pos > totalTimesBr - zRebaix - zPlayoff) return BrCorPlayoff;
+        return "var(--line-strong)";
+    }
+
+    var legendaBr = new List<(string Cor, string Rotulo)>();
+    if (zTopo > 0) legendaBr.Add((BrCorTopo, $"{zonasBr?.ZonaTopoRotulo ?? "Libertadores"} (G{zTopo})"));
+    if (zTopo2 > 0) legendaBr.Add((BrCorTopo2, $"{zonasBr?.ZonaTopo2Rotulo ?? "Pré-Libertadores"} (G{zTopo + zTopo2})"));
+    if (zTopo3 > 0) legendaBr.Add((BrCorTopo3, $"{zonasBr?.ZonaTopo3Rotulo ?? "Sul-Americana"} (G{zTopo + zTopo2 + zTopo3})"));
+    if (zPlayoff > 0) legendaBr.Add((BrCorPlayoff, "Playoff de rebaixamento"));
+    if (zRebaix > 0) legendaBr.Add((BrCorRebaix, $"Rebaixamento (Z{zRebaix})"));
 }
 
 <style>
@@ -248,7 +276,7 @@
                     </form>
                 }
                 <div style="margin-top:10px;">
-                    @await Html.PartialAsync("_BotaoSincronizarJogos", 1)
+                    @await Html.PartialAsync("_AcoesCompeticao", 1)
                 </div>
             </div>
 
@@ -308,7 +336,7 @@
                     var t = Model[i];
                     var pos = i + 1;
                     bool lider = pos == 1;
-                    var zoneColor = pos <= 6 ? "#3b82f6" : pos <= 12 ? "#f97316" : pos >= 17 ? "#ef4444" : "var(--line-strong)";
+                    var zoneColor = ZonaCorBr(pos);
                     var totalJogados = t.Vitorias + t.Empates + t.Derrotas;
                     var aprov = totalJogados > 0 ? (int)Math.Round(t.Pontos / (double)(totalJogados * 3) * 100) : 0;
                     var aprovColor = aprov >= 60 ? "#84cc16" : aprov >= 40 ? "#f59e0b" : "#ef4444";
@@ -354,9 +382,10 @@
                 }
 
                 <div class="br-legend">
-                    <div class="br-legend-item"><div class="br-legend-dot" style="background:#3b82f6;"></div><span>Libertadores (G6)</span></div>
-                    <div class="br-legend-item"><div class="br-legend-dot" style="background:#f97316;"></div><span>Sul-Americana (G12)</span></div>
-                    <div class="br-legend-item"><div class="br-legend-dot" style="background:#ef4444;"></div><span>Rebaixamento (Z4)</span></div>
+                    @foreach (var (cor, rotulo) in legendaBr)
+                    {
+                        <div class="br-legend-item"><div class="br-legend-dot" style="background:@cor;"></div><span>@rotulo</span></div>
+                    }
                 </div>
             </div>
         </div>

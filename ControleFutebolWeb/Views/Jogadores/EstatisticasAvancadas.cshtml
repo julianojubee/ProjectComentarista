@@ -617,7 +617,7 @@
                                     var dy = p.y < cy - raio ? -2 : p.y > cy + raio ? 10 : 4;
                                     <g><text class="ea-radar-rot" x="@p.x.ToString("0.#", inv)" y="@((p.y + dy).ToString("0.#", inv))" text-anchor="@ancora">
                                         @radar[i].Nome <tspan class="n">@radar[i].Nota.ToString("0")</tspan>
-                                        <title>Média dos percentis de: @string.Join(", ", radar[i].Metricas)</title>
+                                        <title>Média dos percentis de: @string.Join(", ", radar[i].Metricas)@(radar[i].Peso < 1 ? $" (percentil {radar[i].NotaBruta:0}, peso {radar[i].Peso:0.##} pela posição)" : "")</title>
                                     </text></g>
                                 }
                             </svg>
@@ -628,7 +628,7 @@
                                     var nivelEixo = e.Nota >= 70 ? "" : e.Nota >= 40 ? "medio" : "baixo";
                                     <div class="ea-radar-item">
                                         <span>@e.Nome</span>
-                                        <strong>@e.Nota.ToString("0")</strong>
+                                        <strong title="@(e.Peso < 1 ? $"Percentil {e.NotaBruta:0} × peso {e.Peso:0.##} da posição" : "Característica principal da posição")">@e.Nota.ToString("0")</strong>
                                         <div class="ea-barra" aria-hidden="true">
                                             <div class="ea-barra-fill @nivelEixo" style="width:@e.Nota.ToString("0", inv)%"></div>
                                         </div>
@@ -636,7 +636,7 @@
                                     </div>
                                 }
                                 <p class="ea-secao-nota" style="margin:4px 0 0">
-                                    Nota de 0 a 100 por característica: a média de quanto o jogador supera os outros da mesma competição nas métricas de cada eixo.
+                                    Nota de 0 a 100 por característica: a média de quanto o jogador supera os outros da mesma competição nas métricas de cada eixo@(radar.Any(e => e.Peso < 1) ? $", ponderada pela posição ({Model.SiglaPosicaoRadar}): o que não é a função principal vale menos e não passa da melhor característica dela" : "").
                                 </p>
                             </div>
                         </div>

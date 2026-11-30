@@ -177,6 +177,9 @@ internal class Program
         builder.Services.AddScoped<FifaEscalacaoService>();
         builder.Services.AddScoped<FifaEventosService>();
         builder.Services.AddScoped<FifaEstatisticasService>();
+        // Jogos com LinkDetalhes "flashscore:" (Paulistão Feminino): o "Reimportar dados"
+        // busca placar, lances e estatísticas no Flashscore — ver FlashscoreService.
+        builder.Services.AddHttpClient<FlashscoreService>();
         // A raspagem do ogol.com.br (Brasileirão Feminino) NÃO é registrada aqui: a
         // fonte está desativada — ver o cabeçalho de OgolService para o porquê e para o
         // que é preciso religar.

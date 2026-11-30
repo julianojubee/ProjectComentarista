@@ -38,6 +38,15 @@ namespace ControleFutebolWeb.Models
         public bool CadastroPendente { get; set; } = false;
         public DateTime? DataCadastro { get; set; }
 
+        // Instante (UTC) em que o admin confirmou o PIX e liberou a conta. Abre a
+        // garantia de 7 dias (ver GarantiaAssinatura): até lá o próprio cliente
+        // cancela em /Account/MinhaAssinatura e o valor é devolvido.
+        public DateTime? DataAtivacao { get; set; }
+
+        // Cliente cancelou pela garantia: o acesso acaba na hora e o
+        // AssinaturaFilter só deixa ver /Account/AssinaturaCancelada.
+        public DateTime? CanceladoEm { get; set; }
+
         // CPF só com dígitos (11). Único quando informado (índice filtrado).
         public string? Cpf { get; set; }
         public DateTime? DataNascimento { get; set; }

@@ -22,6 +22,11 @@
 
 <h2>Editar Competição</h2>
 
+@if (ViewBag.ReturnUrl is string voltarEdit)
+{
+    <p><a href="@voltarEdit">← Voltar para a competição</a></p>
+}
+
 @if (TempData["Sucesso"] != null)
 {
     <div class="alert alert-success">@TempData["Sucesso"]</div>
@@ -29,6 +34,7 @@
 
 <form asp-action="Edit" asp-controller="Competicoes" asp-route-id="@Model.Id" method="post">
     <input type="hidden" asp-for="Id" />
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
     <div class="form-group">
         <label asp-for="Nome"></label>
         <input asp-for="Nome" class="form-control" />
@@ -127,7 +133,8 @@
         Quantas posições de cima e de baixo têm destino próprio — elas ganham cor e entram na
         legenda da classificação. Deixe em branco o que a liga não tem. Sem nenhuma zona
         preenchida, a tabela destaca só o líder.
-        Ex.: Bundesliga → 4 Champions League, 2 Europa League, 1 playoff, 2 rebaixados.
+        Ex.: Bundesliga → 4 Champions League, 2 Europa League, 1 playoff, 2 rebaixados;
+        Brasileirão → 4 Libertadores, 2 Pré-Libertadores, 6 Sul-Americana, 4 rebaixados.
     </p>
     <div class="row g-3 mb-3">
         <div class="col-sm-3">
@@ -145,6 +152,14 @@
         <div class="col-sm-3">
             <label asp-for="ZonaTopo2Rotulo" class="form-label">Nome da segunda zona</label>
             <input asp-for="ZonaTopo2Rotulo" class="form-control" maxlength="40" placeholder="Ex.: Europa League" />
+        </div>
+        <div class="col-sm-3">
+            <label asp-for="ZonaTopo3Vagas" class="form-label">Vagas da terceira zona</label>
+            <input asp-for="ZonaTopo3Vagas" type="number" min="0" max="40" class="form-control" />
+        </div>
+        <div class="col-sm-3">
+            <label asp-for="ZonaTopo3Rotulo" class="form-label">Nome da terceira zona</label>
+            <input asp-for="ZonaTopo3Rotulo" class="form-control" maxlength="40" placeholder="Ex.: Sul-Americana" />
         </div>
         <div class="col-sm-3">
             <label asp-for="ZonaPlayoffVagas" class="form-label">Playoff de rebaixamento</label>
@@ -170,6 +185,7 @@
 
 <form asp-action="SalvarFases" asp-controller="Competicoes" asp-route-id="@Model.Id" method="post" id="form-fases">
     @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
     <div id="fases-lista">
         @for (int i = 0; i < fases.Count; i++)
         {
