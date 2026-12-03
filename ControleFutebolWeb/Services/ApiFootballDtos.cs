@@ -256,6 +256,7 @@ namespace ControleFutebolWeb.Services
     public class AfTeamRef
     {
         [JsonPropertyName("id")]
+        [JsonConverter(typeof(AfIntNuloComoZero))]
         public int Id { get; set; }
 
         [JsonPropertyName("name")]
@@ -736,11 +737,17 @@ namespace ControleFutebolWeb.Services
 
         [JsonPropertyName("fouls")]
         public AfSeasonFouls Fouls { get; set; } = new();
+
+        [JsonPropertyName("penalty")]
+        public AfSeasonPenalty Penalty { get; set; } = new();
     }
 
     public class AfPlayerSeasonLeague
     {
+        // A api-football devolve "id": null em competições sem cadastro (amistosos
+        // de clube, por exemplo) — sem o conversor a resposta inteira do jogador falhava.
         [JsonPropertyName("id")]
+        [JsonConverter(typeof(AfIntNuloComoZero))]
         public int Id { get; set; }
 
         [JsonPropertyName("name")]
@@ -756,7 +763,23 @@ namespace ControleFutebolWeb.Services
         public string? Flag { get; set; }
 
         [JsonPropertyName("season")]
+        [JsonConverter(typeof(AfIntNuloComoZero))]
         public int Season { get; set; }
+    }
+
+    /// <summary>Lê null como 0 em campos int da api-football que às vezes vêm nulos.</summary>
+    public class AfIntNuloComoZero : JsonConverter<int>
+    {
+        public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType switch
+            {
+                JsonTokenType.Null => 0,
+                JsonTokenType.String => int.TryParse(reader.GetString(), out var n) ? n : 0,
+                _ => reader.GetInt32(),
+            };
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) =>
+            writer.WriteNumberValue(value);
     }
 
     public class AfSeasonGames
@@ -784,6 +807,48 @@ namespace ControleFutebolWeb.Services
 
         [JsonPropertyName("assists")]
         public int? Assists { get; set; }
+
+        // Só de goleiro (os demais vêm 0 ou null).
+        [JsonPropertyName("conceded")]
+        public int? Conceded { get; set; }
+
+        [JsonPropertyName("saves")]
+        public int? Saves { get; set; }
+    }
+
+    public class AfSeasonPenalty
+    {
+        [JsonPropertyName("won")]
+        public int? Won { get; set; }
+
+        [JsonPropertyName("commited")]
+        public int? Committed { get; set; }
+
+        [JsonPropertyName("scored")]
+        public int? Scored { get; set; }
+
+        [JsonPropertyName("missed")]
+        public int? Missed { get; set; }
+
+        [JsonPropertyName("saved")]
+        public int? Saved { get; set; }
+    }
+
+    // ── /trophies?player=X ───────────────────────────────────────────────────
+    public class AfTrophy
+    {
+        [JsonPropertyName("league")]
+        public string League { get; set; } = "";
+
+        [JsonPropertyName("country")]
+        public string? Country { get; set; }
+
+        [JsonPropertyName("season")]
+        public string? Season { get; set; }
+
+        /// <summary>"Winner", "2nd Place"...</summary>
+        [JsonPropertyName("place")]
+        public string? Place { get; set; }
     }
 
     public class AfSeasonPasses

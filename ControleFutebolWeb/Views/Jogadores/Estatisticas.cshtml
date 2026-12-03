@@ -865,14 +865,16 @@
                        vínculo o botão fica visível e leva à identificação: sumir seria
                        pior, porque ninguém descobriria que a função existe. *@
                     @{
-                        var temVinculoFotMob = Model.Jogador.IdFotMob != null;
+                        // Com IdApi a tela usa a api-football (ver ApiFootballPerfilService);
+                        // o vínculo com o FotMob só é pedido para quem não tem IdApi.
+                        var temVinculoFotMob = Model.Jogador.IdApi != null || Model.Jogador.IdFotMob != null;
                     }
                     <a href="@(temVinculoFotMob
                                 ? $"/Jogadores/EstatisticasAvancadas/{Model.Jogador.Id}"
                                 : $"/Jogadores/VincularEstatisticas/{Model.Jogador.Id}")"
                        class="je-acao principal"
                        title="@(temVinculoFotMob
-                                ? "xG, xGOT e a posição do jogador entre os outros da competição."
+                                ? "Carreira, títulos e números detalhados por competição."
                                 : "Este jogador ainda não está identificado na base avançada — clique para escolher.")">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
                         @(temVinculoFotMob ? "Estatísticas avançadas" : "Identificar para estatísticas avançadas")

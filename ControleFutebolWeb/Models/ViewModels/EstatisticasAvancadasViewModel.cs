@@ -33,6 +33,19 @@
 
         public long IdFotMob { get; set; }
 
+        /// <summary>
+        /// De onde vieram os números: "FotMob" ou "api-football". Muda os textos da
+        /// tela e esconde o que só existe numa delas (botão de sincronizar com o
+        /// FotMob, percentis). Ver ApiFootballPerfilService.
+        /// </summary>
+        public string Fonte { get; set; } = FonteFotMob;
+        public const string FonteFotMob = "FotMob";
+        public const string FonteApiFootball = "api-football";
+        public bool DaApiFootball => Fonte == FonteApiFootball;
+
+        /// <summary>Nota extra sob a carreira (ex.: só as últimas N temporadas foram lidas).</summary>
+        public string? NotaCarreira { get; set; }
+
         /// <summary>Preenchido quando a busca falhou; a view mostra o aviso e mais nada.</summary>
         public string? Erro { get; set; }
 
@@ -590,6 +603,9 @@
 
         /// <summary>Id do clube/seleção, só para montar o escudo.</summary>
         public long? TimeId { get; set; }
+
+        /// <summary>URL do escudo, quando a fonte já a entrega pronta (api-football).</summary>
+        public string? EscudoUrl { get; set; }
         public string Periodo { get; set; } = "";
         public string? Jogos { get; set; }
         public string? Gols { get; set; }

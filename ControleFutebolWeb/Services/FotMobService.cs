@@ -1336,14 +1336,15 @@ namespace ControleFutebolWeb.Services
                             continue;
                         }
 
-                        // 403 é o sinal de que o FotMob voltou a exigir chamada
-                        // assinada. Não há o que tentar: a fonte deixou de estar
-                        // disponível e o log precisa deixar isso legível.
-                        if (resp.StatusCode == HttpStatusCode.Forbidden)
+                        // 401/403 é o sinal de que o FotMob voltou a exigir chamada
+                        // assinada (em dez/2026 passou a responder 401 sem corpo).
+                        // Não há o que tentar: a fonte deixou de estar disponível e o
+                        // log precisa deixar isso legível.
+                        if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
                         {
                             _logger.LogWarning(
-                                "[FotMob] 403 em {Url} — a API passou a exigir autenticação. {Nota}",
-                                url, RiscoDeExposicao);
+                                "[FotMob] {Status} em {Url} — a API passou a exigir autenticação. {Nota}",
+                                (int)resp.StatusCode, url, RiscoDeExposicao);
                             return null;
                         }
 

@@ -170,6 +170,7 @@ internal class Program
         builder.Services.AddScoped<EscalacaoAlternativaService>();
         // Estatísticas avançadas do jogador, buscadas só quando o usuário clica.
         builder.Services.AddScoped<FotMobPerfilService>();
+        builder.Services.AddScoped<ApiFootballPerfilService>();
         builder.Services.AddScoped<FotMobCadastroService>();
         // Fonte única das competições que só a FIFA publica (Mundial Sub-20 Feminino e
         // companhia): a api-football não tem a liga e a ESPN não cataloga — ver FifaService.

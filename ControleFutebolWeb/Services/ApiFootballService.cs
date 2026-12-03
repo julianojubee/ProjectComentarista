@@ -443,11 +443,36 @@ namespace ControleFutebolWeb.Services
             ResolverOuCriarNacionalidade(context, nomeRaw, ct);
 
         public async Task<List<AfPlayerSeasonStats>> BuscarEstatisticasTemporadaAsync(
-            long idApi, int season, CancellationToken ct = default)
+            long idApi, int season, CancellationToken ct = default) =>
+            (await BuscarJogadorTemporadaAsync(idApi, season, TimeSpan.FromHours(6), ct))?.Statistics ?? new();
+
+        /// <summary>
+        /// players?id=&amp;season= inteiro (perfil + estatística por time/competição).
+        /// Validade escolhida por quem chama: temporada encerrada não muda mais e
+        /// pode ficar dias no cache.
+        /// </summary>
+        public async Task<AfPlayerSeasonEntry?> BuscarJogadorTemporadaAsync(
+            long idApi, int season, TimeSpan validade, CancellationToken ct = default)
         {
-            var json = await GetStringCachedAsync($"players?id={idApi}&season={season}", TimeSpan.FromHours(6), ct);
+            var json = await GetStringCachedAsync($"players?id={idApi}&season={season}", validade, ct);
             var resp = JsonSerializer.Deserialize<ApiFootballResponse<AfPlayerSeasonEntry>>(json, _json);
-            return resp?.Response.FirstOrDefault()?.Statistics ?? new();
+            return resp?.Response.FirstOrDefault();
+        }
+
+        /// <summary>Temporadas em que a api-football tem o jogador (players/seasons).</summary>
+        public async Task<List<int>> BuscarTemporadasJogadorAsync(long idApi, CancellationToken ct = default)
+        {
+            var json = await GetStringCachedAsync($"players/seasons?player={idApi}", TimeSpan.FromHours(24), ct);
+            var resp = JsonSerializer.Deserialize<ApiFootballResponse<int>>(json, _json);
+            return resp?.Response ?? new();
+        }
+
+        /// <summary>Títulos e colocações do jogador (trophies?player=).</summary>
+        public async Task<List<AfTrophy>> BuscarTrofeusJogadorAsync(long idApi, CancellationToken ct = default)
+        {
+            var json = await GetStringCachedAsync($"trophies?player={idApi}", TimeSpan.FromHours(24), ct);
+            var resp = JsonSerializer.Deserialize<ApiFootballResponse<AfTrophy>>(json, _json);
+            return resp?.Response ?? new();
         }
 
         // ── Importa o elenco completo de um time (para jogos futuros, sem lineup) ─

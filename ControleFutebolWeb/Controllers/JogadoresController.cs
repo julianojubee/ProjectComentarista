@@ -25,9 +25,11 @@ namespace ControleFutebolWeb.Controllers
         private readonly FotMobPerfilService _fotmobPerfil;
         private readonly FotMobService _fotmob;
         private readonly FotMobCadastroService _fotmobCadastro;
+        private readonly ApiFootballPerfilService _apiPerfil;
 
-        public JogadoresController(FutebolContext context, ILogger<JogadoresController> logger, ApiFootballService transfermarktService, UserManager<ApplicationUser> userManager, PerfilJogadorService perfilJogador, FotMobPerfilService fotmobPerfil, FotMobService fotmob, FotMobCadastroService fotmobCadastro)
+        public JogadoresController(FutebolContext context, ILogger<JogadoresController> logger, ApiFootballService transfermarktService, UserManager<ApplicationUser> userManager, PerfilJogadorService perfilJogador, FotMobPerfilService fotmobPerfil, FotMobService fotmob, FotMobCadastroService fotmobCadastro, ApiFootballPerfilService apiPerfil)
         {
+            _apiPerfil = apiPerfil;
             _context = context;
             _logger = logger;
             _transfermarktService = transfermarktService;
@@ -542,10 +544,21 @@ namespace ControleFutebolWeb.Controllers
         {
             var jogador = await _context.Jogadores
                 .AsNoTracking()
-                .Select(j => new { j.Id, j.Nome, j.IdFotMob })
+                .Select(j => new { j.Id, j.Nome, j.IdFotMob, j.IdApi })
                 .FirstOrDefaultAsync(j => j.Id == id, ct);
 
             if (jogador == null) return NotFound();
+
+            EstatisticasAvancadasViewModel vm;
+
+            // Fonte principal: a api-football, pelo IdApi que o jogador já tem. O FotMob
+            // passou a responder 401 em dez/2026 (ver ApiFootballPerfilService) e fica
+            // só para quem não tem IdApi — se ele voltar, esses voltam junto.
+            if (jogador.IdApi is long idApi)
+            {
+                vm = await _apiPerfil.MontarAsync(idApi, temporadaId, ct);
+                return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
+            }
 
             // Sem vínculo não há o que buscar. Acontece com quem nunca apareceu num jogo
             // importado do FotMob — a mensagem diz o caminho em vez de dar erro seco,
@@ -564,8 +577,14 @@ namespace ControleFutebolWeb.Controllers
                 TempData["Mensagem"] = $"Cadastro de {jogador.Nome} completado pelo FotMob: " +
                                        $"{string.Join(", ", completados)}.";
 
-            var vm = await _fotmobPerfil.MontarAsync(idFotMob, temporadaId, ct);
-            vm.JogadorId = jogador.Id;
+            vm = await _fotmobPerfil.MontarAsync(idFotMob, temporadaId, ct);
+            return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
+        }
+
+        private async Task<IActionResult> ViewEstatisticasAvancadasAsync(
+            EstatisticasAvancadasViewModel vm, int id, string nome, CancellationToken ct)
+        {
+            vm.JogadorId = id;
 
             // Cabeçalho igual ao da página do jogador. Lido AGORA, e não junto da
             // consulta lá em cima, porque o cadastro pode ter acabado de ganhar altura,
@@ -577,9 +596,9 @@ namespace ControleFutebolWeb.Controllers
                 .Include(j => j.Nacionalidade)
                 .Include(j => j.Selecao)
                 .FirstOrDefaultAsync(j => j.Id == id, ct);
-            vm.JogadorNome = vm.Cadastro?.Nome ?? jogador.Nome;
+            vm.JogadorNome = vm.Cadastro?.Nome ?? nome;
 
-            return View(vm);
+            return View(nameof(EstatisticasAvancadas), vm);
         }
 
         /// <summary>

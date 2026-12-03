@@ -427,7 +427,10 @@
                     }
                 </div>
 
-                @* Sobrescreve dados do cadastro: pede confirmação antes. *@
+                @* Sobrescreve dados do cadastro: pede confirmação antes. Só existe com
+                   o FotMob como fonte. *@
+                @if (!Model.DaApiFootball)
+                {
                 <form asp-action="SincronizarFotMob" asp-route-id="@jogador.Id" method="post" class="ea-sync"
                       onsubmit="if (!confirm('Sincronizar o cadastro de @jogador.NomeExibicao.Replace("'", "")?\n\nFoto, nome, altura, idade e nacionalidade passam a ser os do perfil externo, só nos campos que estiverem diferentes.')) return false; var b = this.querySelector('button'); b.disabled = true; b.textContent = 'Sincronizando…'; return true;">
                     <button type="submit" class="ea-sync-btn"
@@ -435,6 +438,7 @@
                         ⟳ Sincronizar com FotMob
                     </button>
                 </form>
+                }
             </div>
         }
 
@@ -563,7 +567,9 @@
                         <text>Desempenho na temporada</text>
                     }
                 </h3>
-                <p class="ea-secao-nota">Total, média por 90 minutos e comparação com os jogadores da mesma competição.</p>
+                <p class="ea-secao-nota">@(Model.DaApiFootball
+                    ? "Total e média por 90 minutos na competição, segundo a api-football."
+                    : "Total, média por 90 minutos e comparação com os jogadores da mesma competição.")</p>
 
                 @if (Model.TemDesempenho)
                 {
@@ -715,7 +721,7 @@
                     .ToList();
                 <section class="ea-secao">
                     <h3 class="ea-secao-tit">Carreira</h3>
-                    <p class="ea-secao-nota">Todas as passagens do jogador, não só os jogos importados para o site.</p>
+                    <p class="ea-secao-nota">Todas as passagens do jogador, não só os jogos importados para o site.@(Model.NotaCarreira != null ? " " + Model.NotaCarreira : "")</p>
                     <div class="ea-scroll">
                         <table class="ea-tabela">
                             <thead>
@@ -737,7 +743,11 @@
                                         <tr>
                                             <td>
                                                 <span class="ea-time">
-                                                    @if (Escudo(c.TimeId) is { Length: > 0 } src)
+                                                    @if (!string.IsNullOrEmpty(c.EscudoUrl))
+                                                    {
+                                                        <img class="ea-escudo" src="@Url.Action("Imagem", "MediaProxy", new { url = c.EscudoUrl })" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                                                    }
+                                                    else if (Escudo(c.TimeId) is { Length: > 0 } src)
                                                     {
                                                         <img class="ea-escudo" src="@src" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
                                                     }
@@ -770,7 +780,7 @@
                     <div class="ea-scroll">
                         <table class="ea-tabela">
                             <thead>
-                                <tr><th scope="col">Competição</th><th scope="col">Time</th><th scope="col" class="ea-num">Vezes</th><th scope="col">Temporadas</th></tr>
+                                <tr><th scope="col">Competição</th><th scope="col">@(Model.DaApiFootball ? "País" : "Time")</th><th scope="col" class="ea-num">Vezes</th><th scope="col">Temporadas</th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var t in Model.Titulos.OrderByDescending(x => x.Quantidade))
