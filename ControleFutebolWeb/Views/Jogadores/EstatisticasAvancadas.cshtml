@@ -567,9 +567,11 @@
                         <text>Desempenho na temporada</text>
                     }
                 </h3>
-                <p class="ea-secao-nota">@(Model.DaApiFootball
-                    ? "Total e média por 90 minutos na competição, segundo a api-football."
-                    : "Total, média por 90 minutos e comparação com os jogadores da mesma competição.")</p>
+                <p class="ea-secao-nota">@(!Model.DaApiFootball
+                    ? "Total, média por 90 minutos e comparação com os jogadores da mesma competição."
+                    : Model.ComparadosPercentil is int nComp
+                        ? $"Total e média por 90 minutos, segundo a api-football. A comparação é com os {nComp} {(Model.EhGoleiro ? "goleiros" : "jogadores de linha")} desta competição com pelo menos {ControleFutebolWeb.Services.ApiFootballPerfilService.MinutosMinimosComparacao} minutos nos jogos importados para o site."
+                        : "Total e média por 90 minutos, segundo a api-football. Sem comparação com a liga: o site não tem jogos suficientes desta competição importados.")</p>
 
                 @if (Model.TemDesempenho)
                 {

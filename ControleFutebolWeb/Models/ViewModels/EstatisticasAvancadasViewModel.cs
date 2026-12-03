@@ -43,6 +43,12 @@
         public const string FonteApiFootball = "api-football";
         public bool DaApiFootball => Fonte == FonteApiFootball;
 
+        /// <summary>
+        /// Quantos jogadores entraram na régua dos percentis calculados aqui (fonte
+        /// api-football). Null = percentil da própria fonte ou sem percentil.
+        /// </summary>
+        public int? ComparadosPercentil { get; set; }
+
         /// <summary>Nota extra sob a carreira (ex.: só as últimas N temporadas foram lidas).</summary>
         public string? NotaCarreira { get; set; }
 
@@ -406,7 +412,7 @@
         {
             ("Finalização", new[] { "Gols", "Finalizações", "Finalizações no gol", "Gols esperados (xG)", "xG no alvo (xGOT)", "xG sem pênaltis" }),
             ("Criação", new[] { "Assistências", "Assistências esperadas (xA)", "Chances criadas", "Grandes chances criadas", "Cruzamentos certos" }),
-            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa" }),
+            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa", "Passes" }),
             ("Drible", new[] { "Dribles certos", "Sucesso em dribles", "Toques na área adversária", "Faltas sofridas" }),
             ("Duelos", new[] { "Duelos vencidos", "Aproveitamento em duelos", "Duelos aéreos vencidos", "Aproveitamento aéreo" }),
             ("Defesa", new[] { "Ações defensivas", "Desarmes", "Interceptações", "Bolas recuperadas", "Cortes", "Finalizações bloqueadas", "Posse recuperada no último terço" }),
@@ -419,7 +425,7 @@
             ("Sem sofrer gol", new[] { "Jogos sem sofrer gol" }),
             ("Pênaltis", new[] { "Pênaltis defendidos" }),
             ("Saídas", new[] { "Bolas altas agarradas", "Socos na bola", "Saídas como líbero" }),
-            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa" }),
+            ("Passe", new[] { "Passes certos", "Precisão de passe", "Bolas longas certas", "Precisão de bola longa", "Passes" }),
         };
 
         /// <summary>Percentil puro (média das métricas), antes do peso da posição.</summary>
