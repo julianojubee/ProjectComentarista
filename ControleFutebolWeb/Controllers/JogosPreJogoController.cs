@@ -31,13 +31,15 @@ namespace ControleFutebolWeb.Controllers
         private readonly TooltipJogadorService _tooltip;
         private readonly FotMobPerfilService _fotmobPerfil;
         private readonly FotMobService _fotmob;
+        private readonly ApiFootballPerfilService _apiPerfil;
         private readonly MomentumJogoService _momentum;
 
         public JogosPreJogoController(FutebolContext context, ILogger<JogosPreJogoController> logger,
             ApiFootballService transfermarkt, UserManager<ApplicationUser> userManager,
             PainelJogoService paineis, TooltipJogadorService tooltip, FotMobPerfilService fotmobPerfil,
-            FotMobService fotmob, MomentumJogoService momentum)
+            FotMobService fotmob, MomentumJogoService momentum, ApiFootballPerfilService apiPerfil)
         {
+            _apiPerfil = apiPerfil;
             _momentum = momentum;
             _fotmob = fotmob;
             _context = context;
@@ -232,7 +234,7 @@ namespace ControleFutebolWeb.Controllers
                 numero = j.NumeroCamisa,
                 sigla = PosicaoJogadorHelper.Sigla(posicao ?? j.Posicao),
                 foto = string.IsNullOrEmpty(j.FotoUrl) ? null : ImagemUrl(j.FotoUrl),
-                sincronizado = j.IdFotMob != null,
+                sincronizado = j.IdApi != null || j.IdFotMob != null,
             };
 
             async Task<object> Lado(int timeId, Time? time, bool esquerda)
@@ -256,22 +258,38 @@ namespace ControleFutebolWeb.Controllers
             });
         }
 
-        // GET: Jogos/MomentoJogador/123 — resumo "como chega ao jogo" de UM jogador
-        // (o id é do jogador, não do jogo). Uma chamada ao FotMob, em cache por 6h e
-        // enfileirada pela porta do FotMobService; a aba pede um por vez.
+        // GET: Jogos/MomentoJogador/123?jogoId=5 — resumo "como chega ao jogo" de UM
+        // jogador (o id é do jogador; jogoId só serve para achar o desfalque dele neste
+        // jogo). Vem da api-football pelo IdApi — o FotMob passou a responder 401 em
+        // dez/2026 e só sobra como fallback de quem não tem IdApi. A aba pede um por vez.
         [HttpGet]
-        public async Task<IActionResult> MomentoJogador(int id, CancellationToken ct)
+        public async Task<IActionResult> MomentoJogador(int id, int? jogoId, CancellationToken ct)
         {
-            var idFotMob = await _context.Jogadores
+            var ids = await _context.Jogadores
                 .AsNoTracking()
                 .Where(j => j.Id == id)
-                .Select(j => j.IdFotMob)
+                .Select(j => new { j.IdApi, j.IdFotMob })
                 .FirstOrDefaultAsync(ct);
 
-            if (idFotMob is not long externo)
+            MomentoJogadorViewModel vm;
+            if (ids?.IdApi is long idApi)
+                vm = await _apiPerfil.MomentoAsync(idApi, id, jogoId, ct);
+            else if (ids?.IdFotMob is long externo)
+                vm = await _fotmobPerfil.MomentoAsync(externo, ct);
+            else
                 return Json(new MomentoJogadorViewModel { Erro = "Não sincronizado." });
 
-            return Json(await _fotmobPerfil.MomentoAsync(externo, ct));
+            // Escudos e símbolos da api-football passam pelo proxy de mídia.
+            string? Proxy(string? url) => string.IsNullOrWhiteSpace(url) ? null : ImagemUrl(url);
+            vm.ClubeEscudoUrl = Proxy(vm.ClubeEscudoUrl);
+            if (vm.Temporada != null) vm.Temporada.LigaLogoUrl = Proxy(vm.Temporada.LigaLogoUrl);
+            foreach (var g in vm.Jogos)
+            {
+                g.CompeticaoLogoUrl = Proxy(g.CompeticaoLogoUrl);
+                g.AdversarioEscudoUrl = Proxy(g.AdversarioEscudoUrl);
+            }
+
+            return Json(vm);
         }
 
         // GET: Jogos/MomentoCandidatos/123?termo=... — busca de candidatos para vincular o

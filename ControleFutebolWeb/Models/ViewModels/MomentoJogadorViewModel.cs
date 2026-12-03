@@ -21,6 +21,9 @@ namespace ControleFutebolWeb.Models.ViewModels
         /// <summary>Id do clube, só para o escudo (/MediaProxy/Escudo/{id}).</summary>
         public long? ClubeId { get; set; }
 
+        /// <summary>Escudo já pronto (api-football: URL via /MediaProxy/Imagem); quando vem, vale mais que ClubeId.</summary>
+        public string? ClubeEscudoUrl { get; set; }
+
         public SituacaoFisicaViewModel? Lesao { get; set; }
 
         /// <summary>Números na liga principal da temporada atual; null quando a fonte não tem.</summary>
@@ -47,6 +50,9 @@ namespace ControleFutebolWeb.Models.ViewModels
 
         /// <summary>Id da liga, só para o símbolo (/MediaProxy/Liga/{id}).</summary>
         public long? LigaId { get; set; }
+
+        /// <summary>Símbolo já pronto (api-football); quando vem, vale mais que LigaId.</summary>
+        public string? LigaLogoUrl { get; set; }
         public string? Temporada { get; set; }
         public int Jogos { get; set; }
         public int Titular { get; set; }
@@ -70,8 +76,10 @@ namespace ControleFutebolWeb.Models.ViewModels
         public DateTime? Data { get; set; }
         public string? Competicao { get; set; }
         public long? CompeticaoId { get; set; }
+        public string? CompeticaoLogoUrl { get; set; }
         public string? Adversario { get; set; }
         public long? AdversarioId { get; set; }
+        public string? AdversarioEscudoUrl { get; set; }
         public bool Mandante { get; set; }
 
         /// <summary>Placar do ponto de vista do time dele ("4-1").</summary>

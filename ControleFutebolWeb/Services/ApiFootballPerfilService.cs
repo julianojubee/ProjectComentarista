@@ -1,5 +1,6 @@
 using System.Globalization;
 using ControleFutebolWeb.Data;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using Microsoft.EntityFrameworkCore;
 using ControleFutebolWeb.Models.ViewModels;
@@ -107,13 +108,8 @@ namespace ControleFutebolWeb.Services
                 return vm;
             }
 
-            bool EhSelecao(AfPlayerSeasonStats s) =>
-                !string.IsNullOrWhiteSpace(nacionalidade) &&
-                (s.Team.Name.Equals(nacionalidade, StringComparison.OrdinalIgnoreCase) ||
-                 s.Team.Name.StartsWith(nacionalidade + " U", StringComparison.OrdinalIgnoreCase));
-
-            MontarTemporadas(vm, linhas, EhSelecao);
-            MontarCarreira(vm, linhas, EhSelecao);
+            MontarTemporadas(vm, linhas, s => EhSelecao(nacionalidade, s));
+            MontarCarreira(vm, linhas, s => EhSelecao(nacionalidade, s));
 
             if (totalTemporadas > MaxTemporadas)
                 vm.NotaCarreira = $"Últimas {MaxTemporadas} temporadas registradas na api-football " +
@@ -187,6 +183,12 @@ namespace ControleFutebolWeb.Services
             s.Penalty ??= new();
             return s;
         }
+
+        /// <summary>Linha da seleção (principal ou de base, "Brazil U20") do país dele.</summary>
+        private static bool EhSelecao(string? nacionalidade, AfPlayerSeasonStats s) =>
+            !string.IsNullOrWhiteSpace(nacionalidade) &&
+            (s.Team.Name.Equals(nacionalidade, StringComparison.OrdinalIgnoreCase) ||
+             s.Team.Name.StartsWith(nacionalidade + " U", StringComparison.OrdinalIgnoreCase));
 
         internal static string IdCompeticao(int season, AfPlayerSeasonStats s) =>
             $"{s.League.Id}-{season}-{s.Team.Id}";
@@ -487,6 +489,224 @@ namespace ControleFutebolWeb.Services
             }
 
             vm.ComparadosPercentil = pares.Count;
+        }
+
+        // ── Momento (aba "Momento" do modal Pré-jogo) ─────────────────────────
+
+        /// <summary>
+        /// Como o jogador chega ao jogo, no lugar do resumo que vinha do FotMob:
+        ///  • temporada: a competição de clube com mais minutos na temporada mais recente
+        ///    da api-football (2 chamadas por jogador, em cache);
+        ///  • destaques: os mesmos percentis da tela de estatísticas avançadas, só os
+        ///    acima de 70% — calculados na nossa base;
+        ///  • últimos jogos e sequência: os jogos importados para o site
+        ///    (EstatisticasJogador), mais recente primeiro;
+        ///  • desfalque: o que a api-football listou para ESTE jogo (JogosIndisponiveis).
+        /// A api-football não informa pé preferido, então ele fica de fora.
+        /// </summary>
+        public async Task<MomentoJogadorViewModel> MomentoAsync(
+            long idApi, int jogadorId, int? jogoId, CancellationToken ct)
+        {
+            try
+            {
+                return await MomentoInternoAsync(idApi, jogadorId, jogoId, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "[api-football] Erro inesperado no Momento do jogador {IdApi}.", idApi);
+                return new MomentoJogadorViewModel { Erro = "Não foi possível carregar os dados deste jogador." };
+            }
+        }
+
+        private async Task<MomentoJogadorViewModel> MomentoInternoAsync(
+            long idApi, int jogadorId, int? jogoId, CancellationToken ct)
+        {
+            var vm = new MomentoJogadorViewModel
+            {
+                Jogos = await UltimosJogosAsync(idApi, jogadorId, ct),
+                Lesao = jogoId is int jid ? await DesfalqueAsync(idApi, jogadorId, jid, ct) : null,
+            };
+            vm.Sequencia = FotMobPerfilService.Sequencia(vm.Jogos);
+
+            var falhouApi = false;
+            try
+            {
+                var anoAtual = DateTime.UtcNow.Year;
+                var temporadas = (await _api.BuscarTemporadasJogadorAsync(idApi, ct))
+                    .Where(s => s <= anoAtual + 1).Distinct().OrderByDescending(s => s).Take(2);
+
+                // A mais recente; se ele ainda não jogou nela (pré-temporada), a anterior.
+                foreach (var season in temporadas)
+                {
+                    var entry = await _api.BuscarJogadorTemporadaAsync(idApi, season, TimeSpan.FromHours(6), ct);
+                    var linhas = (entry?.Statistics ?? new())
+                        .Where(s => s != null).Select(Normalizar)
+                        .Where(s => (s.Games.Appearences ?? 0) > 0 || (s.Games.Minutes ?? 0) > 0)
+                        .ToList();
+                    if (linhas.Count == 0) continue;
+
+                    var nacionalidade = entry!.Player?.Nationality;
+                    var principal = linhas
+                        .OrderBy(s => EhSelecao(nacionalidade, s))
+                        .ThenByDescending(s => s.Games.Minutes ?? 0)
+                        .First();
+
+                    await PreencherMomentoTemporadaAsync(vm, season, principal, ct);
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                       && !ct.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "[api-football] Falha no Momento do jogador {IdApi}.", idApi);
+                falhouApi = true;
+            }
+
+            if (vm.Temporada == null && vm.Jogos.Count == 0 && vm.Lesao == null)
+                vm.Erro = falhouApi
+                    ? "A api-football não respondeu agora. Toque para tentar de novo em alguns minutos."
+                    : null; // a tela mostra "Sem informações recentes"
+
+            return vm;
+        }
+
+        private async Task PreencherMomentoTemporadaAsync(
+            MomentoJogadorViewModel vm, int season, AfPlayerSeasonStats s, CancellationToken ct)
+        {
+            vm.Posicao = TraduzirPosicao(s.Games.Position);
+            // Nome do nosso cadastro ("Chapecoense", não "Chapecoense-sc").
+            vm.Clube = (s.Team.Id > 0
+                    ? await _context.Times.AsNoTracking().Where(t => t.IdApi == s.Team.Id)
+                        .OrderBy(t => t.Id).Select(t => t.Nome).FirstOrDefaultAsync(ct)
+                    : null)
+                ?? (string.IsNullOrWhiteSpace(s.Team.Name) ? null : ApiFootballService.TraduzirNomeClube(s.Team.Name));
+            vm.ClubeEscudoUrl = s.Team.Logo;
+
+            vm.Temporada = new TemporadaMomento
+            {
+                // Nome do nosso cadastro quando a liga está cadastrada ("Campeonato
+                // Brasileiro", não "Serie A") — o mesmo que aparece na lista de jogos.
+                Liga = (s.League.Id > 0
+                    ? await _context.Competicoes.AsNoTracking()
+                        .Where(c => c.IdApi == s.League.Id).OrderBy(c => c.Id)
+                        .Select(c => c.Nome).FirstOrDefaultAsync(ct)
+                    : null) ?? NomeCompeticao(s),
+                LigaLogoUrl = s.League.Logo,
+                Temporada = season.ToString(CultureInfo.InvariantCulture),
+                Jogos = s.Games.Appearences ?? 0,
+                Titular = s.Games.Lineups ?? 0,
+                Minutos = s.Games.Minutes ?? 0,
+                Gols = s.Goals.Total ?? 0,
+                Assistencias = s.Goals.Assists ?? 0,
+                Amarelos = s.Cards.Yellow ?? 0,
+                Vermelhos = s.Cards.Red ?? 0,
+            };
+
+            // Destaques = percentis da tela de estatísticas avançadas acima de 70%.
+            // Participação e disciplina ficam de fora: "joga muito" e "leva pouco
+            // cartão" não são o que o comentarista procura como ponto forte.
+            var perfil = new EstatisticasAvancadasViewModel { Grupos = MontarGrupos(s) };
+            try
+            {
+                await PreencherPercentisAsync(perfil, season, s, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "[api-football] Falha nos percentis do Momento.");
+                return;
+            }
+            if (perfil.ComparadosPercentil == null) return;
+
+            vm.Destaques = perfil.Grupos
+                .Where(g => g.Nome is not ("Participação" or "Disciplina"))
+                .SelectMany(g => g.Metricas)
+                .Where(m => m.Percentil >= 70)
+                .OrderByDescending(m => m.Percentil)
+                .Take(6)
+                .Select(m => new DestaqueMomento { Nome = m.Nome, Percentil = (int)Math.Round(m.Percentil!.Value) })
+                .ToList();
+
+            var goleiro = string.Equals(s.Games.Position, "Goalkeeper", StringComparison.OrdinalIgnoreCase);
+            vm.GrupoComparacao = (goleiro ? "goleiros" : "jogadores de linha") + " da competição";
+        }
+
+        /// <summary>
+        /// Últimos 10 jogos importados para o site em que ele constava, de qualquer
+        /// cadastro com o mesmo IdApi (quem troca de clube ganha outra linha em
+        /// Jogadores). Um jogo só conta uma vez, mesmo com linhas de mais de uma fonte.
+        /// </summary>
+        private async Task<List<JogoMomento>> UltimosJogosAsync(long idApi, int jogadorId, CancellationToken ct)
+        {
+            var cadastros = await _context.Jogadores.AsNoTracking()
+                .Where(j => j.Id == jogadorId || j.IdApi == idApi)
+                .Select(j => new { j.Id, j.TimeId })
+                .ToListAsync(ct);
+            var ids = cadastros.Select(c => c.Id).ToList();
+            var timeDe = cadastros.ToDictionary(c => c.Id, c => c.TimeId);
+
+            var linhas = await _context.EstatisticasJogador.AsNoTracking()
+                .Where(e => ids.Contains(e.JogadorId)
+                            && e.Jogo.Data != null && e.Jogo.PlacarCasa != null && e.Jogo.PlacarVisitante != null)
+                .OrderByDescending(e => e.Jogo.Data)
+                .Take(30)
+                .Select(e => new
+                {
+                    e.JogoId, e.JogadorId, e.Minutos, e.EntrouDoBanco,
+                    e.Gols, e.Assistencias, e.CartoesAmarelos, e.CartoesVermelhos,
+                    e.Jogo.Data, e.Jogo.TimeCasaId, e.Jogo.TimeVisitanteId, e.Jogo.PlacarCasa, e.Jogo.PlacarVisitante,
+                    Competicao = e.Jogo.Competicao != null ? e.Jogo.Competicao.Nome : null,
+                    CompeticaoLogo = e.Jogo.Competicao != null ? e.Jogo.Competicao.LogoUrl : null,
+                    Casa = e.Jogo.TimeCasa.Nome, CasaEscudo = e.Jogo.TimeCasa.EscudoUrl,
+                    Fora = e.Jogo.TimeVisitante.Nome, ForaEscudo = e.Jogo.TimeVisitante.EscudoUrl,
+                })
+                .ToListAsync(ct);
+
+            var jogos = new List<JogoMomento>();
+            foreach (var e in linhas.GroupBy(l => l.JogoId).Select(g => g.OrderByDescending(x => x.Minutos ?? 0).First()).Take(10))
+            {
+                var timeId = timeDe.GetValueOrDefault(e.JogadorId);
+                var mandante = e.TimeCasaId == timeId || e.TimeVisitanteId != timeId;
+                var (pro, contra) = mandante ? (e.PlacarCasa!.Value, e.PlacarVisitante!.Value) : (e.PlacarVisitante!.Value, e.PlacarCasa!.Value);
+                var jogou = (e.Minutos ?? 0) > 0;
+
+                jogos.Add(new JogoMomento
+                {
+                    Data = e.Data,
+                    Competicao = e.Competicao,
+                    CompeticaoLogoUrl = e.CompeticaoLogo,
+                    Adversario = mandante ? e.Fora : e.Casa,
+                    AdversarioEscudoUrl = mandante ? e.ForaEscudo : e.CasaEscudo,
+                    Mandante = mandante,
+                    Placar = $"{pro}-{contra}",
+                    Resultado = pro > contra ? "V" : pro < contra ? "D" : "E",
+                    Jogou = jogou,
+                    // Linha sem minutos = estava relacionado e não entrou.
+                    Reserva = e.EntrouDoBanco || !jogou,
+                    Minutos = jogou ? e.Minutos : null,
+                    Gols = e.Gols,
+                    Assistencias = e.Assistencias,
+                    Amarelos = e.CartoesAmarelos,
+                    Vermelhos = e.CartoesVermelhos,
+                });
+            }
+            return jogos;
+        }
+
+        /// <summary>Desfalque que a api-football listou para este jogo (aba Desfalques).</summary>
+        private async Task<SituacaoFisicaViewModel?> DesfalqueAsync(long idApi, int jogadorId, int jogoId, CancellationToken ct)
+        {
+            var d = await _context.JogosIndisponiveis.AsNoTracking()
+                .Where(i => i.JogoId == jogoId && (i.JogadorId == jogadorId || i.IdApiJogador == idApi))
+                .Select(i => new { i.Tipo, i.Motivo, i.AtualizadoEm })
+                .FirstOrDefaultAsync(ct);
+            if (d == null) return null;
+
+            return new SituacaoFisicaViewModel
+            {
+                Lesao = IndisponibilidadeHelper.Motivo(d.Motivo),
+                Retorno = IndisponibilidadeHelper.EhDuvida(d.Tipo) ? "Dúvida para este jogo" : "Fora deste jogo",
+                AtualizadoEm = d.AtualizadoEm.ToLocalTime(),
+            };
         }
 
         private static List<TituloFotMob> MontarTitulos(List<AfTrophy> trofeus)

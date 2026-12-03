@@ -2163,7 +2163,7 @@
             corpo.classList.remove('pjm-pendente');
             corpo.innerHTML = esqueletoMomento();
             try {
-                var resp = await fetch('/Jogos/MomentoJogador/' + id);
+                var resp = await fetch('/Jogos/MomentoJogador/' + id + '?jogoId=' + ANALISAR.jogoId);
                 if (!resp.ok) throw new Error();
                 preencherMomento(card, await resp.json());
             } catch (e) {
@@ -2184,12 +2184,15 @@
         return !g.jogou ? 'nj' : (g.resultado || '').toLowerCase();
     }
 
-    function logoLiga(id, titulo) {
-        return id ? '<img class="pjm-liga" src="/MediaProxy/Liga/' + id + '" alt="" title="' + escAttr(titulo || '') + '" onerror="this.remove()">' : '';
+    // url (api-football, já pelo proxy) vale mais que o id do FotMob.
+    function logoLiga(id, titulo, url) {
+        var src = url || (id ? '/MediaProxy/Liga/' + id : null);
+        return src ? '<img class="pjm-liga" src="' + escAttr(src) + '" alt="" title="' + escAttr(titulo || '') + '" onerror="this.remove()">' : '';
     }
 
-    function escudoTime(id, titulo) {
-        return id ? '<img class="pjm-escudo" src="/MediaProxy/Escudo/' + id + '" alt="" title="' + escAttr(titulo || '') + '" onerror="this.remove()">' : '';
+    function escudoTime(id, titulo, url) {
+        var src = url || (id ? '/MediaProxy/Escudo/' + id : null);
+        return src ? '<img class="pjm-escudo" src="' + escAttr(src) + '" alt="" title="' + escAttr(titulo || '') + '" onerror="this.remove()">' : '';
     }
 
     function preencherMomento(card, m) {
@@ -2208,7 +2211,7 @@
         var perfil = [];
         if (m.posicao) perfil.push(escHtml(m.posicao));
         if (m.pe) perfil.push('🦶 ' + escHtml(m.pe));
-        if (m.clube) perfil.push(escudoTime(m.clubeId, m.clube) + escHtml(m.clube));
+        if (m.clube) perfil.push(escudoTime(m.clubeId, m.clube, m.clubeEscudoUrl) + escHtml(m.clube));
         card.querySelector('.pjm-perfil').innerHTML = perfil.join('<span class="pjm-ponto">·</span>');
 
         card.querySelector('.pjm-forma').innerHTML = jogos.slice(0, 5).map(function (g) {
@@ -2261,7 +2264,7 @@
             if (t.amarelos) nums.push('<span title="Cartões amarelos">🟨 ' + t.amarelos + '</span>');
             if (t.vermelhos) nums.push('<span title="Cartões vermelhos">🟥 ' + t.vermelhos + '</span>');
             html += '<div class="pjm-temp">' +
-                    '<div class="pjm-temp-liga">' + logoLiga(t.ligaId, t.liga) +
+                    '<div class="pjm-temp-liga">' + logoLiga(t.ligaId, t.liga, t.ligaLogoUrl) +
                         '<span>' + escHtml(t.liga) + '</span>' +
                         (t.temporada ? '<small>' + escHtml(t.temporada) + '</small>' : '') +
                     '</div>' +
@@ -2288,10 +2291,10 @@
                     return '<div class="pjm-jogo' + (g.jogou ? '' : ' nj') + '">' +
                         '<span class="pjm-res ' + classeResultado(g) + '">' + (g.resultado || '–') + '</span>' +
                         '<span class="pjm-jogo-data">' + dataCurta(g.data) + '</span>' +
-                        '<span class="pjm-jogo-comp">' + logoLiga(g.competicaoId, g.competicao) + '</span>' +
+                        '<span class="pjm-jogo-comp">' + logoLiga(g.competicaoId, g.competicao, g.competicaoLogoUrl) + '</span>' +
                         '<span class="pjm-jogo-adv">' +
                             '<small>' + (g.mandante ? 'vs' : '@') + '</small>' +
-                            escudoTime(g.adversarioId, g.adversario) +
+                            escudoTime(g.adversarioId, g.adversario, g.adversarioEscudoUrl) +
                             '<span class="pjm-jogo-nome">' + escHtml(g.adversario || '') + '</span>' +
                             (g.placar ? '<b>' + escHtml(g.placar) + '</b>' : '') +
                         '</span>' +

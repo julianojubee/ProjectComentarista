@@ -1396,7 +1396,7 @@ namespace ControleFutebolWeb.Services
         /// minutagem e quantas vezes começou no banco. É o que o comentarista lê em voz
         /// alta ("chega com 4 participações em gol nos últimos 5").
         /// </summary>
-        private static string? Sequencia(List<JogoMomento> jogos)
+        internal static string? Sequencia(List<JogoMomento> jogos)
         {
             var jogados = jogos.Where(j => j.Jogou).Take(5).ToList();
             if (jogados.Count == 0) return null;
