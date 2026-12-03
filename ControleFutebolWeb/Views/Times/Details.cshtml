@@ -3525,16 +3525,25 @@ function buscarEstatisticasApi() { Estatisticas.buscar(); }
 <script>
     Jogadas.montarArsenal("jgd-arsenal", @Model.Time.Id);
 
-    // Sem jogada desenhada, o painel inteiro some: recolhido, ele só servia para
-    // dizer "não há nada aqui" a quem o abrisse.
+    // O painel fica sempre visível, mesmo sem jogada: escondê-lo fazia o
+    // arsenal parecer removido da página do clube. O cabeçalho mostra quantas
+    // jogadas há, para não ser preciso abrir o painel só para descobrir.
     (function () {
         const cont = document.getElementById('jgd-arsenal');
-        const painel = document.getElementById('painel-jogadas-time');
-        if (!cont || !painel) return;
+        const meta = document.querySelector('#painel-jogadas-time .acc-meta');
+        if (!cont || !meta) return;
         new MutationObserver((_, obs) => {
-            if (cont.querySelector('.jgd-arsenal-grid')) { obs.disconnect(); return; }
+            const grid = cont.querySelector('.jgd-arsenal-grid');
+            if (grid) {
+                const n = grid.querySelectorAll('.jgd-arsenal-card').length;
+                meta.textContent = n + (n === 1 ? ' jogada desenhada' : ' jogadas desenhadas') + ' nas análises';
+                obs.disconnect(); return;
+            }
             const vazio = cont.querySelector('.jgd-arsenal-vazio');
-            if (vazio && /Nenhuma jogada/.test(vazio.textContent)) { painel.hidden = true; obs.disconnect(); }
+            if (vazio && /Nenhuma jogada/.test(vazio.textContent)) {
+                meta.textContent = 'nenhuma jogada ainda: monte na análise de um jogo';
+                obs.disconnect();
+            }
         }).observe(cont, { childList: true, subtree: true });
     })();
 </script>
