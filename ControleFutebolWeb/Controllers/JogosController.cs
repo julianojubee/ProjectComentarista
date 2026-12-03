@@ -2158,6 +2158,66 @@ namespace ControleFutebolWeb.Controllers
             });
         }
 
+        // POST: Jogos/AlterarNumeroJogador — troca o número da camisa de um jogador do
+        // elenco direto da lista lateral da análise (jogos em que a API não trouxe os
+        // números, base, feminino). O número é único no elenco: se outro jogador do
+        // mesmo time já usa esse número, ele fica sem número e o clicado assume.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AlterarNumeroJogador([FromBody] AlterarNumeroJogadorRequest req)
+        {
+            if (req.Numero is < 0 or > 999)
+                return BadRequest(new { erro = "Número inválido." });
+
+            var jogo = await _context.Jogos
+                .Include(j => j.TimeCasa)
+                .Include(j => j.TimeVisitante)
+                .FirstOrDefaultAsync(j => j.Id == req.JogoId);
+            if (jogo == null) return NotFound(new { erro = "Jogo não encontrado." });
+
+            var time = req.IsTimeCasa ? jogo.TimeCasa : jogo.TimeVisitante;
+            if (time == null) return NotFound(new { erro = "Time não encontrado." });
+
+            var doTime = await _context.Jogadores
+                .Where(j => j.TimeId == time.Id || j.SelecaoId == time.Id)
+                .ToListAsync();
+
+            var jogador = doTime.FirstOrDefault(j => j.Id == req.JogadorId);
+            if (jogador == null) return NotFound(new { erro = "Jogador não está no elenco deste time." });
+
+            var liberados = new List<int>();
+            if (req.Numero.HasValue)
+            {
+                foreach (var outro in doTime.Where(j => j.Id != jogador.Id && j.NumeroCamisa == req.Numero))
+                {
+                    outro.NumeroCamisa = null;
+                    liberados.Add(outro.Id);
+                }
+            }
+
+            jogador.NumeroCamisa = req.Numero;
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "[AlterarNumeroJogador] {Nome} ({Time}) agora é o {Numero}; ficaram sem número: {Liberados}",
+                jogador.Nome, time.Nome, req.Numero, string.Join(",", liberados));
+
+            return Ok(new
+            {
+                id = jogador.Id,
+                numero = jogador.NumeroCamisa?.ToString() ?? "",
+                liberados
+            });
+        }
+
+        public class AlterarNumeroJogadorRequest
+        {
+            public int JogoId { get; set; }
+            public bool IsTimeCasa { get; set; }
+            public int JogadorId { get; set; }
+            public int? Numero { get; set; }
+        }
+
         public class CriarJogadorNoTimeRequest
         {
             public int JogoId { get; set; }

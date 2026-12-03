@@ -1167,7 +1167,8 @@
                                     id="jogador-casa-@jogador.Id"
                                     draggable="true"
                                     data-nome="@jogador.Nome"
-                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, '@jogador.NumeroCamisa', '', 'casa')">
+                                    data-numero="@jogador.NumeroCamisa"
+                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'casa')">
                                     <td>
                                         @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
                                         <div style="position:relative;display:inline-block;">
@@ -1605,7 +1606,8 @@
                                     id="jogador-vis-@jogador.Id"
                                     draggable="true"
                                     data-nome="@jogador.Nome"
-                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, '@jogador.NumeroCamisa', '', 'vis')">
+                                    data-numero="@jogador.NumeroCamisa"
+                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'vis')">
                                     <td>
                                         @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
                                         <div style="position:relative;display:inline-block;">

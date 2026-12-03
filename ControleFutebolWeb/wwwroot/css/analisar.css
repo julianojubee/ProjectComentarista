@@ -232,6 +232,23 @@
     .filtro-jogador:focus { border-color: #d4a520; outline: none; }
     .filtro-jogador::placeholder { color: var(--text-dim); }
 
+    /* Clique no círculo da lista lateral = editar o número da camisa */
+    #listaCasa .player-circle, #listaVisitante .player-circle { cursor: text; }
+    #listaCasa .player-circle:hover, #listaVisitante .player-circle:hover { box-shadow: 0 0 0 2px #d4a520; }
+    .num-camisa-edit {
+        width: 100%;
+        height: 100%;
+        border: none;
+        border-radius: 50%;
+        background: #fff;
+        color: #111;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        padding: 0;
+        outline: 2px solid #d4a520;
+    }
+
     .jogador-row {
         cursor: grab;
     }

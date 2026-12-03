@@ -2897,7 +2897,9 @@
         tr.className = 'jogador-row';
         tr.id = idLinha;
         tr.draggable = true;
-        tr.addEventListener('dragstart', ev => dragJogador(ev, j.id, j.nome, j.numero, '', lado));
+        tr.dataset.nome = j.nome;
+        tr.dataset.numero = j.numero ?? '';
+        tr.addEventListener('dragstart', ev => dragJogador(ev, j.id, tr.dataset.nome, tr.dataset.numero, '', lado));
 
         const tdNum = document.createElement('td');
         // Mesmo wrapper do HTML da lista: o <td> não ancora o ℹ (position absolute).
@@ -2928,6 +2930,129 @@
         lista.appendChild(tr);
         destacarLinhaJogador(tr);
     }
+
+    // ── Número da camisa pela lista lateral ───────────────────────────────
+    // Jogos de base/feminino costumam vir sem número. Clicar no círculo do
+    // jogador na lista abre um campo para digitar o número; Enter salva no
+    // elenco. Se outro jogador do time já usa esse número, ele fica sem número
+    // e o clicado assume. Campo, banco e lista são atualizados na hora, sem
+    // recarregar (a escalação ainda não salva continua intacta).
+    function ladoDaLista(lista) {
+        return lista.id === 'listaCasa' ? 'casa' : 'vis';
+    }
+
+    function editarNumeroNaLista(circulo) {
+        const tr = circulo.closest('tr.jogador-row');
+        const lista = circulo.closest('#listaCasa, #listaVisitante');
+        if (!tr || !lista || circulo.querySelector('input')) return;
+
+        const lado = ladoDaLista(lista);
+        const jogadorId = tr.id.slice(`jogador-${lado}-`.length);
+        const atual = circulo.textContent.trim();
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.inputMode = 'numeric';
+        inp.maxLength = 3;
+        inp.value = atual;
+        inp.className = 'num-camisa-edit';
+        inp.title = 'Número da camisa — Enter salva, Esc cancela, vazio tira o número';
+        circulo.textContent = '';
+        circulo.appendChild(inp);
+        tr.draggable = false; // senão o arrasto da linha rouba a seleção do texto
+        inp.focus();
+        inp.select();
+
+        let encerrado = false;
+        const encerrar = (texto) => {
+            if (encerrado) return;
+            encerrado = true;
+            circulo.textContent = texto;
+            tr.draggable = !tr.classList.contains('expulso');
+        };
+
+        inp.addEventListener('click', ev => ev.stopPropagation());
+        inp.addEventListener('keydown', ev => {
+            if (ev.key === 'Escape') { ev.preventDefault(); encerrar(atual); }
+            else if (ev.key === 'Enter') { ev.preventDefault(); salvar(); }
+        });
+        inp.addEventListener('blur', () => salvar());
+
+        async function salvar() {
+            if (encerrado) return;
+            const texto = inp.value.trim();
+            if (texto === atual) { encerrar(atual); return; }
+            if (texto !== '' && !/^\d{1,3}$/.test(texto)) { encerrar(atual); alert('Número inválido.'); return; }
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+            encerrar('…');
+            try {
+                const resp = await fetch('/Jogos/AlterarNumeroJogador', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                    body: JSON.stringify({
+                        jogoId: ANALISAR.jogoId,
+                        isTimeCasa: lado === 'casa',
+                        jogadorId: parseInt(jogadorId, 10),
+                        numero: texto === '' ? null : parseInt(texto, 10)
+                    })
+                });
+                if (!resp.ok) {
+                    const erro = await resp.json().catch(() => null);
+                    circulo.textContent = atual;
+                    alert(erro?.erro ?? 'Não foi possível alterar o número.');
+                    return;
+                }
+                const r = await resp.json();
+                (r.liberados || []).forEach(id => aplicarNumeroJogador(lado, id, ''));
+                aplicarNumeroJogador(lado, r.id, r.numero);
+            } catch (e) {
+                circulo.textContent = atual;
+                alert('Erro de rede ao alterar o número.');
+            }
+        }
+    }
+
+    // Espalha o número novo por onde o jogador aparece: lista, campo, banco e tooltip.
+    function aplicarNumeroJogador(lado, jogadorId, numero) {
+        const id = String(jogadorId);
+
+        const tr = document.getElementById(`jogador-${lado}-${id}`);
+        if (tr) {
+            tr.dataset.numero = numero;
+            const c = tr.querySelector('.player-circle');
+            if (c) c.textContent = numero;
+        }
+
+        const prefixCampo = lado === 'casa' ? 'escalacaoCasa' : 'escalacaoVisitante';
+        document.querySelectorAll(`[id^="${prefixCampo}_"][id$="__JogadorId"]`).forEach(h => {
+            if (h.value !== id) return;
+            const n = h.id.slice(prefixCampo.length + 1).split('__')[0];
+            const num = document.querySelector(`.posicao-drop[data-index='${lado}_${n}'] .player-num`);
+            if (num) num.textContent = numero;
+        });
+
+        const prefixBanco = lado === 'casa' ? 'reservaCasa' : 'reservaVis';
+        document.querySelectorAll(`[id^="${prefixBanco}_"][id$="__JogadorId"]`).forEach(h => {
+            if (h.value !== id) return;
+            const n = h.id.slice(prefixBanco.length + 1).split('__')[0];
+            const c = document.querySelector(`#reserva-${lado}-card-${n} .player-circle`);
+            if (c) c.textContent = numero;
+        });
+
+        if (DADOS_JOGADORES && DADOS_JOGADORES[id]) {
+            DADOS_JOGADORES[id].numero = numero === '' ? null : parseInt(numero, 10);
+        }
+    }
+
+    ['listaCasa', 'listaVisitante'].forEach(listaId => {
+        const lista = document.getElementById(listaId);
+        if (!lista) return;
+        lista.addEventListener('click', ev => {
+            const circulo = ev.target.closest('.player-circle');
+            if (circulo && lista.contains(circulo)) editarNumeroNaLista(circulo);
+        });
+    });
 
     function destacarLinhaJogador(tr) {
         tr.scrollIntoView({ block: 'nearest' });
