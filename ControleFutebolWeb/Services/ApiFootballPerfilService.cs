@@ -38,6 +38,26 @@ namespace ControleFutebolWeb.Services
         public async Task<EstatisticasAvancadasViewModel> MontarAsync(
             long idApi, string? competicaoId, CancellationToken ct)
         {
+            // Dado de terceiro com formato pouco confiável: qualquer surpresa vira aviso
+            // na tela, nunca a página de erro.
+            try
+            {
+                return await MontarInternoAsync(idApi, competicaoId, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "[api-football] Erro inesperado nas estatísticas avançadas do jogador {IdApi}.", idApi);
+                return new EstatisticasAvancadasViewModel
+                {
+                    Fonte = EstatisticasAvancadasViewModel.FonteApiFootball,
+                    Erro = "Não foi possível montar as estatísticas deste jogador agora.",
+                };
+            }
+        }
+
+        private async Task<EstatisticasAvancadasViewModel> MontarInternoAsync(
+            long idApi, string? competicaoId, CancellationToken ct)
+        {
             var vm = new EstatisticasAvancadasViewModel { Fonte = EstatisticasAvancadasViewModel.FonteApiFootball };
 
             // (temporada, estatística) de todas as temporadas lidas
@@ -59,10 +79,10 @@ namespace ControleFutebolWeb.Services
                     var validade = season >= anoAtual - 1 ? TimeSpan.FromHours(6) : TimeSpan.FromDays(7);
                     var entry = await _api.BuscarJogadorTemporadaAsync(idApi, season, validade, ct);
                     if (entry == null) continue;
-                    nacionalidade ??= entry.Player.Nationality;
-                    vm.NomeNoFotMob ??= entry.Player.Name;
-                    foreach (var s in entry.Statistics)
-                        linhas.Add((season, s));
+                    nacionalidade ??= entry.Player?.Nationality;
+                    vm.NomeNoFotMob ??= entry.Player?.Name;
+                    foreach (var s in entry.Statistics ?? new())
+                        if (s != null) linhas.Add((season, Normalizar(s)));
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
@@ -124,6 +144,31 @@ namespace ControleFutebolWeb.Services
             }
 
             return vm;
+        }
+
+        /// <summary>
+        /// A api-football manda null onde o DTO espera objeto ou texto ("name": null,
+        /// "team": null, blocos inteiros nulos) — o default do DTO não sobrevive a um
+        /// null explícito no JSON. Deixa tudo preenchido para o resto não checar null.
+        /// </summary>
+        private static AfPlayerSeasonStats Normalizar(AfPlayerSeasonStats s)
+        {
+            s.Team ??= new();
+            s.Team.Name ??= "";
+            s.League ??= new();
+            s.League.Name ??= "";
+            s.Games ??= new();
+            s.Goals ??= new();
+            s.Passes ??= new();
+            s.Shots ??= new();
+            s.Tackles ??= new();
+            s.Dribbles ??= new();
+            s.Cards ??= new();
+            s.Substitutes ??= new();
+            s.Duels ??= new();
+            s.Fouls ??= new();
+            s.Penalty ??= new();
+            return s;
         }
 
         internal static string IdCompeticao(int season, AfPlayerSeasonStats s) =>
@@ -304,7 +349,8 @@ namespace ControleFutebolWeb.Services
         {
             var titulos = new List<TituloFotMob>();
             foreach (var g in trofeus
-                .Where(t => string.Equals(t.Place, "Winner", StringComparison.OrdinalIgnoreCase))
+                .Where(t => t != null && !string.IsNullOrWhiteSpace(t.League)
+                            && string.Equals(t.Place, "Winner", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(t => (t.League, t.Country)))
             {
                 // A fonte repete o mesmo título (mesma temporada) em mais de uma linha:
