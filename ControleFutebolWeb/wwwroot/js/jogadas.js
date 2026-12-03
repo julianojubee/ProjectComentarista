@@ -1748,6 +1748,12 @@
         ctx.restore();
     }
 
+    // Bola de gomos pretos e brancos, a mesma do campo (.jgd-bola no CSS). No
+    // vídeo ela é desenhada no canvas a partir desta imagem, carregada uma vez.
+    var BOLA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><defs><clipPath id="c"><circle r="48"/></clipPath><radialGradient id="g" cx="0" cy="0" r="50" gradientUnits="userSpaceOnUse"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs><circle r="48" fill="#fff"/><g clip-path="url(#c)"><path d="M0.0 -17.0 L16.2 -5.3 L10.0 13.8 L-10.0 13.8 L-16.2 -5.3Z M17.6 -24.3 L11.5 -43.3 L27.6 -55.0 L43.8 -43.3 L37.6 -24.3Z M28.5 9.3 L44.7 -2.5 L60.9 9.3 L54.7 28.3 L34.7 28.3Z M-0.0 30.0 L16.2 41.7 L10.0 60.8 L-10.0 60.8 L-16.2 41.7Z M-28.5 9.3 L-34.7 28.3 L-54.7 28.3 L-60.9 9.3 L-44.7 -2.5Z M-17.6 -24.3 L-37.6 -24.3 L-43.8 -43.3 L-27.6 -55.0 L-11.5 -43.3Z" fill="#111"/><path d="M0.0 -17.0 L0.0 -29.0 M0.0 -29.0 L-17.6 -24.3 M0.0 -29.0 L17.6 -24.3 M16.2 -5.3 L27.6 -9.0 M27.6 -9.0 L17.6 -24.3 M27.6 -9.0 L28.5 9.3 M10.0 13.8 L17.0 23.5 M17.0 23.5 L28.5 9.3 M17.0 23.5 L-0.0 30.0 M-10.0 13.8 L-17.0 23.5 M-17.0 23.5 L-0.0 30.0 M-17.0 23.5 L-28.5 9.3 M-16.2 -5.3 L-27.6 -9.0 M-27.6 -9.0 L-28.5 9.3 M-27.6 -9.0 L-17.6 -24.3" stroke="#111" stroke-width="2.4" fill="none" stroke-linecap="round"/></g><circle r="48" fill="url(#g)"/><circle r="48" fill="none" stroke="#111" stroke-width="3"/></svg>';
+    var IMG_BOLA = new Image();
+    IMG_BOLA.src = 'data:image/svg+xml,' + encodeURIComponent(BOLA_SVG);
+
     function vidBola(ctx, W, H, bola) {
         var x = (bola.x / 100) * W, y = (bola.y / 100) * H;
         var r = Math.max(5, W / 145);
@@ -1765,15 +1771,19 @@
 
         var cy = y - altoPx;
         var esc = 1 + altoPx / (H * 0.6);
-        var g = ctx.createRadialGradient(x - r * 0.35, cy - r * 0.4, r * 0.1, x, cy, r * esc);
-        g.addColorStop(0, '#fff'); g.addColorStop(0.55, '#e5e7eb'); g.addColorStop(1, '#9ca3af');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(x, cy, r * esc, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(0,0,0,.25)';
-        ctx.stroke();
+        var raio = r * esc;
+        if (IMG_BOLA.complete && IMG_BOLA.naturalWidth) {
+            // O giro acompanha o caminho percorrido: a posição da bola define o
+            // ângulo, então ela roda enquanto anda e fica parada quando para.
+            ctx.translate(x, cy);
+            ctx.rotate((bola.x + bola.y) * 0.21);
+            ctx.drawImage(IMG_BOLA, -raio, -raio, raio * 2, raio * 2);
+        } else {
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(x, cy, raio, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     }
 

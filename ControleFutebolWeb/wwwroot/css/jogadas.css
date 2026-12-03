@@ -1044,19 +1044,12 @@
 .jgd-bola {
     position: absolute; transform: translate(-50%,-50%);
     width: 17px; height: 17px; border-radius: 50%;
-    background: radial-gradient(circle at 32% 30%, #fff 0%, #e5e7eb 55%, #9ca3af 100%);
-    border: 1.5px solid rgba(0,0,0,.55);
-    box-shadow: 0 2px 7px rgba(0,0,0,.6);
+    /* Bola clássica de gomos pretos e brancos, em SVG. O desenho gira junto com
+       o elemento (rotate no transform), e é isso que mostra o giro da bola.
+       O mesmo SVG é usado no vídeo exportado (BOLA_SVG em jogadas.js). */
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cdefs%3E%3CclipPath id='c'%3E%3Ccircle r='48'/%3E%3C/clipPath%3E%3CradialGradient id='g' cx='0' cy='0' r='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.55' stop-color='%23000' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.35'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle r='48' fill='%23fff'/%3E%3Cg clip-path='url(%23c)'%3E%3Cpath d='M0.0 -17.0 L16.2 -5.3 L10.0 13.8 L-10.0 13.8 L-16.2 -5.3Z M17.6 -24.3 L11.5 -43.3 L27.6 -55.0 L43.8 -43.3 L37.6 -24.3Z M28.5 9.3 L44.7 -2.5 L60.9 9.3 L54.7 28.3 L34.7 28.3Z M-0.0 30.0 L16.2 41.7 L10.0 60.8 L-10.0 60.8 L-16.2 41.7Z M-28.5 9.3 L-34.7 28.3 L-54.7 28.3 L-60.9 9.3 L-44.7 -2.5Z M-17.6 -24.3 L-37.6 -24.3 L-43.8 -43.3 L-27.6 -55.0 L-11.5 -43.3Z' fill='%23111'/%3E%3Cpath d='M0.0 -17.0 L0.0 -29.0 M0.0 -29.0 L-17.6 -24.3 M0.0 -29.0 L17.6 -24.3 M16.2 -5.3 L27.6 -9.0 M27.6 -9.0 L17.6 -24.3 M27.6 -9.0 L28.5 9.3 M10.0 13.8 L17.0 23.5 M17.0 23.5 L28.5 9.3 M17.0 23.5 L-0.0 30.0 M-10.0 13.8 L-17.0 23.5 M-17.0 23.5 L-0.0 30.0 M-17.0 23.5 L-28.5 9.3 M-16.2 -5.3 L-27.6 -9.0 M-27.6 -9.0 L-28.5 9.3 M-27.6 -9.0 L-17.6 -24.3' stroke='%23111' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/g%3E%3Ccircle r='48' fill='url(%23g)'/%3E%3Ccircle r='48' fill='none' stroke='%23111' stroke-width='3'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    box-shadow: 0 2px 6px rgba(0,0,0,.55);
     cursor: grab; z-index: 12;
-}
-
-/* Gomo assimétrico: sem ele o giro da bola seria invisível numa esfera lisa */
-.jgd-bola::before {
-    content: '';
-    position: absolute; left: 50%; top: 2px;
-    width: 5px; height: 5px; border-radius: 50%;
-    background: rgba(17,24,39,.7);
-    transform: translateX(-50%);
 }
 
 /* Sombra da bola: fica no chão enquanto a bola sobe no cruzamento */
@@ -1110,7 +1103,6 @@
 .jgd-arsenal-card .jgd-peca-facing::before { border-left-width: 4px; border-right-width: 4px; border-bottom-width: 6px; top: -6px; }
 .jgd-arsenal-card .jgd-peca-nome { max-width: 60px; font-size: 8px; }
 .jgd-arsenal-card .jgd-bola { width: 14px; height: 14px; }
-.jgd-arsenal-card .jgd-bola::before { width: 4px; height: 4px; top: 1.5px; }
 .jgd-arsenal-card .jgd-bola-sombra { width: 11px; height: 4px; }
 .jgd-arsenal-card .jgd-campo-wrap { padding: 0 8px; }
 .jgd-arsenal-card .jgd-trave { width: 8px; border-width: 1.5px; }
