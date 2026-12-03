@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ControleFutebolWeb.Helpers
 {
@@ -9,7 +10,10 @@ namespace ControleFutebolWeb.Helpers
     /// Duas origens, na ordem em que o MomentumJogoService tenta:
     ///  1. o FotMob, que publica a própria curva no matchDetails
     ///     (content.momentum.main.data) — modelo deles, sobre todos os lances;
-    ///  2. a marcação por vídeo do usuário (/MarcacaoVideo/Marcar), para os jogos
+    ///  2. o lance a lance da ESPN (commentary do resumo da partida): finalizações,
+    ///     escanteios, faltas sofridas e impedimentos, cada um com minuto e time —
+    ///     curva montada aqui, como a do vídeo abaixo;
+    ///  3. a marcação por vídeo do usuário (/MarcacaoVideo/Marcar), para os jogos
     ///     que fonte nenhuma cobre. Aí a curva é montada aqui: cada ação ofensiva
     ///     vale um peso que decai com o tempo, e a diferença entre os dois lados é
     ///     normalizada pelo pico do jogo — mesma leitura da curva do FotMob, que
@@ -38,6 +42,66 @@ namespace ControleFutebolWeb.Helpers
             ["falta_sofrida"] = 0.5,
             ["impedimento"] = 0.5,
         };
+
+        /// <summary>
+        /// Peso de cada tipo de lance do commentary da ESPN (play.type.type), na mesma
+        /// régua de PesoAcao. Gol entra por prefixo ("goal---header", "goal---free-kick").
+        /// Falta é tratada à parte: o time do lance é quem COMETEU, e o peso vai para
+        /// quem sofreu.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, double> PesoLanceEspn = new Dictionary<string, double>
+        {
+            ["shot-on-target"] = 3,
+            ["shot-off-target"] = 2,
+            ["shot-blocked"] = 2,
+            ["shot-hit-woodwork"] = 2.5,
+            ["penalty---scored"] = 5,
+            ["penalty---missed"] = 3,
+            ["penalty---saved"] = 3,
+            ["corner-awarded"] = 1.5,
+            ["offside"] = 0.5,
+        };
+
+        /// <summary>
+        /// Ações do commentary da ESPN. <paramref name="ladoDoTime"/> diz se o nome do
+        /// time (play.team.displayName) é o mandante; null descarta o lance.
+        /// O minuto é o do relógio sem o acréscimo ("45'+2'" → 45), mesma convenção
+        /// de Gol.Minuto.
+        /// </summary>
+        public static List<Acao> AcoesEspn(JsonElement raiz, Func<string?, bool?> ladoDoTime)
+        {
+            var acoes = new List<Acao>();
+            if (!raiz.TryGetProperty("commentary", out var lista) || lista.ValueKind != JsonValueKind.Array) return acoes;
+
+            foreach (var item in lista.EnumerateArray())
+            {
+                if (!item.TryGetProperty("play", out var lance) || lance.ValueKind != JsonValueKind.Object) continue;
+
+                var tipo = lance.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.Object &&
+                           t.TryGetProperty("type", out var tt) && tt.ValueKind == JsonValueKind.String
+                    ? tt.GetString() : null;
+                if (string.IsNullOrEmpty(tipo)) continue;
+
+                var time = lance.TryGetProperty("team", out var tm) && tm.ValueKind == JsonValueKind.Object &&
+                           tm.TryGetProperty("displayName", out var dn) && dn.ValueKind == JsonValueKind.String
+                    ? dn.GetString() : null;
+                if (ladoDoTime(time) is not bool casa) continue;
+
+                var relogio = lance.TryGetProperty("clock", out var c) && c.ValueKind == JsonValueKind.Object &&
+                              c.TryGetProperty("displayValue", out var d) && d.ValueKind == JsonValueKind.String
+                    ? d.GetString() : null;
+                if (!int.TryParse(Regex.Match(relogio ?? "", @"\d+").Value, out var minuto)) continue;
+
+                if (tipo == "foul")
+                    acoes.Add(new Acao(minuto, !casa, PesoAcao["falta_sofrida"]));
+                else if (tipo == "goal" || tipo.StartsWith("goal---"))
+                    acoes.Add(new Acao(minuto, casa, PesoAcao["gol"]));
+                else if (PesoLanceEspn.TryGetValue(tipo, out var peso))
+                    acoes.Add(new Acao(minuto, casa, peso));
+            }
+
+            return acoes;
+        }
 
         /// <summary>Minutos para o peso de uma ação cair pela metade.</summary>
         public const double MeiaVida = 3;

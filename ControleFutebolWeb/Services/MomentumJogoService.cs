@@ -19,12 +19,15 @@ namespace ControleFutebolWeb.Services
     {
         private readonly FutebolContext _context;
         private readonly FotMobService _fotmob;
+        private readonly EspnEstatisticasService _espn;
         private readonly ILogger<MomentumJogoService> _logger;
 
-        public MomentumJogoService(FutebolContext context, FotMobService fotmob, ILogger<MomentumJogoService> logger)
+        public MomentumJogoService(FutebolContext context, FotMobService fotmob, EspnEstatisticasService espn,
+            ILogger<MomentumJogoService> logger)
         {
             _context = context;
             _fotmob = fotmob;
+            _espn = espn;
             _logger = logger;
         }
 
@@ -60,6 +63,13 @@ namespace ControleFutebolWeb.Services
             pontos = await FotMobAsync(jogoId, ct);
             if (pontos != null) fonte = "fotmob";
 
+            // FotMob passou a responder 401 em dez/2026: na prática a curva sai daqui.
+            if (pontos == null)
+            {
+                pontos = await EspnAsync(jogoId, ct);
+                if (pontos != null) fonte = "espn";
+            }
+
             if (pontos == null && usuarioId != null)
             {
                 var marcacoes = await _context.MarcacoesVideo.AsNoTracking()
@@ -80,8 +90,8 @@ namespace ControleFutebolWeb.Services
             if (pontos == null || pontos.Count == 0)
                 return new
                 {
-                    vazio = "Sem curva de momentum para este jogo. Ela vem do FotMob quando a competição é coberta por lá, "
-                          + "ou da marcação por vídeo (Marcar vídeo) com os minutos do jogo ancorados.",
+                    vazio = "Sem curva de momentum para este jogo. Ela é calculada do lance a lance da ESPN quando a "
+                          + "competição é coberta por lá, ou da marcação por vídeo (Marcar vídeo) com os minutos do jogo ancorados.",
                 };
 
             var gols = await _context.Gols.AsNoTracking()
@@ -106,7 +116,12 @@ namespace ControleFutebolWeb.Services
             return new
             {
                 fonte,
-                fonteTxt = fonte == "fotmob" ? "Curva do FotMob" : "Calculada da sua marcação por vídeo",
+                fonteTxt = fonte switch
+                {
+                    "fotmob" => "Curva do FotMob",
+                    "espn" => "Calculada do lance a lance da ESPN (finalizações, escanteios, faltas sofridas e impedimentos)",
+                    _ => "Calculada da sua marcação por vídeo",
+                },
                 casa = jogo.TimeCasa?.Nome,
                 visitante = jogo.TimeVisitante?.Nome,
                 pontos = pontos.Select(p => new { m = p.Minuto, v = p.Valor }).ToList(),
@@ -117,6 +132,53 @@ namespace ControleFutebolWeb.Services
                     .Select(p => new { inicio = (int)Math.Floor(p.Inicio), fim = (int)Math.Ceiling(p.Fim), casa = p.Casa })
                     .ToList(),
             };
+        }
+
+        /// <summary>
+        /// Curva montada do commentary da ESPN, ou null quando a competição não está lá,
+        /// a partida não foi achada ou tem poucos lances (mesmo piso da marcação por
+        /// vídeo). Falha de rede não derruba a aba.
+        /// </summary>
+        private async Task<List<MomentumHelper.Ponto>?> EspnAsync(int jogoId, CancellationToken ct)
+        {
+            try
+            {
+                var (jogo, doc, _, erro) = await _espn.AbrirResumoAsync(_context, jogoId, exigeIdApi: false, ct);
+                if (erro != null || doc == null || jogo == null) return null;
+                using (doc)
+                {
+                    var raiz = doc.RootElement;
+
+                    // Nome do time na ESPN → mandante? Pelo nome dos nossos times; se não
+                    // bater, pelo home/away do cabeçalho da ESPN.
+                    var lados = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                    if (raiz.TryGetProperty("header", out var h) && h.TryGetProperty("competitions", out var comps) &&
+                        comps.ValueKind == System.Text.Json.JsonValueKind.Array && comps.GetArrayLength() > 0 &&
+                        comps[0].TryGetProperty("competitors", out var cs))
+                    {
+                        foreach (var c in cs.EnumerateArray())
+                        {
+                            var nome = c.TryGetProperty("team", out var t) && t.TryGetProperty("displayName", out var n) ? n.GetString() : null;
+                            if (string.IsNullOrEmpty(nome)) continue;
+                            lados[nome] = TimeNomeMatcher.SaoMesmoTime(jogo.TimeCasa?.Nome, nome) ? true
+                                : TimeNomeMatcher.SaoMesmoTime(jogo.TimeVisitante?.Nome, nome) ? false
+                                : c.TryGetProperty("homeAway", out var ha) && ha.GetString() == "home";
+                        }
+                    }
+                    if (lados.Count < 2) return null;
+
+                    var acoes = MomentumHelper.AcoesEspn(raiz, n => n != null && lados.TryGetValue(n, out var casa) ? casa : null);
+                    if (acoes.Count < MinAcoesVideo) return null;
+                    var pontos = MomentumHelper.DeAcoes(acoes);
+                    return pontos.Count == 0 ? null : pontos;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                if (ct.IsCancellationRequested) throw;
+                _logger.LogWarning(ex, "[Momentum] ESPN indisponível para o jogo {JogoId}.", jogoId);
+                return null;
+            }
         }
 
         /// <summary>
