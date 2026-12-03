@@ -140,6 +140,7 @@
         background: var(--p-1); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px;
     }
     .ea-tot-comp strong { color: var(--text-2); font-weight: 700; }
+    .ea-tot-comp.ativa { border-color: rgba(212,165,32,.6); background: rgba(212,165,32,.08); }
     .ea-tot-nota { font-size: .78rem; color: var(--text-dim); margin-top: 8px; }
     .ea-tot-sem { font-size: .85rem; color: var(--text-dim); padding: 6px 0; }
 
@@ -499,7 +500,12 @@
                são, quase sempre, dois zeros. *@
             @if (opcoesTot.Count > 0)
             {
-                <div class="ea-tot" id="ea-tot">
+                @* data-comp-*: competição em exibição na seção de desempenho. Na temporada
+                   dela, os cartões mostram os números DESSA competição, não a soma do ano —
+                   senão o chip destacado diz uma coisa e os cartões outra. *@
+                <div class="ea-tot" id="ea-tot"
+                     data-comp-id="@(compSelecionada.comp?.Id)" data-comp-nome="@(compSelecionada.comp?.Nome)"
+                     data-comp-temp="@(compSelecionada.temporada)">
                     <div class="ea-tot-cards" data-tot-cards>
                         @if (goleiro)
                         {
@@ -930,6 +936,24 @@
         function aplicarTotais(temp) {
             if (!raiz) return;
             var o = porId[temp === 'carreira' ? 'carreira' : 't:' + temp];
+
+            // Temporada da competição escolhida: os cartões passam a ser dela, e a
+            // soma do ano vira a nota de baixo.
+            var temporada = o;
+            if (o && temp !== 'carreira' && temp === raiz.dataset.compTemp) {
+                // Pelo id (api-football: liga + time, desfaz dois clubes na mesma liga);
+                // sem id (FotMob), pelo nome.
+                var comp = (o.porCompeticao || []).filter(function (c) { return c.id === raiz.dataset.compId; })[0]
+                    || (o.competicoes || []).filter(function (c) { return c.nome === raiz.dataset.compNome; })[0];
+                if (comp) {
+                    o = {
+                        id: o.id, jogos: comp.jogos, gols: comp.gols, assistencias: comp.assistencias,
+                        participacoes: comp.gols + comp.assistencias,
+                        competicao: raiz.dataset.compNome || comp.nome, competicaoBase: comp.nome,
+                        competicoes: o.competicoes,
+                    };
+                }
+            }
             var cards = raiz.querySelector('[data-tot-cards]');
             var sem = raiz.querySelector('[data-tot-sem]');
             var comps = raiz.querySelector('[data-tot-comps]');
@@ -949,15 +973,25 @@
             texto('[data-tot-det="media"]', o.jogos > 0
                 ? (o.participacoes / o.jogos).toFixed(2).replace('.', ',') + ' participações por jogo'
                 : '');
-            texto('[data-tot-det="jogos-ctx"]', o.id === 'carreira' ? 'na carreira toda' : 'na temporada');
+            texto('[data-tot-det="jogos-ctx"]', o.id === 'carreira' ? 'na carreira toda'
+                : o.competicao ? 'em ' + o.competicao : 'na temporada');
 
             comps.textContent = '';
-            (o.competicoes || []).forEach(function (c) { comps.appendChild(chipCompeticao(c)); });
+            (o.competicoes || []).forEach(function (c) {
+                var chip = chipCompeticao(c);
+                if (o.competicaoBase && c.nome === o.competicaoBase) chip.classList.add('ativa');
+                comps.appendChild(chip);
+            });
             comps.hidden = comps.children.length === 0;
 
             texto('[data-tot-nota]', o.id === 'carreira'
                 ? 'Soma de todas as passagens listadas em Carreira, mais abaixo.'
-                : (o.detalhe ? 'Por ' + o.detalhe.split(' · ').join(', ') + '.' : ''));
+                : o.competicao
+                    ? 'Números em ' + o.competicao + '. Na temporada toda: ' +
+                      temporada.gols + ' ' + (temporada.gols === 1 ? 'gol' : 'gols') + ' e ' +
+                      temporada.assistencias + ' ' + (temporada.assistencias === 1 ? 'assistência' : 'assistências') +
+                      ' em ' + temporada.jogos + ' ' + (temporada.jogos === 1 ? 'jogo' : 'jogos') + '.'
+                    : (o.detalhe ? 'Por ' + o.detalhe.split(' · ').join(', ') + '.' : ''));
         }
 
         function escolher(temp) {

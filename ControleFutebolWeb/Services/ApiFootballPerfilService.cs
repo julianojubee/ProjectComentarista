@@ -231,6 +231,7 @@ namespace ControleFutebolWeb.Services
                         Assistencias = time.Sum(l => l.S.Goals.Assists ?? 0),
                         Competicoes = time.Select(l => new CompeticaoNaTemporada
                         {
+                            Id = IdCompeticao(l.Season, l.S),
                             Nome = NomeCompeticao(l.S),
                             Jogos = l.S.Games.Appearences ?? 0,
                             Gols = l.S.Goals.Total ?? 0,

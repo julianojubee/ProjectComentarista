@@ -228,6 +228,9 @@
                             })
                             .OrderByDescending(c => c.Gols + c.Assistencias).ThenByDescending(c => c.Jogos)
                             .ToList(),
+                        // Sem agrupar por nome: é por aqui que os cartões acham a competição
+                        // escolhida, mesmo com dois times na mesma liga no ano.
+                        PorCompeticao = grupo.SelectMany(t => t.Competicoes).Where(c => c.Id != null).ToList(),
                     });
                 }
 
@@ -283,6 +286,8 @@
 
     public class CompeticaoNaTemporada
     {
+        /// <summary>Mesmo Id de CompeticaoTemporada, quando a fonte tem (api-football); null no FotMob.</summary>
+        public string? Id { get; set; }
         public string Nome { get; set; } = "";
         public int Jogos { get; set; }
         public int Gols { get; set; }
@@ -297,6 +302,7 @@
         public int Jogos { get; set; }
         public int Gols { get; set; }
         public int Assistencias { get; set; }
+        public List<CompeticaoNaTemporada> PorCompeticao { get; set; } = new();
         public int Participacoes => Gols + Assistencias;
 
         /// <summary>Linha fina do rodapé: os clubes da temporada, ou o que a carreira soma.</summary>
