@@ -338,14 +338,24 @@ namespace ControleFutebolWeb.Services
         // diária do plano e acelera as páginas. Os endpoints do fluxo de
         // sincronização (fixtures, standings, detalhes de fixture) NÃO passam
         // por aqui: lá o dado precisa estar fresco.
+        /// <summary>Resposta guardada com a hora da busca (ver GetStringCachedAsync).</summary>
+        private sealed record RespostaEmCache(string Json, DateTime BuscadaEmUtc);
+
+        /// <summary>
+        /// GET com cache. A validade é conferida também na LEITURA: quem pede com
+        /// ttl menor que o da gravação recebe dado novo. É o que deixa a tela de
+        /// estatísticas avançadas encurtar o cache em dia de jogo, mesmo com a
+        /// entrada gravada antes com 6 h de validade.
+        /// </summary>
         private async Task<string> GetStringCachedAsync(string url, TimeSpan ttl, CancellationToken ct)
         {
             var chave = "apifoot:" + url;
-            if (_cache.TryGetValue(chave, out string? emCache) && emCache != null)
-                return emCache;
+            if (_cache.TryGetValue(chave, out RespostaEmCache? emCache) && emCache != null &&
+                DateTime.UtcNow - emCache.BuscadaEmUtc < ttl)
+                return emCache.Json;
 
             var json = await _http.GetStringAsync(url, ct);
-            _cache.Set(chave, json, new MemoryCacheEntryOptions
+            _cache.Set(chave, new RespostaEmCache(json, DateTime.UtcNow), new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = ttl,
                 // O MemoryCache global tem SizeLimit em bytes (ver Program.cs),

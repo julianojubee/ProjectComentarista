@@ -78,11 +78,14 @@ namespace ControleFutebolWeb.Services
                 totalTemporadas = temporadas.Count;
 
                 var anoAtual = DateTime.UtcNow.Year;
+                var validadeCorrente = await JogouRecentementeAsync(idApi, ct)
+                    ? ValidadeAposJogo
+                    : TimeSpan.FromHours(6);
                 foreach (var season in temporadas.Take(MaxTemporadas))
                 {
                     // Temporada corrente (ou a europeia que começou ano passado) ainda
                     // muda a cada rodada; as outras estão fechadas.
-                    var validade = season >= anoAtual - 1 ? TimeSpan.FromHours(6) : TimeSpan.FromDays(7);
+                    var validade = season >= anoAtual - 1 ? validadeCorrente : TimeSpan.FromDays(7);
                     var entry = await _api.BuscarJogadorTemporadaAsync(idApi, season, validade, ct);
                     if (entry == null) continue;
                     nacionalidade ??= entry.Player?.Nationality;
@@ -157,6 +160,43 @@ namespace ControleFutebolWeb.Services
             }
 
             return vm;
+        }
+
+        /// <summary>
+        /// Validade da temporada corrente logo depois de um jogo dele. A api-football
+        /// leva algumas horas para somar a partida no agregado da temporada; com o
+        /// cache de 6 h, a tela ficava até meio dia atrás da página do jogador (que
+        /// lê o jogo importado na hora). Ex.: Aimar Oroz, gol pela La Liga em
+        /// 06/12/2026 — 1 gol na página dele, 0 nas estatísticas avançadas.
+        /// </summary>
+        internal static readonly TimeSpan ValidadeAposJogo = TimeSpan.FromMinutes(30);
+
+        /// <summary>Janela depois do jogo em que a api-football ainda pode estar atrasada.</summary>
+        internal static readonly TimeSpan JanelaAposJogo = TimeSpan.FromHours(48);
+
+        /// <summary>
+        /// O jogador entrou em campo (ou foi escalado) num jogo da nossa base nas
+        /// últimas <see cref="JanelaAposJogo"/>. Consulta barata, sem chamada externa.
+        /// </summary>
+        private async Task<bool> JogouRecentementeAsync(long idApi, CancellationToken ct)
+        {
+            var agora = DateTime.UtcNow;
+            var desde = agora - JanelaAposJogo;
+            try
+            {
+                return await _context.EstatisticasJogador.AnyAsync(e =>
+                           e.Jogador.IdApi == idApi && e.Minutos > 0 &&
+                           e.Jogo.Data >= desde && e.Jogo.Data <= agora, ct)
+                       || await _context.Escalacoes.AnyAsync(e =>
+                           e.Jogador.IdApi == idApi &&
+                           e.Jogo.Data >= desde && e.Jogo.Data <= agora, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                // Sem a resposta, fica o cache normal: a tela só demora mais a atualizar.
+                _logger.LogWarning(ex, "[api-football] Falha ao checar jogo recente do jogador {IdApi}.", idApi);
+                return false;
+            }
         }
 
         /// <summary>
