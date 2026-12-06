@@ -17,7 +17,7 @@ namespace ControleFutebolWeb.Services
     ///
     /// Preenche o MESMO view model do FotMob, para a tela não ter duas versões. O que
     /// a api-football não publica fica vazio e a view omite o bloco: percentis (logo,
-    /// o radar), lista de jogos, lesão, valor de mercado. A nota (rating) fica de fora
+    /// o radar), lista de jogos, valor de mercado. A lesão vem do endpoint sidelined. A nota (rating) fica de fora
     /// pelo mesmo motivo de sempre: é opinião de terceiro, não fato do jogo.
     ///
     /// Custo: 1 chamada de temporadas + 1 por temporada lida (no máximo
@@ -90,6 +90,8 @@ namespace ControleFutebolWeb.Services
                     if (entry == null) continue;
                     nacionalidade ??= entry.Player?.Nationality;
                     vm.NomeNoFotMob ??= entry.Player?.Name;
+                    vm.PrimeiroNomeFonte ??= NuloSeVazio(entry.Player?.Firstname);
+                    vm.UltimoNomeFonte ??= NuloSeVazio(entry.Player?.Lastname);
                     foreach (var s in entry.Statistics ?? new())
                         if (s != null) linhas.Add((season, Normalizar(s)));
                 }
@@ -159,7 +161,116 @@ namespace ControleFutebolWeb.Services
                 _logger.LogInformation(ex, "[api-football] Sem títulos do jogador {IdApi}.", idApi);
             }
 
+            try
+            {
+                var afastamentos = await _api.BuscarAfastamentosJogadorAsync(idApi, ct);
+                if (afastamentos.Count > 0)
+                {
+                    var ultimoJogo = await UltimoJogoAsync(idApi, ct);
+                    vm.Afastamentos = MontarAfastamentos(afastamentos, DateTime.Today, ultimoJogo);
+                    vm.Situacao ??= SituacaoAtual(vm.Afastamentos);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                       && !ct.IsCancellationRequested)
+            {
+                // Como os títulos: sem afastamentos, o resto da tela continua.
+                _logger.LogInformation(ex, "[api-football] Sem afastamentos do jogador {IdApi}.", idApi);
+            }
+
             return vm;
+        }
+
+        /// <summary>
+        /// Afastamento sem data de fim mais velho que isso não conta como atual: a
+        /// fonte às vezes nunca fecha o registro (visto: aberto desde set/2025).
+        /// </summary>
+        internal static readonly TimeSpan MaxAfastamentoEmAberto = TimeSpan.FromDays(365);
+
+        /// <summary>
+        /// Linhas da seção "Lesões e afastamentos", da mais recente para a mais antiga.
+        /// Registro sem fim só fica "em aberto" se o jogador não entrou em campo em
+        /// nenhum jogo da nossa base depois do início — senão ele já voltou e a fonte
+        /// só não fechou a data.
+        /// </summary>
+        internal static List<AfastamentoJogador> MontarAfastamentos(
+            IEnumerable<AfSidelined?> fonte, DateTime hoje, DateTime? ultimoJogo)
+        {
+            var lista = new List<AfastamentoJogador>();
+            foreach (var s in fonte)
+            {
+                if (s == null || Data(s.Start) is not { } inicio) continue;
+                var fim = Data(s.End);
+                if (fim < inicio) fim = null;
+
+                var emAberto = fim is { } f
+                    ? inicio <= hoje && f >= hoje
+                    : inicio <= hoje && hoje - inicio <= MaxAfastamentoEmAberto &&
+                      !(ultimoJogo?.Date > inicio);
+
+                lista.Add(new AfastamentoJogador
+                {
+                    Motivo = TraduzirMotivo(s.Type),
+                    Inicio = inicio,
+                    Fim = fim,
+                    EmAberto = emAberto,
+                });
+            }
+
+            // A fonte repete o mesmo registro em linhas iguais.
+            return lista
+                .GroupBy(a => (a.Motivo, a.Inicio))
+                .Select(g => g.OrderByDescending(a => a.Fim ?? DateTime.MaxValue).First())
+                .OrderByDescending(a => a.Inicio)
+                .ToList();
+        }
+
+        /// <summary>Selo do cabeçalho: o afastamento em aberto mais recente.</summary>
+        internal static SituacaoFisicaViewModel? SituacaoAtual(List<AfastamentoJogador> afastamentos)
+        {
+            var atual = afastamentos.FirstOrDefault(a => a.EmAberto);
+            if (atual == null) return null;
+            return new SituacaoFisicaViewModel
+            {
+                Lesao = atual.Motivo,
+                Retorno = atual.Fim is { } fim
+                    ? $"retorno previsto: {fim:dd/MM/yyyy}"
+                    : $"desde {atual.Inicio:dd/MM/yyyy}",
+            };
+        }
+
+        /// <summary>
+        /// O vocabulário da api-football é o mesmo do endpoint de desfalques
+        /// (IndisponibilidadeHelper); o que ele não conhece passa pelo tradutor do
+        /// FotMob, que monta "tipo + parte do corpo".
+        /// </summary>
+        internal static string TraduzirMotivo(string? tipo)
+        {
+            var original = (tipo ?? "").Trim();
+            var traduzido = IndisponibilidadeHelper.Motivo(original);
+            return original.Length > 0 && traduzido == original
+                ? FotMobPerfilService.TraduzirLesao(original)
+                : traduzido;
+        }
+
+        private static DateTime? Data(string? texto) =>
+            DateTime.TryParseExact(texto?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var d) ? d : null;
+
+        /// <summary>Data do último jogo da nossa base em que ele entrou em campo.</summary>
+        private async Task<DateTime?> UltimoJogoAsync(long idApi, CancellationToken ct)
+        {
+            try
+            {
+                return await _context.EstatisticasJogador
+                    .Where(e => e.Jogador.IdApi == idApi && e.Minutos > 0 && e.Jogo.Data != null)
+                    .MaxAsync(e => e.Jogo.Data, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "[api-football] Falha ao ler o último jogo do jogador {IdApi}.", idApi);
+                return null;
+            }
         }
 
         /// <summary>
@@ -170,6 +281,8 @@ namespace ControleFutebolWeb.Services
         /// 06/12/2026 — 1 gol na página dele, 0 nas estatísticas avançadas.
         /// </summary>
         internal static readonly TimeSpan ValidadeAposJogo = TimeSpan.FromMinutes(30);
+
+        private static string? NuloSeVazio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
         /// <summary>Janela depois do jogo em que a api-football ainda pode estar atrasada.</summary>
         internal static readonly TimeSpan JanelaAposJogo = TimeSpan.FromHours(48);

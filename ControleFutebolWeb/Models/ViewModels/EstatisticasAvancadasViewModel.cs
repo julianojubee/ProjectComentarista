@@ -63,6 +63,13 @@
         public string? NomeNoFotMob { get; set; }
 
         /// <summary>
+        /// Nome completo segundo a api-football ("Oliver Robert" + "McBurnie"). Vai
+        /// para o cadastro quando ele está sem — ver JogadoresController.EstatisticasAvancadas.
+        /// </summary>
+        public string? PrimeiroNomeFonte { get; set; }
+        public string? UltimoNomeFonte { get; set; }
+
+        /// <summary>
         /// Posição principal segundo eles. Não substitui a nossa: a página do jogador já
         /// mostra a distribuição real por jogo, e ver as duas juntas é que informa.
         /// </summary>
@@ -77,6 +84,12 @@
         /// parados, e quem abre uma das duas telas precisa dela do mesmo jeito.
         /// </summary>
         public SituacaoFisicaViewModel? Situacao { get; set; }
+
+        /// <summary>
+        /// Lesões, doenças e suspensões da carreira, do mais recente para o mais
+        /// antigo (api-football, endpoint sidelined). Vazio = fonte sem registro.
+        /// </summary>
+        public List<AfastamentoJogador> Afastamentos { get; set; } = new();
 
         /// <summary>
         /// Temporadas, cada uma com as competições que o jogador disputou nela. O
@@ -623,6 +636,24 @@
         public string? Gols { get; set; }
         public string? Assistencias { get; set; }
         public bool Atual { get; set; }
+    }
+
+    /// <summary>Uma linha da seção "Lesões e afastamentos".</summary>
+    public class AfastamentoJogador
+    {
+        /// <summary>Motivo em português ("Lesão na virilha", "Suspenso (cartão vermelho)").</summary>
+        public string Motivo { get; set; } = "";
+
+        public DateTime Inicio { get; set; }
+
+        /// <summary>Null quando a fonte não fechou o registro.</summary>
+        public DateTime? Fim { get; set; }
+
+        /// <summary>Afastado hoje: sem fim (e sem jogo nosso depois do início) ou com fim no futuro.</summary>
+        public bool EmAberto { get; set; }
+
+        /// <summary>Dias fora, contando início e fim. Null sem data de fim.</summary>
+        public int? Dias => Fim is { } f && f >= Inicio ? (int)(f - Inicio).TotalDays + 1 : null;
     }
 
     public class TituloFotMob

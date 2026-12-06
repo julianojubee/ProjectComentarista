@@ -477,6 +477,17 @@ namespace ControleFutebolWeb.Services
             return resp?.Response ?? new();
         }
 
+        /// <summary>
+        /// Lesões, doenças e suspensões da carreira do jogador (sidelined?player=).
+        /// A fonte atualiza algumas vezes por semana e recomenda 1 chamada por dia.
+        /// </summary>
+        public async Task<List<AfSidelined>> BuscarAfastamentosJogadorAsync(long idApi, CancellationToken ct = default)
+        {
+            var json = await GetStringCachedAsync($"sidelined?player={idApi}", TimeSpan.FromHours(24), ct);
+            var resp = JsonSerializer.Deserialize<ApiFootballResponse<AfSidelined>>(json, _json);
+            return resp?.Response ?? new();
+        }
+
         /// <summary>Títulos e colocações do jogador (trophies?player=).</summary>
         public async Task<List<AfTrophy>> BuscarTrofeusJogadorAsync(long idApi, CancellationToken ct = default)
         {

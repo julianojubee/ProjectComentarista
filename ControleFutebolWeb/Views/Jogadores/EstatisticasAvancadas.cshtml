@@ -241,6 +241,7 @@
 
     .ea-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 5px; font-size: .72rem; font-weight: 700; }
     .ea-tag-atual { background: rgba(34,197,94,.15); color: var(--ok); }
+    .ea-tag-afastado { background: rgba(239,68,68,.15); color: var(--bad); }
 
     /* Resultado do ponto de vista do jogador */
     .ea-res { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -418,7 +419,7 @@
                     @if (Model.Situacao != null)
                     {
                         <div class="ea-lesao"
-                             title="@(Model.Situacao.AtualizadoEm.HasValue ? $"Informado pelo FotMob, atualizado em {Model.Situacao.AtualizadoEm.Value:dd/MM/yyyy}." : "Informado pelo FotMob.")">
+                             title="@(Model.DaApiFootball ? "Informado pela api-football." : Model.Situacao.AtualizadoEm.HasValue ? $"Informado pelo FotMob, atualizado em {Model.Situacao.AtualizadoEm.Value:dd/MM/yyyy}." : "Informado pelo FotMob.")">
                             🩹 @Model.Situacao.Lesao
                             @if (Model.Situacao.Retorno != null)
                             {
@@ -776,6 +777,50 @@
                                 </tbody>
                             }
                         </table>
+                    </div>
+                </section>
+            }
+
+            @* ── Lesões e afastamentos ───────────────────────────────── *@
+            @if (Model.Afastamentos.Count > 0)
+            {
+                const int afastVisiveis = 10;
+                var totalDias = Model.Afastamentos.Sum(a => a.Dias ?? 0);
+                <section class="ea-secao">
+                    <h3 class="ea-secao-tit">Lesões e afastamentos</h3>
+                    <p class="ea-secao-nota">
+                        @Model.Afastamentos.Count @(Model.Afastamentos.Count == 1 ? "registro" : "registros") na carreira, segundo a api-football, incluindo doenças e suspensões@(totalDias > 0 ? $" · {totalDias} dias fora no total" : "").
+                    </p>
+                    <div class="ea-scroll">
+                        <table class="ea-tabela" id="ea-afastamentos">
+                            <thead>
+                                <tr><th scope="col">Motivo</th><th scope="col" class="ea-col-periodo">Período</th><th scope="col" class="ea-num">Dias</th></tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Afastamentos.Count; i++)
+                                {
+                                    var a = Model.Afastamentos[i];
+                                    <tr class="@(i >= afastVisiveis ? "ea-mais" : "")">
+                                        <td>
+                                            @a.Motivo
+                                            @if (a.EmAberto) { <span class="ea-tag ea-tag-afastado">afastado</span> }
+                                        </td>
+                                        <td class="ea-col-periodo">
+                                            @a.Inicio.ToString("dd/MM/yyyy") –
+                                            @(a.Fim?.ToString("dd/MM/yyyy") ?? (a.EmAberto ? "hoje" : "sem data de volta"))
+                                        </td>
+                                        <td class="ea-num">@(a.Dias?.ToString() ?? "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (Model.Afastamentos.Count > afastVisiveis)
+                        {
+                            <button type="button" class="ea-mostrar"
+                                    onclick="var t = document.getElementById('ea-afastamentos'); var todos = t.classList.toggle('todos'); this.textContent = todos ? 'Mostrar só os @afastVisiveis mais recentes' : 'Mostrar todos os @Model.Afastamentos.Count registros';">
+                                Mostrar todos os @Model.Afastamentos.Count registros
+                            </button>
+                        }
                     </div>
                 </section>
             }

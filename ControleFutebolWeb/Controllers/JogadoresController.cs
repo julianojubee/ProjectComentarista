@@ -557,6 +557,7 @@ namespace ControleFutebolWeb.Controllers
             if (jogador.IdApi is long idApi)
             {
                 vm = await _apiPerfil.MontarAsync(idApi, temporadaId, ct);
+                await CompletarNomeCompletoAsync(id, vm, ct);
                 return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
             }
 
@@ -579,6 +580,33 @@ namespace ControleFutebolWeb.Controllers
 
             vm = await _fotmobPerfil.MontarAsync(idFotMob, temporadaId, ct);
             return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
+        }
+
+        /// <summary>
+        /// Grava o nome completo da api-football (PrimeiroNome/UltimoNome) no cadastro
+        /// que está sem ele, para o cabeçalho desta tela e da página do jogador
+        /// (NomeExibicao) mostrarem "Oliver Robert McBurnie" e não "O. McBurnie".
+        ///
+        /// Só quando o Nome do cadastro é o mesmo que a api-football usa: um nome
+        /// trocado à mão apaga o PrimeiroNome/UltimoNome de propósito (ver Edit), e
+        /// repor aqui desfaria a troca a cada visita.
+        /// </summary>
+        private async Task CompletarNomeCompletoAsync(int id, EstatisticasAvancadasViewModel vm, CancellationToken ct)
+        {
+            if (vm.PrimeiroNomeFonte is not { } primeiro || vm.UltimoNomeFonte is not { } ultimo ||
+                string.IsNullOrWhiteSpace(vm.NomeNoFotMob))
+                return;
+
+            var cadastro = await _context.Jogadores.FirstOrDefaultAsync(j => j.Id == id, ct);
+            if (cadastro == null ||
+                !string.IsNullOrWhiteSpace(cadastro.PrimeiroNome) || !string.IsNullOrWhiteSpace(cadastro.UltimoNome) ||
+                !string.Equals(cadastro.Nome.Trim(), vm.NomeNoFotMob.Trim(), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            cadastro.PrimeiroNome = primeiro;
+            cadastro.UltimoNome = ultimo;
+            cadastro.DtAlt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(ct);
         }
 
         private async Task<IActionResult> ViewEstatisticasAvancadasAsync(

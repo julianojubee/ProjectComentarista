@@ -834,6 +834,23 @@ namespace ControleFutebolWeb.Services
         public int? Saved { get; set; }
     }
 
+    // ── /sidelined?player=X ──────────────────────────────────────────────────
+    /// <summary>
+    /// Um afastamento da carreira: lesão, doença ou suspensão. Datas "yyyy-MM-dd";
+    /// end nulo = ainda afastado, ou a fonte nunca fechou o registro.
+    /// </summary>
+    public class AfSidelined
+    {
+        [JsonPropertyName("type")]
+        public string? Type { get; set; }
+
+        [JsonPropertyName("start")]
+        public string? Start { get; set; }
+
+        [JsonPropertyName("end")]
+        public string? End { get; set; }
+    }
+
     // ── /trophies?player=X ───────────────────────────────────────────────────
     public class AfTrophy
     {
