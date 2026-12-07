@@ -65,9 +65,11 @@ namespace ControleFutebolWeb.Controllers
             double? mediaPassesChave, double? mediaDesarmes, double? mediaBloqueios, double? mediaInterceptacoes, double? mediaDuelosVencidos, double? mediaFinalizacoesNoGol, double? mediaDrilesCertos,
             double? minNota,
             int? maxCartaoAmarelo, int? maxCartaoVermelho,
+            string? modalidade = null,
             bool pesquisou = false)
         {
             var usuarioId = _userManager.GetUserId(User)!;
+            var modalidadeSel = ModalidadeHelper.Normalizar(modalidade);
 
             // Só a posição primária (primeiro trecho antes do "/") aparece no filtro —
             // "Ala Direito/Ala Esquerdo" vira só "Ala Direito" na lista, mas o jogador
@@ -107,6 +109,7 @@ namespace ControleFutebolWeb.Controllers
                     MediaBloqueios = mediaBloqueios, MediaInterceptacoes = mediaInterceptacoes, MediaDuelosVencidos = mediaDuelosVencidos,
                     MediaFinalizacoesNoGol = mediaFinalizacoesNoGol, MediaDrilesCertos = mediaDrilesCertos,
                     MinNota = minNota, MaxCartaoAmarelo = maxCartaoAmarelo, MaxCartaoVermelho = maxCartaoVermelho,
+                    Modalidade = modalidadeSel,
                 },
                 Competicoes = (await _context.Competicoes.OrderBy(c => c.Nome).ToListAsync())
                     .OrderByDescending(c => topTierIds.Contains(c.Id))
@@ -125,6 +128,17 @@ namespace ControleFutebolWeb.Controllers
             var jogosQuery = _context.Jogos.Where(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue);
             if (compIdsSelec.Any()) jogosQuery = jogosQuery.Where(j => compIdsSelec.Contains(j.CompeticaoId));
             if (temporada.HasValue) jogosQuery = jogosQuery.Where(j => j.Temporada == temporada.Value);
+            // Modalidade: só os jogos das competições do futebol escolhido. Quem não
+            // jogou nenhum deles sai do resultado (regra "sem dado nos jogos filtrados").
+            if (modalidadeSel != null)
+            {
+                var feminino = modalidadeSel == ModalidadeHelper.Feminino;
+                var compIdsModalidade = vm.Competicoes
+                    .Where(c => ModalidadeHelper.CompeticaoFeminina(c.Nome) == feminino)
+                    .Select(c => c.Id)
+                    .ToList();
+                jogosQuery = jogosQuery.Where(j => compIdsModalidade.Contains(j.CompeticaoId));
+            }
             var jogoIds = await jogosQuery.Select(j => j.Id).ToHashSetAsync();
 
             // Jogadores base (filtros de cadastro)
@@ -132,6 +146,7 @@ namespace ControleFutebolWeb.Controllers
                 .AsNoTracking()
                 .Include(j => j.Time)
                 .Include(j => j.Nacionalidade)
+                .Include(j => j.Selecao)
                 .AsQueryable();
             if (posicoesSelec.Any())  jogadoresQuery = jogadoresQuery.Where(j => j.Posicao != null && posicoesSelec.Any(p => j.Posicao == p || j.Posicao!.StartsWith(p + "/") || j.Posicao!.EndsWith("/" + p)));
             if (timeIdsSelec.Any())   jogadoresQuery = jogadoresQuery.Where(j => timeIdsSelec.Contains(j.TimeId));
@@ -142,6 +157,13 @@ namespace ControleFutebolWeb.Controllers
             if (pesoMin.HasValue)     jogadoresQuery = jogadoresQuery.Where(j => j.Peso != null && j.Peso >= pesoMin.Value);
             if (pesoMax.HasValue)     jogadoresQuery = jogadoresQuery.Where(j => j.Peso != null && j.Peso <= pesoMax.Value);
             var todosJogadores = await jogadoresQuery.ToListAsync();
+
+            // Clube ou seleção feminina ("Flamengo W", "Brasil Feminino") também marca a
+            // jogadora: pega quem tem jogo numa competição de nome neutro (amistosos).
+            if (modalidadeSel == ModalidadeHelper.Masculino)
+                todosJogadores = todosJogadores
+                    .Where(j => !ModalidadeHelper.TimeFeminino(j.Time?.Nome) && !ModalidadeHelper.TimeFeminino(j.Selecao?.Nome))
+                    .ToList();
 
             // Filtros de idade (calculados em memória)
             if (idadeMin.HasValue) todosJogadores = todosJogadores.Where(j => j.Idade >= idadeMin.Value).ToList();

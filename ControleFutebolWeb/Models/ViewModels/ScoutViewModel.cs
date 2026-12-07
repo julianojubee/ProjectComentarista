@@ -16,6 +16,8 @@ namespace ControleFutebolWeb.Models.ViewModels
         public List<int> CompeticaoIds { get; set; } = new();
         public List<int> NacionalidadeIds { get; set; } = new();
         public int? Temporada { get; set; }
+        // "M" = masculino, "F" = feminino, null = todos (ver ModalidadeHelper)
+        public string? Modalidade { get; set; }
 
         public int? MinJogos { get; set; }
         public int? MinGols { get; set; }

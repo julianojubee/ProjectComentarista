@@ -485,6 +485,15 @@
                 </div>
 
                 <div class="sc-field">
+                    <label for="scModalidade">Modalidade</label>
+                    <select name="modalidade" id="scModalidade">
+                        <option value="">Todas</option>
+                        <option value="M" selected="@(f.Modalidade == "M" ? "selected" : null)">Masculino</option>
+                        <option value="F" selected="@(f.Modalidade == "F" ? "selected" : null)">Feminino</option>
+                    </select>
+                </div>
+
+                <div class="sc-field">
                     <label for="scTemporada">Temporada</label>
                     <select name="temporada" id="scTemporada">
                         <option value="">Todas</option>
