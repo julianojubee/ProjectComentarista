@@ -392,6 +392,11 @@ namespace ControleFutebolWeb.Services
             // reaproveita o cadastro pelo nome depois em vez de duplicar.
             async Task<Jogador> ResolverOuCriarAsync(AtletaEscalado a)
             {
+                // 0º a fonte já casou o atleta com um jogador do elenco (súmula da FPF,
+                // que só aplica quem achou): nada a resolver nem a cadastrar.
+                if (a.JogadorId is int jogadorId && elenco.FirstOrDefault(j => j.Id == jogadorId) is { } escolhido)
+                    return escolhido;
+
                 // 1º o vínculo com o FotMob já gravado no jogador (tela do jogador ou
                 // importação anterior): é a identidade dele, não um palpite por nome.
                 var jogador = a.IdFotMob is long idFotMob
@@ -591,8 +596,12 @@ namespace ControleFutebolWeb.Services
         /// Jogador.LinkTransfermarket ("fifa:{IdPlayer}"). Quando vem, a camisa sozinha
         /// deixa de ser critério de casamento — ver <see cref="CasarPorNomeComVinculo"/>.
         /// </param>
+        /// <param name="JogadorId">
+        /// Jogador do elenco que a fonte já escolheu. Quando vem, é usado direto, antes
+        /// de qualquer casamento — e por isso nunca cadastra ninguém.
+        /// </param>
         public record AtletaEscalado(string Nome, int? Numero, string Posicao, bool Titular, bool Atuou = true,
-            long? IdFotMob = null, string? Vinculo = null);
+            long? IdFotMob = null, string? Vinculo = null, int? JogadorId = null);
 
         private static IEnumerable<AtletaEscalado> AtletasDaEspn(JsonElement roster)
         {

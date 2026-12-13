@@ -1610,8 +1610,33 @@ namespace ControleFutebolWeb.Controllers
 
             _logger.LogInformation("[ReimportarEscalacao] Jogo {Id} › Flashscore: {Ok} — {Msg}", id, r.Ok, r.Mensagem);
 
-            TempData["Mensagem"] = (r.Ok ? "✅ " : "⚠️ ") + r.Mensagem;
-            if (!r.Ok) TempData["MensagemTipo"] = "erro";
+            // Escalação e substituições: o Flashscore não publica as do Paulistão
+            // Feminino; vêm da súmula da FPF, quando a competição tem o campeonato
+            // configurado no de-para.
+            var fpf = HttpContext.RequestServices.GetRequiredService<FpfSumulaService>();
+            var jogoComp = await _context.Jogos.Include(j => j.Competicao)
+                .Where(j => j.Id == id).Select(j => j.Competicao).FirstOrDefaultAsync(ct);
+            ResultadoFpf? rFpf = null;
+            if (await fpf.CobreAsync(jogoComp, ct))
+            {
+                try
+                {
+                    rFpf = await fpf.ImportarEscalacaoAsync(_context, id, _userManager.GetUserId(User), ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "[ReimportarEscalacao] Jogo {Id}: erro na súmula da FPF", id);
+                    rFpf = new ResultadoFpf(false, "Erro ao ler a súmula da FPF: " + ex.Message);
+                }
+
+                await LogFonteExterna.RegistrarAsync(_context, LogFonteExterna.TipoFpf,
+                    "Reimportação", rFpf.Ok, await JogoParaLogAsync(_context, id), rFpf.Mensagem, ct);
+                _logger.LogInformation("[ReimportarEscalacao] Jogo {Id} › FPF: {Ok} — {Msg}", id, rFpf.Ok, rFpf.Mensagem);
+            }
+
+            var ok = r.Ok && rFpf?.Ok != false;
+            TempData["Mensagem"] = (ok ? "✅ " : "⚠️ ") + r.Mensagem + (rFpf != null ? " " + rFpf.Mensagem : "");
+            if (!r.Ok && rFpf?.Ok != true) TempData["MensagemTipo"] = "erro";
             return RedirectToAction("Analisar", new { id });
         }
 

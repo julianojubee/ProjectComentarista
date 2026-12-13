@@ -7,6 +7,8 @@
     "_timeId": "timeId abaixo e competicaoId sao os ids do banco de dev; em producao o script scripts/paulistao-feminino-2026-flashscore.sql acha os times por idapi/nome.",
     "_jogos": "jogos.linkdetalhes = 'flashscore:<idJogo>'; jogos.grupo segue o padrao da api-football ('Regular Season - N', 'Quarter-finals', 'Semi-finals', 'Final').",
     "urlFlashscore": "https://www.flashscore.com.br/futebol/brasil/paulista-feminino/",
+    "_fpf": "Sumulas da Federacao Paulista (PDF numerado em sequencia: 1.pdf, 2.pdf...), com escalacao e substituicoes, que o Flashscore nao publica deste torneio; ver FpfSumulaService. Pasta = categoria 38 + campeonato 128 (futebolpaulista.com.br, Handlers/Competicoes/ListarTodosCampeonatosExercicio.ashx). nomeFpf = nome do time na sumula.",
+    "fpf": { "sumulas": "https://conteudo.fpf.org.br/sumulas/2026/38128/" },
     "torneioTemplate": "rZtAtvJ3",
     "torneioTemporada": "bZnR9B2m",
     "fases": {
@@ -23,13 +25,13 @@
     }
   },
   "times": [
-    { "idFlashscore": "ObnQqNUk", "nomeFlashscore": "Ferroviária F",  "slug": "ferroviaria", "timeId": 1963, "nomeBase": "Ferroviaria W",       "idApi": 1795 },
-    { "idFlashscore": "GKpN8J07", "nomeFlashscore": "Palmeiras F",    "slug": "palmeiras",   "timeId": 1952, "nomeBase": "Palmeiras W",         "idApi": 9981 },
-    { "idFlashscore": "GM2EGpIu", "nomeFlashscore": "Corinthians F",  "slug": "corinthians", "timeId": 1955, "nomeBase": "Corinthians W",       "idApi": 1798 },
-    { "idFlashscore": "QNUAmMz8", "nomeFlashscore": "São Paulo F",    "slug": "sao-paulo",   "timeId": 1967, "nomeBase": "São Paulo W",         "idApi": 9982 },
-    { "idFlashscore": "MJMWMFRI", "nomeFlashscore": "Santos F",       "slug": "santos",      "timeId": 1964, "nomeBase": "Santos W",            "idApi": 1811 },
-    { "idFlashscore": "lhPk8MMq", "nomeFlashscore": "Bragantino F",   "slug": "bragantino",  "timeId": 1962, "nomeBase": "RB Bragantino W",     "idApi": 18728 },
-    { "idFlashscore": "Q9LkDTIK", "nomeFlashscore": "Taubaté F",      "slug": "taubate",     "timeId": 2394, "nomeBase": "Taubaté W",           "idApi": null },
-    { "idFlashscore": "UT7BB9u3", "nomeFlashscore": "Mirassol F",     "slug": "mirassol",    "timeId": 2393, "nomeBase": "Mirassol W",          "idApi": null }
+    { "idFlashscore": "ObnQqNUk", "nomeFlashscore": "Ferroviária F",  "slug": "ferroviaria", "timeId": 1963, "nomeBase": "Ferroviaria W",       "idApi": 1795, "nomeFpf": "Ferroviária" },
+    { "idFlashscore": "GKpN8J07", "nomeFlashscore": "Palmeiras F",    "slug": "palmeiras",   "timeId": 1952, "nomeBase": "Palmeiras W",         "idApi": 9981, "nomeFpf": "Palmeiras" },
+    { "idFlashscore": "GM2EGpIu", "nomeFlashscore": "Corinthians F",  "slug": "corinthians", "timeId": 1955, "nomeBase": "Corinthians W",       "idApi": 1798, "nomeFpf": "Corinthians" },
+    { "idFlashscore": "QNUAmMz8", "nomeFlashscore": "São Paulo F",    "slug": "sao-paulo",   "timeId": 1967, "nomeBase": "São Paulo W",         "idApi": 9982, "nomeFpf": "São Paulo" },
+    { "idFlashscore": "MJMWMFRI", "nomeFlashscore": "Santos F",       "slug": "santos",      "timeId": 1964, "nomeBase": "Santos W",            "idApi": 1811, "nomeFpf": "Santos" },
+    { "idFlashscore": "lhPk8MMq", "nomeFlashscore": "Bragantino F",   "slug": "bragantino",  "timeId": 1962, "nomeBase": "RB Bragantino W",     "idApi": 18728, "nomeFpf": "Red Bull Bragantino" },
+    { "idFlashscore": "Q9LkDTIK", "nomeFlashscore": "Taubaté F",      "slug": "taubate",     "timeId": 2394, "nomeBase": "Taubaté W",           "idApi": null, "nomeFpf": "Taubaté Futebol Feminino" },
+    { "idFlashscore": "UT7BB9u3", "nomeFlashscore": "Mirassol F",     "slug": "mirassol",    "timeId": 2393, "nomeBase": "Mirassol W",          "idApi": null, "nomeFpf": "Mirassol" }
   ]
 }

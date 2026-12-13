@@ -35,5 +35,10 @@
         // competição a api-football traz o jogo sem escalação e nem a ESPN nem o FotMob
         // catalogam a liga.
         public const string Ogol = "ogol";
+
+        // Súmula oficial da Federação Paulista (PDF), para os torneios paulistas que só
+        // o Flashscore cobre (Paulistão Feminino) — ver FpfSumulaService. Aplica só as
+        // atletas que casaram com o elenco: não cadastra ninguém.
+        public const string Fpf = "fpf";
     }
 }

@@ -41,11 +41,14 @@ namespace ControleFutebolWeb.Services
         private readonly IMemoryCache _cache;
         private readonly ILogger<FlashscoreService> _logger;
         private readonly IWebHostEnvironment _env;
+        private readonly FpfSumulaService _fpf;
 
         public FlashscoreService(
-            HttpClient http, IMemoryCache cache, ILogger<FlashscoreService> logger, IWebHostEnvironment env)
+            HttpClient http, IMemoryCache cache, ILogger<FlashscoreService> logger, IWebHostEnvironment env,
+            FpfSumulaService fpf)
         {
             _env = env;
+            _fpf = fpf;
             _http = http;
             _http.Timeout = TimeSpan.FromSeconds(20);
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
@@ -139,31 +142,11 @@ namespace ControleFutebolWeb.Services
 
         public static bool IsLinkDeCompeticao(string? link) => SlugDaCompeticao(link) != null;
 
-        public bool ExisteDePara(string slug) => File.Exists(CaminhoDePara(slug));
-
-        private string CaminhoDePara(string slug) =>
-            Path.Combine(_env.WebRootPath, "data", $"flashscore-{slug}.json");
-
-        private sealed class DeParaArquivo
-        {
-            public DeParaCompeticao? Competicao { get; set; }
-            public List<DeParaTime> Times { get; set; } = new();
-        }
-
-        private sealed class DeParaCompeticao
-        {
-            public string? UrlFlashscore { get; set; }
-        }
-
-        private sealed class DeParaTime
-        {
-            public string IdFlashscore { get; set; } = "";
-            public string? NomeBase { get; set; }
-            public int? IdApi { get; set; }
-        }
+        public bool ExisteDePara(string slug) => File.Exists(DeParaFlashscore.Caminho(_env.WebRootPath, slug));
 
         public record ResultadoSincronizacao(
-            int JogosProcessados, int JogosCriados, int JogosImportados, int Erros, List<string> Avisos);
+            int JogosProcessados, int JogosCriados, int JogosImportados, int Erros, List<string> Avisos,
+            int EscalacoesImportadas = 0);
 
         /// <summary>
         /// "Sincronizar jogos" dos torneios que só o Flashscore cobre. Lê a lista de
@@ -180,15 +163,12 @@ namespace ControleFutebolWeb.Services
             var avisos = new List<string>();
 
             var slug = SlugDaCompeticao(competicao.LinkTransfermarket);
-            if (slug == null || !ExisteDePara(slug))
+            var dePara = await DeParaFlashscore.LerAsync(_env.WebRootPath, competicao.LinkTransfermarket, ct);
+            if (slug == null || dePara == null)
             {
                 avisos.Add($"Sem de-para do Flashscore para o link '{competicao.LinkTransfermarket}'.");
                 return new(0, 0, 0, 1, avisos);
             }
-
-            var dePara = JsonSerializer.Deserialize<DeParaArquivo>(
-                await File.ReadAllTextAsync(CaminhoDePara(slug), ct),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
             var url = dePara.Competicao?.UrlFlashscore?.TrimEnd('/');
             if (string.IsNullOrWhiteSpace(url))
             {
@@ -236,19 +216,12 @@ namespace ControleFutebolWeb.Services
             Log(context, cicloId, "Ciclo", "Calendário", competicao.Nome,
                 detalhes: $"{partidas.Count} partidas no Flashscore");
 
-            // De-para: idApi da api-football quando o time existe lá (mesmo id em dev e
-            // produção); senão o nome cadastrado pelo script de carga.
             var times = new Dictionary<string, Time?>();
             async Task<Time?> TimeAsync(string idFlashscore)
             {
                 if (times.TryGetValue(idFlashscore, out var t)) return t;
-
-                var dp = dePara.Times.FirstOrDefault(x => x.IdFlashscore == idFlashscore);
-                if (dp is { IdApi: > 0 })
-                    t = await context.Times.OrderBy(x => x.Id).FirstOrDefaultAsync(x => x.IdApi == dp.IdApi, ct);
-                else if (!string.IsNullOrWhiteSpace(dp?.NomeBase))
-                    t = await context.Times.OrderBy(x => x.Id).FirstOrDefaultAsync(x => x.Nome == dp.NomeBase, ct);
-
+                t = await DeParaFlashscore.TimeAsync(
+                    context, dePara.Times.FirstOrDefault(x => x.IdFlashscore == idFlashscore), ct);
                 times[idFlashscore] = t;
                 return t;
             }
@@ -262,6 +235,7 @@ namespace ControleFutebolWeb.Services
 
             Formacao? formacaoPadrao = null;
             var paraImportar = new List<(int JogoId, string Descricao)>();
+            var encerrados = new List<(int JogoId, string Descricao)>();
 
             foreach (var p in partidas.Values.OrderBy(p => p.InicioUtc))
             {
@@ -333,8 +307,11 @@ namespace ControleFutebolWeb.Services
                 await context.SaveChangesAsync(ct);
                 processados++;
 
-                if (p.Situacao == SituacaoPartida.Encerrada && jogo.PlacarCasa == null)
-                    paraImportar.Add((jogo.Id, descricao));
+                if (p.Situacao == SituacaoPartida.Encerrada)
+                {
+                    encerrados.Add((jogo.Id, descricao));
+                    if (jogo.PlacarCasa == null) paraImportar.Add((jogo.Id, descricao));
+                }
             }
 
             // Placar, lances e estatísticas dos jogos que acabaram desde a última vez.
@@ -360,11 +337,46 @@ namespace ControleFutebolWeb.Services
                 await context.SaveChangesAsync(ct);
             }
 
+            // Escalação pela súmula da FPF, nos encerrados que ainda não têm a escalação
+            // compartilhada (o Flashscore não publica escalação deste torneio). Súmula
+            // ainda não publicada não é erro: entra numa próxima sincronização.
+            var escalacoes = 0;
+            if (!string.IsNullOrWhiteSpace(dePara.Competicao?.Fpf?.Sumulas))
+            {
+                foreach (var (jogoId, descricao) in encerrados)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    var temEscalacao = await context.Escalacoes.AnyAsync(e =>
+                        e.JogoId == jogoId && e.UsuarioId == null && e.JogadorId != null, ct);
+                    if (temEscalacao) continue;
+
+                    try
+                    {
+                        var r = await _fpf.ImportarEscalacaoAsync(context, jogoId, null, ct);
+                        if (r.Ok) escalacoes++;
+                        else avisos.Add($"{descricao}: {r.Mensagem}");
+                        Log(context, cicloId, r.Ok ? "Jogo" : "Aviso", "Escalação FPF", competicao.Nome,
+                            jogoDescricao: descricao, detalhes: r.Mensagem);
+                        if (r.FonteFora) break;
+                    }
+                    catch (Exception ex)
+                    {
+                        erros++;
+                        avisos.Add($"{descricao}: {ex.Message}");
+                        Log(context, cicloId, "Erro", "Escalação FPF", competicao.Nome,
+                            jogoDescricao: descricao, detalhes: ex.Message);
+                        _logger.LogWarning(ex, "[Flashscore] Erro na súmula da FPF do jogo {Id}.", jogoId);
+                    }
+                    await context.SaveChangesAsync(ct);
+                }
+            }
+
             Log(context, cicloId, "Ciclo", "Concluído", competicao.Nome,
-                detalhes: $"{processados} jogos | {criados} criados | {importados} com placar importado | {erros} erros");
+                detalhes: $"{processados} jogos | {criados} criados | {importados} com placar importado | " +
+                          $"{escalacoes} escalações da FPF | {erros} erros");
             await context.SaveChangesAsync(ct);
 
-            return new(processados, criados, importados, erros, avisos);
+            return new(processados, criados, importados, erros, avisos, escalacoes);
         }
 
         private static void Log(

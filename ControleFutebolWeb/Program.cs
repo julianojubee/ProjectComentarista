@@ -181,6 +181,9 @@ internal class Program
         // Jogos com LinkDetalhes "flashscore:" (Paulistão Feminino): o "Reimportar dados"
         // busca placar, lances e estatísticas no Flashscore — ver FlashscoreService.
         builder.Services.AddHttpClient<FlashscoreService>();
+        // Escalação e substituições pela súmula da Federação Paulista (PDF), nos
+        // torneios paulistas que só o Flashscore cobre — ver FpfSumulaService.
+        builder.Services.AddHttpClient<FpfSumulaService>();
         // A raspagem do ogol.com.br (Brasileirão Feminino) NÃO é registrada aqui: a
         // fonte está desativada — ver o cabeçalho de OgolService para o porquê e para o
         // que é preciso religar.

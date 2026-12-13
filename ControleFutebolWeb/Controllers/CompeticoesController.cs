@@ -211,8 +211,8 @@ namespace ControleFutebolWeb.Controllers
                         var flashscore = scope.ServiceProvider.GetRequiredService<FlashscoreService>();
                         var r = await flashscore.SincronizarCompeticaoAsync(ctx, competicao);
                         logger.LogInformation(
-                            "[BuscarJogos] {Nome}: {J} jogos, {C} criados, {I} com placar importado, {E} erros (Flashscore). {Avisos}",
-                            competicao.Nome, r.JogosProcessados, r.JogosCriados, r.JogosImportados, r.Erros,
+                            "[BuscarJogos] {Nome}: {J} jogos, {C} criados, {I} com placar importado, {L} escalações da FPF, {E} erros (Flashscore). {Avisos}",
+                            competicao.Nome, r.JogosProcessados, r.JogosCriados, r.JogosImportados, r.EscalacoesImportadas, r.Erros,
                             string.Join(" | ", r.Avisos));
                     }
                     else
