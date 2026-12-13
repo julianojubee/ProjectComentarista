@@ -6,10 +6,11 @@
 @{
     ViewData["Title"] = Model.Competicao.Nome;
     var semJogos = !Model.Competicao.Jogos.Any();
-    // BuscarJogos aceita api-football e FIFA; só checar "apifoot:" escondia o
-    // botão nas competições ligadas por fifa:IDCOMPETITION:IDSEASON.
+    // BuscarJogos aceita api-football, FIFA e Flashscore (flashscore:SLUG, torneios
+    // que nenhuma API cobre, como o Paulistão Feminino).
     var temApiLink = ControleFutebolWeb.Services.ApiFootballService.IsApiFootballLink(Model.Competicao.LinkTransfermarket)
-                     || ControleFutebolWeb.Services.FifaService.IsFifaLink(Model.Competicao.LinkTransfermarket);
+                     || ControleFutebolWeb.Services.FifaService.IsFifaLink(Model.Competicao.LinkTransfermarket)
+                     || ControleFutebolWeb.Services.FlashscoreService.IsLinkDeCompeticao(Model.Competicao.LinkTransfermarket);
 
     var tipoNorm = (Model.Tipo ?? "").Trim().ToUpperInvariant();
     var (heroGrad, accent, tipoLabel) = tipoNorm switch

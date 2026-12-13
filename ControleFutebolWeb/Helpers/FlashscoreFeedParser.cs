@@ -254,5 +254,94 @@ namespace ControleFutebolWeb.Helpers
             var m = Regex.Match(html ?? "", "feed_sign\"\\s*:\\s*\"([A-Za-z0-9]+)\"");
             return m.Success ? m.Groups[1].Value : null;
         }
+
+        // ── Lista de partidas do torneio (páginas resultados/ e calendario/) ─
+
+        /// <summary>
+        /// Feed que a página do torneio já traz embutido no HTML
+        /// (cjs.initialFeeds['results'] e ['fixtures']), no mesmo formato dos feeds
+        /// de partida. Lido da página, não do flashscore.ninja: não pede x-fsign.
+        /// </summary>
+        public static string? LerFeedInicial(string? html, string nome)
+        {
+            var m = Regex.Match(html ?? "",
+                @"initialFeeds\['" + Regex.Escape(nome) + @"'\]\s*=\s*\{\s*data:\s*`(.*?)`",
+                RegexOptions.Singleline);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        /// <param name="Rodada">Rótulo da rodada como o site publica ("Rodada 7", "Quartas de final").</param>
+        public record PartidaLista(
+            string Id, DateTime InicioUtc, SituacaoPartida Situacao, string? Rodada,
+            string IdCasa, string NomeCasa, string IdVisitante, string NomeVisitante);
+
+        /// <summary>
+        /// Partidas da lista do torneio. AA = id, AD = início (epoch), AB = estado
+        /// (1 = não começou, 2 = em andamento, 3 = encerrada), ER = rodada,
+        /// PX/PY = ids dos times, AE/AF = nomes. O placar da lista não é lido: em jogo
+        /// decidido nos pênaltis ele vem somado, e o placar certo sai do resumo da
+        /// partida (LerResumo) no "Reimportar dados".
+        /// </summary>
+        public static List<PartidaLista> LerListaPartidas(string? feed)
+        {
+            var partidas = new List<PartidaLista>();
+
+            foreach (var r in Registros(feed))
+            {
+                var id = Valor(r, "AA");
+                var casa = Valor(r, "PX");
+                var visitante = Valor(r, "PY");
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(casa) ||
+                    string.IsNullOrWhiteSpace(visitante) || !long.TryParse(Valor(r, "AD"), out var epoch))
+                    continue;
+
+                var situacao = Inteiro(r, "AB") switch
+                {
+                    1 => SituacaoPartida.Agendada,
+                    2 => SituacaoPartida.EmAndamento,
+                    3 => SituacaoPartida.Encerrada,
+                    _ => SituacaoPartida.Outra,
+                };
+
+                partidas.Add(new PartidaLista(
+                    id, DateTimeOffset.FromUnixTimeSeconds(epoch).UtcDateTime, situacao, Valor(r, "ER"),
+                    casa, Valor(r, "AE") ?? casa, visitante, Valor(r, "AF") ?? visitante));
+            }
+
+            return partidas;
+        }
+
+        /// <summary>
+        /// Rodada e Jogo.Grupo a partir do rótulo do Flashscore. Grupo segue os rounds
+        /// da api-football, que é o que o FaseJogoClassifier e o RoundsPattern das fases
+        /// reconhecem (e o que os scripts de carga dos torneios do Flashscore gravaram).
+        /// Rótulo desconhecido passa como veio, com rodada 0.
+        /// </summary>
+        public static (int Rodada, string? Grupo) FaseDaRodada(string? rotulo)
+        {
+            var texto = (rotulo ?? "").Trim();
+            if (texto.Length == 0) return (0, null);
+
+            var m = Regex.Match(texto, @"^Rodada\s+(\d+)$", RegexOptions.IgnoreCase);
+            if (m.Success)
+            {
+                var n = int.Parse(m.Groups[1].Value);
+                return (n, $"Regular Season - {n}");
+            }
+
+            var grupo = texto.ToLowerInvariant() switch
+            {
+                "final" => "Final",
+                "semifinal" or "semifinais" => "Semi-finals",
+                "quartas de final" => "Quarter-finals",
+                "oitavas de final" => "Round of 16",
+                "16 avos de final" => "Round of 32",
+                "32 avos de final" => "Round of 64",
+                "64 avos de final" => "Round of 128",
+                "128 avos de final" => "1/128-finals",
+                _ => texto,
+            };
+            return (0, grupo);
+        }
     }
 }

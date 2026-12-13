@@ -164,5 +164,63 @@ namespace ControleFutebolWeb.Tests.Helpers
         {
             Assert.Equal(esperado, FlashscoreService.IdDaPartida(link));
         }
+
+        // Trecho real da página resultados/ do Paulistão Feminino (12/12/2026): cabeçalho
+        // do torneio, a semifinal Ferroviária 2×0 Bragantino e a volta das quartas
+        // Corinthians × Bragantino, decidida nos pênaltis.
+        private const string PaginaResultados =
+            "<script>cjs.initialFeeds['results'] = {\n data: `SA÷1¬~ZA÷BRASIL: Paulista Feminino - Playoffs¬ZEE÷rZtAtvJ3¬~" +
+            "AA÷CIiNWKDs¬AD÷1797084000¬AB÷3¬CR÷3¬AC÷3¬ER÷Semifinais¬PX÷ObnQqNUk¬AE÷Ferroviária F¬PY÷lhPk8MMq¬AF÷Bragantino F¬AG÷2¬AH÷0¬~" +
+            "AA÷0dgGWOdT¬AD÷1795356000¬AB÷3¬CR÷3¬AC÷11¬ER÷Quartas de final¬PX÷GM2EGpIu¬AE÷Corinthians F¬PY÷lhPk8MMq¬AF÷Bragantino F¬AG÷3¬AH÷2¬~" +
+            "AA÷EPx4RPy2¬AD÷1797188400¬AB÷1¬ER÷Semifinais¬PX÷GKpN8J07¬AE÷Palmeiras F¬PY÷QNUAmMz8¬AF÷São Paulo F¬~" +
+            "AA÷OQjAtf65¬AD÷1787779800¬AB÷3¬ER÷Rodada 7¬PX÷GM2EGpIu¬AE÷Corinthians F¬PY÷Q9LkDTIK¬AF÷Taubaté F¬~`,\n allEventsCount: 4 };</script>";
+
+        [Fact]
+        public void LerListaPartidas_DaPaginaDoTorneio()
+        {
+            var feed = LerFeedInicial(PaginaResultados, "results");
+            Assert.NotNull(feed);
+            Assert.Null(LerFeedInicial(PaginaResultados, "fixtures"));
+
+            var partidas = LerListaPartidas(feed);
+
+            Assert.Equal(4, partidas.Count);
+            var semi = partidas[0];
+            Assert.Equal("CIiNWKDs", semi.Id);
+            Assert.Equal(new DateTime(2026, 12, 12, 14, 0, 0, DateTimeKind.Utc), semi.InicioUtc);
+            Assert.Equal(SituacaoPartida.Encerrada, semi.Situacao);
+            Assert.Equal("Semifinais", semi.Rodada);
+            Assert.Equal("ObnQqNUk", semi.IdCasa);
+            Assert.Equal("Ferroviária F", semi.NomeCasa);
+            Assert.Equal("lhPk8MMq", semi.IdVisitante);
+
+            Assert.Equal(SituacaoPartida.Agendada, partidas[2].Situacao);
+        }
+
+        [Theory]
+        [InlineData("Rodada 7", 7, "Regular Season - 7")]
+        [InlineData("Quartas de final", 0, "Quarter-finals")]
+        [InlineData("Semifinais", 0, "Semi-finals")]
+        [InlineData("Final", 0, "Final")]
+        [InlineData("Oitavas de final", 0, "Round of 16")]
+        [InlineData("128 avos de final", 0, "1/128-finals")]
+        [InlineData("Fase preliminar", 0, "Fase preliminar")]
+        [InlineData(null, 0, null)]
+        public void FaseDaRodada_SegueOsRoundsDaApiFootball(string? rotulo, int rodada, string? grupo)
+        {
+            Assert.Equal((rodada, grupo), FaseDaRodada(rotulo));
+        }
+
+        [Theory]
+        [InlineData("flashscore:paulista-feminino", "paulista-feminino")]
+        [InlineData("flashscore:copa-do-brasil-feminina", "copa-do-brasil-feminina")]
+        [InlineData("flashscore:../segredo", null)]
+        [InlineData("flashscore:", null)]
+        [InlineData("apifoot:74:2026", null)]
+        [InlineData(null, null)]
+        public void SlugDaCompeticao_SoAceitaSlugSimples(string? link, string? esperado)
+        {
+            Assert.Equal(esperado, FlashscoreService.SlugDaCompeticao(link));
+        }
     }
 }

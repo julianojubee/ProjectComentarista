@@ -40,9 +40,12 @@ namespace ControleFutebolWeb.Services
         private readonly HttpClient _http;
         private readonly IMemoryCache _cache;
         private readonly ILogger<FlashscoreService> _logger;
+        private readonly IWebHostEnvironment _env;
 
-        public FlashscoreService(HttpClient http, IMemoryCache cache, ILogger<FlashscoreService> logger)
+        public FlashscoreService(
+            HttpClient http, IMemoryCache cache, ILogger<FlashscoreService> logger, IWebHostEnvironment env)
         {
+            _env = env;
             _http = http;
             _http.Timeout = TimeSpan.FromSeconds(20);
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
@@ -116,6 +119,270 @@ namespace ControleFutebolWeb.Services
             await context.SaveChangesAsync(ct);
 
             return new(true, "Flashscore: " + string.Join(" ", partes.Where(p => p.Length > 0)));
+        }
+
+        // ── Sincronizar a competição ─────────────────────────────────────────
+
+        /// <summary>
+        /// Link de competição "flashscore:{slug}" (em Competicao.LinkTransfermarket). O slug
+        /// aponta para o de-para wwwroot/data/flashscore-{slug}.json, que diz a página do
+        /// torneio e qual time do Flashscore é qual time da base.
+        /// </summary>
+        public static string? SlugDaCompeticao(string? link)
+        {
+            if (string.IsNullOrWhiteSpace(link) ||
+                !link.StartsWith(PrefixoLink, StringComparison.OrdinalIgnoreCase)) return null;
+
+            var slug = link[PrefixoLink.Length..].Trim();
+            return Regex.IsMatch(slug, "^[a-z0-9]+(-[a-z0-9]+)*$") ? slug : null;
+        }
+
+        public static bool IsLinkDeCompeticao(string? link) => SlugDaCompeticao(link) != null;
+
+        public bool ExisteDePara(string slug) => File.Exists(CaminhoDePara(slug));
+
+        private string CaminhoDePara(string slug) =>
+            Path.Combine(_env.WebRootPath, "data", $"flashscore-{slug}.json");
+
+        private sealed class DeParaArquivo
+        {
+            public DeParaCompeticao? Competicao { get; set; }
+            public List<DeParaTime> Times { get; set; } = new();
+        }
+
+        private sealed class DeParaCompeticao
+        {
+            public string? UrlFlashscore { get; set; }
+        }
+
+        private sealed class DeParaTime
+        {
+            public string IdFlashscore { get; set; } = "";
+            public string? NomeBase { get; set; }
+            public int? IdApi { get; set; }
+        }
+
+        public record ResultadoSincronizacao(
+            int JogosProcessados, int JogosCriados, int JogosImportados, int Erros, List<string> Avisos);
+
+        /// <summary>
+        /// "Sincronizar jogos" dos torneios que só o Flashscore cobre. Lê a lista de
+        /// partidas das páginas resultados/ e calendario/ do torneio, cria os jogos que
+        /// faltam (mata-mata recém-definido), acerta data e rodada dos que já existem e,
+        /// nos encerrados ainda sem placar, roda o mesmo "Reimportar dados" do jogo
+        /// (placar, lances e estatísticas). Time fora do de-para não é criado: o jogo
+        /// fica de fora com aviso, porque o de-para é feito à mão.
+        /// </summary>
+        public async Task<ResultadoSincronizacao> SincronizarCompeticaoAsync(
+            FutebolContext context, Competicao competicao, CancellationToken ct = default)
+        {
+            int processados = 0, criados = 0, importados = 0, erros = 0;
+            var avisos = new List<string>();
+
+            var slug = SlugDaCompeticao(competicao.LinkTransfermarket);
+            if (slug == null || !ExisteDePara(slug))
+            {
+                avisos.Add($"Sem de-para do Flashscore para o link '{competicao.LinkTransfermarket}'.");
+                return new(0, 0, 0, 1, avisos);
+            }
+
+            var dePara = JsonSerializer.Deserialize<DeParaArquivo>(
+                await File.ReadAllTextAsync(CaminhoDePara(slug), ct),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+            var url = dePara.Competicao?.UrlFlashscore?.TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                avisos.Add($"O de-para flashscore-{slug}.json não tem urlFlashscore.");
+                return new(0, 0, 0, 1, avisos);
+            }
+
+            var logsAntigos = await context.TransfermarktSincronizacaoLogs
+                .Where(l => l.CompeticaoNome == competicao.Nome)
+                .ToListAsync(ct);
+            context.TransfermarktSincronizacaoLogs.RemoveRange(logsAntigos);
+
+            var cicloId = Guid.NewGuid();
+            Log(context, cicloId, "Ciclo", "Iniciado", competicao.Nome, detalhes: $"Fonte: {url}/");
+            await context.SaveChangesAsync(ct);
+
+            // Resultados e calendário: a mesma partida pode estar nas duas (o site
+            // repete a que está em andamento); a da lista de resultados vale.
+            var partidas = new Dictionary<string, PartidaLista>();
+            foreach (var pagina in new[] { "calendario", "resultados" })
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, $"{url}/{pagina}/");
+                var (ok, html) = await EnviarAsync(req, ct);
+                var nomeFeed = pagina == "resultados" ? "results" : "fixtures";
+                var feed = ok ? LerFeedInicial(html, nomeFeed) : null;
+                if (feed == null)
+                {
+                    erros++;
+                    avisos.Add($"A página {pagina}/ do torneio no Flashscore não respondeu com a lista de jogos.");
+                    continue;
+                }
+
+                // A página traz a assinatura dos feeds: guarda e poupa uma ida à página
+                // de cada partida no "Reimportar dados" logo abaixo.
+                if (LerAssinatura(html) is { } assinatura)
+                    _cache.Set(ChaveAssinatura, assinatura, new MemoryCacheEntryOptions
+                    {
+                        Size = 64,
+                        AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(6),
+                    });
+
+                foreach (var p in LerListaPartidas(feed)) partidas[p.Id] = p;
+            }
+
+            Log(context, cicloId, "Ciclo", "Calendário", competicao.Nome,
+                detalhes: $"{partidas.Count} partidas no Flashscore");
+
+            // De-para: idApi da api-football quando o time existe lá (mesmo id em dev e
+            // produção); senão o nome cadastrado pelo script de carga.
+            var times = new Dictionary<string, Time?>();
+            async Task<Time?> TimeAsync(string idFlashscore)
+            {
+                if (times.TryGetValue(idFlashscore, out var t)) return t;
+
+                var dp = dePara.Times.FirstOrDefault(x => x.IdFlashscore == idFlashscore);
+                if (dp is { IdApi: > 0 })
+                    t = await context.Times.OrderBy(x => x.Id).FirstOrDefaultAsync(x => x.IdApi == dp.IdApi, ct);
+                else if (!string.IsNullOrWhiteSpace(dp?.NomeBase))
+                    t = await context.Times.OrderBy(x => x.Id).FirstOrDefaultAsync(x => x.Nome == dp.NomeBase, ct);
+
+                times[idFlashscore] = t;
+                return t;
+            }
+
+            var existentes = await context.Jogos
+                .Where(j => j.CompeticaoId == competicao.Id)
+                .ToListAsync(ct);
+            var temporada = existentes.Count > 0
+                ? existentes.Max(j => j.Temporada)
+                : partidas.Values.Select(p => p.InicioUtc.Year).DefaultIfEmpty(DateTime.UtcNow.Year).Min();
+
+            Formacao? formacaoPadrao = null;
+            var paraImportar = new List<(int JogoId, string Descricao)>();
+
+            foreach (var p in partidas.Values.OrderBy(p => p.InicioUtc))
+            {
+                if (ct.IsCancellationRequested) break;
+
+                var descricao = $"{p.NomeCasa} x {p.NomeVisitante}";
+                var casa = await TimeAsync(p.IdCasa);
+                var visitante = await TimeAsync(p.IdVisitante);
+                if (casa == null || visitante == null)
+                {
+                    erros++;
+                    var faltando = casa == null ? p.NomeCasa : p.NomeVisitante;
+                    avisos.Add($"{descricao}: {faltando} não está no de-para flashscore-{slug}.json (ou não existe na base).");
+                    Log(context, cicloId, "Erro", "Time", competicao.Nome, jogoDescricao: descricao, detalhes: avisos[^1]);
+                    continue;
+                }
+
+                var link = PrefixoLink + p.Id;
+                var (rodada, grupo) = FaseDaRodada(p.Rodada);
+                var jogo = existentes.FirstOrDefault(j => j.LinkDetalhes == link);
+
+                if (jogo == null)
+                {
+                    formacaoPadrao ??= await context.Formacoes.OrderBy(f => f.Nome == "4-3-3" ? 0 : 1)
+                        .ThenBy(f => f.Id).FirstOrDefaultAsync(ct);
+                    if (formacaoPadrao == null)
+                        throw new InvalidOperationException("Nenhuma formação cadastrada.");
+
+                    jogo = new Jogo
+                    {
+                        CompeticaoId        = competicao.Id,
+                        TimeCasaId          = casa.Id,
+                        TimeVisitanteId     = visitante.Id,
+                        Data                = p.InicioUtc,
+                        Rodada              = rodada,
+                        Temporada           = temporada,
+                        Grupo               = grupo,
+                        Status              = "Agendado",
+                        Atualizado          = 0,
+                        FormacaoCasaId      = formacaoPadrao.Id,
+                        FormacaoVisitanteId = formacaoPadrao.Id,
+                        LinkDetalhes        = link,
+                    };
+                    context.Jogos.Add(jogo);
+                    await context.SaveChangesAsync(ct);
+
+                    // Onze slots vazios por lado, como a FIFA e a api-football fazem com
+                    // jogo sem escalação: é o que a tela de análise espera encontrar.
+                    foreach (var ehCasa in new[] { true, false })
+                        for (var i = 0; i < 11; i++)
+                            context.Escalacoes.Add(new Escalacao
+                            {
+                                JogoId = jogo.Id, IsTimeCasa = ehCasa, Titular = true, FaseEscalacao = "INICIAL",
+                            });
+
+                    existentes.Add(jogo);
+                    criados++;
+                    Log(context, cicloId, "Jogo", "Criado", competicao.Nome,
+                        timeNome: $"{casa.Nome} × {visitante.Nome}",
+                        jogoDescricao: p.InicioUtc.ToString("dd/MM/yyyy"), detalhes: grupo);
+                }
+                else
+                {
+                    jogo.Data = p.InicioUtc;
+                    if (rodada > 0) jogo.Rodada = rodada;
+                    if (!string.IsNullOrWhiteSpace(grupo)) jogo.Grupo = grupo;
+                }
+
+                await context.SaveChangesAsync(ct);
+                processados++;
+
+                if (p.Situacao == SituacaoPartida.Encerrada && jogo.PlacarCasa == null)
+                    paraImportar.Add((jogo.Id, descricao));
+            }
+
+            // Placar, lances e estatísticas dos jogos que acabaram desde a última vez.
+            foreach (var (jogoId, descricao) in paraImportar)
+            {
+                if (ct.IsCancellationRequested) break;
+                try
+                {
+                    var r = await ImportarAsync(context, jogoId, ct);
+                    if (r.Ok) importados++;
+                    else { erros++; avisos.Add($"{descricao}: {r.Mensagem}"); }
+                    Log(context, cicloId, r.Ok ? "Jogo" : "Erro", "Reimportado", competicao.Nome,
+                        jogoDescricao: descricao, detalhes: r.Mensagem);
+                }
+                catch (Exception ex)
+                {
+                    erros++;
+                    avisos.Add($"{descricao}: {ex.Message}");
+                    Log(context, cicloId, "Erro", "Reimportado", competicao.Nome,
+                        jogoDescricao: descricao, detalhes: ex.Message);
+                    _logger.LogWarning(ex, "[Flashscore] Erro ao importar o jogo {Id}.", jogoId);
+                }
+                await context.SaveChangesAsync(ct);
+            }
+
+            Log(context, cicloId, "Ciclo", "Concluído", competicao.Nome,
+                detalhes: $"{processados} jogos | {criados} criados | {importados} com placar importado | {erros} erros");
+            await context.SaveChangesAsync(ct);
+
+            return new(processados, criados, importados, erros, avisos);
+        }
+
+        private static void Log(
+            FutebolContext context, Guid cicloId, string tipo, string acao,
+            string? competicaoNome = null, string? timeNome = null,
+            string? jogoDescricao = null, string? detalhes = null)
+        {
+            context.TransfermarktSincronizacaoLogs.Add(new TransfermarktSincronizacaoLog
+            {
+                CicloId        = cicloId,
+                Data           = DateTime.UtcNow,
+                Tipo           = tipo,
+                Acao           = acao,
+                CompeticaoNome = competicaoNome,
+                TimeNome       = timeNome,
+                JogoDescricao  = jogoDescricao,
+                Detalhes       = detalhes,
+            });
         }
 
         // ── Lances ───────────────────────────────────────────────────────────

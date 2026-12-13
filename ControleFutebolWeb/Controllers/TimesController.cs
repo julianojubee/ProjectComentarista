@@ -1028,12 +1028,17 @@ namespace ControleFutebolWeb.Controllers
         /// "Aponta para alguma fonte" inclui IdApi sem link: competição cadastrada antes
         /// do campo de link (a Bundesliga é assim) tem só o id da liga na api-football,
         /// e ignorá-la deixaria de fora justamente os clubes europeus.
+        ///
+        /// Link do Flashscore não conta: ele só traz jogos, não elenco, e o torneio
+        /// (Paulistão Feminino) tomaria o lugar do Brasileirão Feminino como fonte.
         /// </summary>
         private Task<Competicao?> CompeticaoFonteAsync(int timeId) =>
             _context.Jogos
                 .Where(j => (j.TimeCasaId == timeId || j.TimeVisitanteId == timeId) &&
                             j.Competicao != null &&
-                            (j.Competicao.LinkTransfermarket != null || j.Competicao.IdApi != null))
+                            ((j.Competicao.LinkTransfermarket != null &&
+                              !j.Competicao.LinkTransfermarket.StartsWith("flashscore:")) ||
+                             j.Competicao.IdApi != null))
                 .OrderByDescending(j => j.Temporada)
                 .ThenByDescending(j => j.Data)
                 .Select(j => j.Competicao)

@@ -66,6 +66,22 @@ namespace ControleFutebolWeb.Controllers
             if (FifaService.IsFifaLink(link))
                 return await AplicarCatalogoFifaAsync(competicao, link!);
 
+            // Torneio que só o Flashscore cobre: o link aponta para o de-para
+            // wwwroot/data/flashscore-{slug}.json, e é ele que precisa existir.
+            if (link?.StartsWith(FlashscoreService.PrefixoLink, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var slug = FlashscoreService.SlugDaCompeticao(link);
+                var flashscore = HttpContext.RequestServices.GetRequiredService<FlashscoreService>();
+                if (slug == null || !flashscore.ExisteDePara(slug))
+                {
+                    ModelState.AddModelError(nameof(Competicao.LinkTransfermarket),
+                        "Use flashscore:SLUG, com o de-para em wwwroot/data/flashscore-SLUG.json " +
+                        "(ex.: flashscore:paulista-feminino).");
+                    return false;
+                }
+                return true;
+            }
+
             if (!ApiFootballService.IsApiFootballLink(link)) return true;
 
             int leagueId, season;
@@ -190,10 +206,19 @@ namespace ControleFutebolWeb.Controllers
                             "[BuscarJogos] {Nome}: {J} jogos, {T} times criados, {E} erros (FIFA).",
                             competicao.Nome, jogos, times, erros);
                     }
+                    else if (FlashscoreService.IsLinkDeCompeticao(competicao.LinkTransfermarket))
+                    {
+                        var flashscore = scope.ServiceProvider.GetRequiredService<FlashscoreService>();
+                        var r = await flashscore.SincronizarCompeticaoAsync(ctx, competicao);
+                        logger.LogInformation(
+                            "[BuscarJogos] {Nome}: {J} jogos, {C} criados, {I} com placar importado, {E} erros (Flashscore). {Avisos}",
+                            competicao.Nome, r.JogosProcessados, r.JogosCriados, r.JogosImportados, r.Erros,
+                            string.Join(" | ", r.Avisos));
+                    }
                     else
                     {
                         logger.LogWarning(
-                            "[BuscarJogos] {Nome}: link não reconhecido — use apifoot:LEAGUE_ID:SEASON ou fifa:IDCOMPETITION:IDSEASON.",
+                            "[BuscarJogos] {Nome}: link não reconhecido — use apifoot:LEAGUE_ID:SEASON, fifa:IDCOMPETITION:IDSEASON ou flashscore:SLUG.",
                             competicao.Nome);
                     }
                 }

@@ -72,6 +72,9 @@
             <code>fifa:IDCOMPETICAO:IDEDICAO</code> — ex.: <code>fifa:108:291518</code> para o
             Mundial Sub-20 Feminino, Polônia 2026.
             <a asp-action="CompeticoesFifa">Ver competições da FIFA</a>.
+            <br />
+            Torneio que só o Flashscore cobre: use <code>flashscore:SLUG</code>, com o de-para dos times em
+            <code>wwwroot/data/flashscore-SLUG.json</code> — ex.: <code>flashscore:paulista-feminino</code>.
         </small>
         <span asp-validation-for="LinkTransfermarket" class="text-danger"></span>
     </div>
