@@ -204,13 +204,19 @@ namespace ControleFutebolWeb.Services
         ///      Demoner"; o primeiro nome também pelas duas: "Je Soares" ~ "Jessica
         ///      Soares da Silva"), com a última palavra do cadastro inteira — ou o
         ///      contrário, a súmula contida no cadastro ("Ivana Fuso" ~ "Ivana Ferreira Fuso");
-        ///   3. apelido de uma palavra que é sobrenome da súmula ("Lodi" ~ "Andressa
-        ///      Lodi"), com a camisa do cadastro conferindo;
+        ///   3. com a camisa do cadastro conferindo: apelido de uma palavra que é
+        ///      sobrenome da súmula ("Lodi" ~ "Andressa Lodi"), ou a última palavra do
+        ///      cadastro na súmula ("Bia Menezes" ~ "Beatriz Ferreira de Menezes");
         ///   4. o mesmo sem a camisa, para sobrenome de seis letras ou mais
         ///      ("Valverde" ~ "Laura Valverde Moreira") — a checagem de ambiguidade
-        ///      descarta quando outra atleta da súmula tem o mesmo sobrenome.
-        /// Empate no mesmo critério desempata pela camisa; se continuar empatado, fica
-        /// sem par — melhor sem escalação do que com a jogadora errada.
+        ///      descarta quando outra atleta da súmula tem o mesmo sobrenome;
+        ///   5. mesma camisa e o primeiro nome começando igual ("Tainá Maranhão" ~
+        ///      "Tainá Jose Lopes", "Andressinha" ~ "Andressa Cavalari Machry").
+        /// Empate no mesmo critério desempata pela camisa e pelo nome exato. Jogadora
+        /// cadastrada duas vezes com o mesmo nome (acontece: importações diferentes
+        /// criaram a mesma atleta) não é empate de verdade: fica a que tem posição e
+        /// camisa, e na igualdade a mais antiga. Outro empate fica sem par — melhor
+        /// sem escalação do que com a jogadora errada.
         /// </summary>
         internal static Dictionary<int, Jogador> CasarJogadoras(List<Jogador> elenco, List<JogadoraSumula> sumula)
         {
@@ -221,9 +227,11 @@ namespace ControleFutebolWeb.Services
             {
                 (j, a) => NomeJogadorHelper.Corresponde(j.Nome, a.Nome) ||
                           (j.NomeExibicao != j.Nome && NomeJogadorHelper.Corresponde(j.NomeExibicao, a.Nome)),
-                (j, a) => PalavrasContidas(j.Nome, a.Nome) || PalavrasContidas(a.Nome, j.Nome),
-                (j, a) => j.NumeroCamisa == a.Numero && ApelidoSobrenome(j.Nome, a.Nome),
+                (j, a) => PalavrasContidas(j.Nome, a.Nome) || PalavrasContidas(SemPalavraCortada(a.Nome), j.Nome),
+                (j, a) => j.NumeroCamisa == a.Numero &&
+                          (ApelidoSobrenome(j.Nome, a.Nome) || MesmoSobrenome(j.Nome, a.Nome)),
                 (j, a) => ApelidoSobrenome(j.Nome, a.Nome, tamanhoMinimo: 6),
+                (j, a) => j.NumeroCamisa == a.Numero && MesmoComecoDoNome(j.Nome, a.Nome),
             };
 
             foreach (var criterio in criterios)
@@ -238,7 +246,12 @@ namespace ControleFutebolWeb.Services
                         var mesmaCamisa = candidatos.Where(j => j.NumeroCamisa == a.Numero).ToList();
                         var exatos = candidatos.Where(j =>
                             NomeJogadorHelper.Normalizar(j.NomeExibicao) == NomeJogadorHelper.Normalizar(a.Nome)).ToList();
-                        candidatos = mesmaCamisa.Count == 1 ? mesmaCamisa : exatos.Count == 1 ? exatos : candidatos;
+                        candidatos = mesmaCamisa.Count > 0 ? mesmaCamisa : exatos.Count > 0 ? exatos : candidatos;
+                        if (candidatos.Count > 1 && MesmaJogadoraDuplicada(candidatos, a.Numero))
+                            candidatos = new() { candidatos
+                                .OrderByDescending(j => !string.IsNullOrWhiteSpace(j.Posicao))
+                                .ThenByDescending(j => j.NumeroCamisa != null)
+                                .ThenBy(j => j.Id).First() };
                     }
                     if (candidatos.Count != 1) continue;
 
@@ -251,6 +264,11 @@ namespace ControleFutebolWeb.Services
 
                     resultado[a.Numero] = j;
                     usados.Add(j.Id);
+                    // A cópia duplicada da mesma jogadora não pode casar com outra atleta.
+                    foreach (var d in elenco.Where(d => Normal(d.Nome) == Normal(j.Nome) &&
+                                                        (d.NumeroCamisa == null || j.NumeroCamisa == null ||
+                                                         d.NumeroCamisa == j.NumeroCamisa)))
+                        usados.Add(d.Id);
                 }
             }
 
@@ -277,6 +295,41 @@ namespace ControleFutebolWeb.Services
                 (x.i == 0 && x.p.Length == 2 && s[0].StartsWith(x.p, StringComparison.Ordinal)) ||
                 s.Any(q => q == x.p || (x.p.Length == 1 && q[0] == x.p[0]) ||
                            (x.p.Length >= 3 && q.Length >= 3 && q[..3] == x.p[..3])));
+        }
+
+        private static string Normal(string nome) => NomeJogadorHelper.Normalizar(nome);
+
+        // A súmula corta o nome em 33 caracteres ("Eduarda Aparecida da Silva dos Sa"):
+        // a última palavra, pela metade, não serve para comparar.
+        internal static string SemPalavraCortada(string nome)
+        {
+            if (nome.Length < 33) return nome;
+            var i = nome.TrimEnd().LastIndexOf(' ');
+            return i > 0 ? nome[..i] : nome;
+        }
+
+        internal static bool MesmoSobrenome(string cadastro, string sumula)
+        {
+            var c = Palavras(cadastro);
+            return c.Length >= 2 && c[^1].Length >= 4 && !SobrenomesComuns.Contains(c[^1]) &&
+                   Palavras(sumula).Skip(1).Contains(c[^1]);
+        }
+
+        // Mesmo nome e a camisa da súmula (ou nenhuma): é a mesma atleta cadastrada
+        // duas vezes. Duas "Taina" de camisa 1 não servem para a Tainá de camisa 11 da
+        // súmula — aquela é a goleira, e esta é outra jogadora.
+        private static bool MesmaJogadoraDuplicada(List<Jogador> candidatos, int numeroNaSumula) =>
+            candidatos.Select(j => Normal(j.Nome)).Distinct().Count() == 1 &&
+            candidatos.All(j => j.NumeroCamisa == null || j.NumeroCamisa == numeroNaSumula);
+
+        /// <summary>"Tainá Maranhão" ~ "Tainá Jose Lopes", "Isa" ~ "Isabelle Caroline":
+        /// as três primeiras letras do primeiro nome. Só vale com a camisa conferindo.</summary>
+        internal static bool MesmoComecoDoNome(string cadastro, string sumula)
+        {
+            var c = Palavras(cadastro);
+            var s = Palavras(sumula);
+            return c.Length > 0 && s.Length > 0 && c[0].Length >= 3 && s[0].Length >= 3 &&
+                   c[0][..3] == s[0][..3];
         }
 
         internal static bool ApelidoSobrenome(string cadastro, string sumula, int tamanhoMinimo = 4)

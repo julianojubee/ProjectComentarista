@@ -1629,6 +1629,12 @@ namespace ControleFutebolWeb.Controllers
                     rFpf = new ResultadoFpf(false, "Erro ao ler a súmula da FPF: " + ex.Message);
                 }
 
+                // A FINAL pessoal foi clonada da INICIAL antiga (às vezes vazia, de antes
+                // da súmula sair); apagada, a tela a remonta da nova com as substituições.
+                var usuarioReimport = _userManager.GetUserId(User);
+                if (rFpf.Ok && usuarioReimport != null)
+                    await LimparEscalacaoFinalPessoalAsync(_context, id, usuarioReimport);
+
                 await LogFonteExterna.RegistrarAsync(_context, LogFonteExterna.TipoFpf,
                     "Reimportação", rFpf.Ok, await JogoParaLogAsync(_context, id), rFpf.Mensagem, ct);
                 _logger.LogInformation("[ReimportarEscalacao] Jogo {Id} › FPF: {Ok} — {Msg}", id, rFpf.Ok, rFpf.Mensagem);

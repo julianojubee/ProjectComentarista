@@ -190,8 +190,9 @@ namespace ControleFutebolWeb.Tests.Helpers
         [Fact]
         public void CasarJogadoras_AmbiguoFicaSemPar()
         {
-            // Duas "Ana" no elenco e nada que desempate: melhor sem escalação que errada.
-            var elenco = new List<Jogador> { J(1, "Ana Lima"), J(2, "Ana Lima") };
+            // Duas jogadoras diferentes que servem e nada que desempate: melhor sem
+            // escalação que errada. (O mesmo nome duas vezes é cadastro duplicado.)
+            var elenco = new List<Jogador> { J(1, "Ana Lima"), J(2, "A. Lima") };
             var r = FpfSumulaService.CasarJogadoras(elenco, new() { new(8, "Ana Lima Souza", true) });
             Assert.Empty(r);
         }
@@ -230,6 +231,53 @@ namespace ControleFutebolWeb.Tests.Helpers
             var r = FpfSumulaService.CasarJogadoras(new List<Jogador> { J(1, "Valverde") },
                 new() { new(5, "Laura Valverde Moreira", true), new(8, "Ana Valverde", false) });
             Assert.Empty(r);
+        }
+
+        [Fact]
+        public void CasarJogadoras_CadastroDuplicadoComAMesmaCamisaFicaComUmaSo()
+        {
+            var elenco = new List<Jogador>
+            {
+                new() { Id = 1, Nome = "Bruna Calderan", NumeroCamisa = 2 },
+                new() { Id = 2, Nome = "Bruna Calderan", NumeroCamisa = 2, Posicao = "ZAG" },
+            };
+            var r = FpfSumulaService.CasarJogadoras(elenco, new() { new(2, "Bruna Rafagnin Calderan", true) });
+            Assert.Equal(2, r[2].Id);   // a que tem posição
+        }
+
+        [Fact]
+        public void CasarJogadoras_DuplicadaDeOutraCamisaNaoPegaAJogadoraErrada()
+        {
+            // Duas "Taina" de camisa 1 (a goleira, cadastrada duas vezes) e a Tainá
+            // Maranhão de camisa 11: a Tainá 11 da súmula é a Maranhão.
+            var elenco = new List<Jogador>
+            {
+                new() { Id = 1, Nome = "Taina", NumeroCamisa = 1 },
+                new() { Id = 2, Nome = "Taina", NumeroCamisa = 1 },
+                new() { Id = 3, Nome = "Taina Maranhao", NumeroCamisa = 11 },
+            };
+            var r = FpfSumulaService.CasarJogadoras(elenco, new() { new(11, "Tainá Jose Lopes", true) });
+            Assert.Equal(3, r[11].Id);
+        }
+
+        [Fact]
+        public void CasarJogadoras_NomeCortadoNaSumulaETrechoDoSobrenomeComCamisa()
+        {
+            var elenco = new List<Jogador>
+            {
+                new() { Id = 1, Nome = "Eduarda Aparecida da Silva dos Santos" },
+                new() { Id = 2, Nome = "Bia Menezes", NumeroCamisa = 23 },
+                new() { Id = 3, Nome = "Andressinha", NumeroCamisa = 20 },
+            };
+            var r = FpfSumulaService.CasarJogadoras(elenco, new()
+            {
+                new(27, "Eduarda Aparecida da Silva dos Sa", true),
+                new(23, "Beatriz Ferreira de Menezes", false),
+                new(20, "Andressa Cavalari Machry", true),
+            });
+            Assert.Equal(1, r[27].Id);
+            Assert.Equal(2, r[23].Id);
+            Assert.Equal(3, r[20].Id);
         }
 
         [Fact]
