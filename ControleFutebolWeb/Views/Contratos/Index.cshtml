@@ -1,0 +1,196 @@
+@model ControleFutebolWeb.Models.ViewModels.ContratosViewModel
+@using ControleFutebolWeb.Helpers
+@using ControleFutebolWeb.Models
+@{
+    ViewData["Title"] = "Contratos acabando";
+
+    var ptBR = new System.Globalization.CultureInfo("pt-BR");
+    string Milhar(int n) => n.ToString("N0", ptBR);
+
+    Dictionary<string, string> Rota(string ordem, int pagina = 1)
+    {
+        var d = new Dictionary<string, string> { ["ordem"] = ordem };
+        if (Model.LigaId.HasValue) d["ligaId"] = Model.LigaId.Value.ToString();
+        if (Model.TimeId.HasValue) d["timeId"] = Model.TimeId.Value.ToString();
+        if (Model.Prazo != null) d["prazo"] = Model.Prazo;
+        if (pagina > 1) d["pagina"] = pagina.ToString();
+        return d;
+    }
+    string Seta(string coluna) => Model.Ordem == coluna ? "↑" : Model.Ordem == coluna + "_desc" ? "↓" : "";
+    string? AriaSort(string coluna) => Model.Ordem == coluna ? "ascending" : Model.Ordem == coluna + "_desc" ? "descending" : null;
+
+    var opcoesOrdem = new (string Valor, string Rotulo)[]
+    {
+        ("contrato", "Contrato que acaba primeiro"),
+        ("acabando_valor", "Acabando, do mais valioso ao menos"),
+        ("valor_desc", "Maior valor de mercado"),
+        ("valor", "Menor valor de mercado"),
+        ("contrato_desc", "Contrato mais longo"),
+    };
+    var primeiro = (Model.Pagina - 1) * Model.PorPagina + 1;
+    var ultimo = Math.Min(Model.Pagina * Model.PorPagina, Model.Total);
+}
+
+<link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/contratos.css" asp-append-version="true" />
+
+<div class="ct">
+    <div class="ct-cab theme-dark-zone">
+        <h1>Contratos acabando</h1>
+        <p>Quem está sem contrato, quem já pode assinar pré-contrato e quanto vale cada jogador.</p>
+    </div>
+
+    <form asp-action="Index" method="get" class="ct-filtros" role="search">
+        <input type="hidden" name="ordem" value="@Model.Ordem" />
+        <div class="ct-campo">
+            <label for="ligaId">Liga</label>
+            @Html.DropDownList("ligaId", Model.Ligas, "Todas", new { @class = "ct-select", data_buscavel = "Buscar liga…" })
+        </div>
+        <div class="ct-campo">
+            <label for="timeId">Time</label>
+            @Html.DropDownList("timeId", Model.Times, "Todos", new { @class = "ct-select", data_buscavel = "Buscar time…" })
+        </div>
+        <div class="ct-campo">
+            <label for="prazo">Tempo para o término</label>
+            @Html.DropDownList("prazo", Model.Prazos, "Qualquer", new { @class = "ct-select" })
+        </div>
+        <button type="submit" class="ct-btn ct-btn-ouro">Filtrar</button>
+        @if (Model.TemFiltro)
+        {
+            <a asp-action="Index" asp-route-ordem="@Model.Ordem" class="ct-btn ct-btn-neutro">Limpar filtros</a>
+        }
+    </form>
+
+    <div class="ct-corpo">
+        <ul class="ct-legenda" aria-label="Cores dos contratos">
+            <li class="vermelho"><strong>@Milhar(Model.QtdVermelho)</strong> encerrados ou com até 1 mês</li>
+            <li class="amarelo"><strong>@Milhar(Model.QtdAmarelo)</strong> com até 6 meses (pré-contrato)</li>
+            <li><strong>@Milhar(Model.QtdNormal)</strong> com mais de 6 meses</li>
+        </ul>
+
+        <div class="ct-resumo">
+            <span>
+                @if (Model.Total == 0)
+                {
+                    <text>Nenhum contrato</text>
+                }
+                else
+                {
+                    <text>Mostrando <strong>@Milhar(primeiro)–@Milhar(ultimo)</strong> de <strong>@Milhar(Model.Total)</strong> jogadores</text>
+                }
+            </span>
+            <form asp-action="Index" method="get" class="ct-ordem">
+                @foreach (var kv in Rota("").Where(k => k.Key != "ordem"))
+                {
+                    <input type="hidden" name="@kv.Key" value="@kv.Value" />
+                }
+                <label for="ct-ordem">Ordenar por</label>
+                <select id="ct-ordem" name="ordem" class="ct-select" onchange="this.form.submit()">
+                    @foreach (var (valor, rotulo) in opcoesOrdem)
+                    {
+                        <option value="@valor" selected="@(Model.Ordem == valor)">@rotulo</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="ct-btn ct-btn-neutro">Ordenar</button></noscript>
+            </form>
+        </div>
+
+        @if (Model.Total == 0)
+        {
+            <div class="ct-vazio">
+                @if (Model.TemFiltro)
+                {
+                    <text>Nenhum contrato com esses filtros. <a asp-action="Index">Limpar filtros</a></text>
+                }
+                else
+                {
+                    <text>Ainda não há contratos cadastrados. Eles vêm do Transfermarkt, na atualização dos dados dos jogadores.</text>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="ct-tabela-wrap">
+                <table class="ct-tabela">
+                    <thead>
+                        <tr>
+                            <th scope="col">Jogador</th>
+                            <th scope="col">Posição</th>
+                            <th scope="col">Idade</th>
+                            <th scope="col">Time</th>
+                            <th scope="col" aria-sort="@AriaSort("contrato")"><a asp-action="Index" asp-all-route-data="@Rota(Model.Ordem == "contrato" ? "contrato_desc" : "contrato")">Contrato até<span class="seta">@Seta("contrato")</span></a></th>
+                            <th scope="col">Falta</th>
+                            <th scope="col" class="num" aria-sort="@AriaSort("valor")"><a asp-action="Index" asp-all-route-data="@Rota(Model.Ordem == "valor_desc" ? "valor" : "valor_desc")">Valor de mercado<span class="seta">@Seta("valor")</span></a></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var jogador in Model.Itens)
+                        {
+                            var fim = jogador.ContratoAte!.Value;
+                            var cor = ContratoJogadorHelper.Situacao(fim, Model.Hoje) switch
+                            {
+                                SituacaoContrato.Encerrado or SituacaoContrato.NoFim => "vermelho",
+                                SituacaoContrato.Acabando => "amarelo",
+                                _ => null
+                            };
+                            var conferido = jogador.ContratoAtualizadoEm is DateTime em ? $"Conferido no Transfermarkt em {em.ToLocalTime():dd/MM/yyyy}" : null;
+                            <tr class="@cor">
+                                <td class="c-jogador">
+                                    <span class="ct-jogador">
+                                        <span class="ct-foto">
+                                            @if (!string.IsNullOrEmpty(jogador.FotoUrl))
+                                            {
+                                                <img src="@Url.FotoSrc(jogador.FotoUrl)" alt="" loading="lazy" decoding="async" width="36" height="36" onerror="this.remove()" />
+                                            }
+                                        </span>
+                                        <a class="ct-nome" asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
+                                    </span>
+                                </td>
+                                <td class="c-pos" title="@jogador.Posicao">@(string.IsNullOrEmpty(jogador.Posicao) ? "—" : PosicaoJogadorHelper.Sigla(jogador.Posicao))</td>
+                                <td class="c-idade">@(jogador.Idade > 0 ? $"{jogador.Idade} anos" : "—")</td>
+                                <td class="c-time">
+                                    <a class="ct-time" asp-controller="Times" asp-action="Details" asp-route-id="@jogador.TimeId">
+                                        @if (!string.IsNullOrEmpty(jogador.Time.EscudoUrl))
+                                        {
+                                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = jogador.Time.EscudoUrl })" alt="" loading="lazy" decoding="async" />
+                                        }
+                                        <span>@jogador.Time.Nome</span>
+                                    </a>
+                                </td>
+                                <td class="c-data data" title="@conferido">@fim.ToString("dd/MM/yyyy")</td>
+                                <td class="c-prazo ct-prazo">@ContratoJogadorHelper.TempoRestante(fim, Model.Hoje)</td>
+                                <td class="c-valor num">
+                                    @if (jogador.ValorMercado is long valorMercado)
+                                    {
+                                        <span class="ct-valor">@ValorEuros.Formatar(valorMercado)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="ct-sem" title="Sem valor de mercado cadastrado">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="ct-paginas" aria-label="Paginação de contratos">
+                @if (Model.Pagina > 1)
+                {
+                    <a class="ct-btn ct-btn-neutro" asp-action="Index" asp-all-route-data="@Rota(Model.Ordem, Model.Pagina - 1)">Anterior</a>
+                }
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
+                @if (Model.Pagina < Model.TotalPaginas)
+                {
+                    <a class="ct-btn ct-btn-neutro" asp-action="Index" asp-all-route-data="@Rota(Model.Ordem, Model.Pagina + 1)">Próxima</a>
+                }
+            </nav>
+        }
+
+        <p class="ct-fonte">Contratos e valores do Transfermarkt. Renovações recentes só aparecem depois da próxima atualização dos jogadores.</p>
+    </div>
+</div>
