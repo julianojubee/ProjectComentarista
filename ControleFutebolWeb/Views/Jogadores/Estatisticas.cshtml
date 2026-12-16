@@ -136,6 +136,9 @@
     .je-meta-item { font-size: .8rem; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
     .je-meta-item img { width: 16px; height: 16px; object-fit: contain; }
     .je-meta-item.je-meta-clube { color: var(--text-muted); }
+    /* Fim de contrato (Transfermarkt): âmbar nos últimos 6 meses, vermelho se já venceu */
+    .je-meta-item.je-contrato-perto { color: var(--warn); font-weight: 600; }
+    .je-meta-item.je-contrato-vencido { color: var(--bad); font-weight: 600; }
     /* Clube/seleção clicáveis → página do time */
     a.je-meta-clube { text-decoration: none; }
     a.je-meta-clube:hover { color: var(--gold-ink); text-decoration: underline; }
@@ -773,6 +776,20 @@
                             }
                             @Model.Jogador.Time.Nome
                         </a>
+                    }
+                    @if (Model.Jogador.ContratoAte is DateOnly contratoAte)
+                    {
+                        var hoje = DateOnly.FromDateTime(DateTime.Today);
+                        var classeContrato = contratoAte < hoje ? "je-contrato-vencido"
+                            : contratoAte <= hoje.AddMonths(6) ? "je-contrato-perto" : "";
+                        var dicaContrato = string.Join(" · ", new[]
+                        {
+                            Model.Jogador.NoClubeDesde is DateOnly desde ? $"No clube desde {desde:dd/MM/yyyy}" : null,
+                            Model.Jogador.ContratoAtualizadoEm is DateTime em ? $"Fonte: Transfermarkt, conferido em {em.ToLocalTime():dd/MM/yyyy}" : "Fonte: Transfermarkt",
+                        }.Where(x => x != null));
+                        <span class="je-meta-item @classeContrato" title="@dicaContrato">
+                            @(contratoAte < hoje ? "Contrato encerrado em" : "Contrato até") @contratoAte.ToString("dd/MM/yyyy")
+                        </span>
                     }
                     @if (Model.Jogador.Nacionalidade != null)
                     {

@@ -101,5 +101,15 @@ namespace ControleFutebolWeb.Models
         // nacionalidade — o FotMob passa a ser a fonte desses dados.
         public DateTime? SincronizadoFotMobEm { get; set; }
 
+        // Vínculo com o clube, lido do elenco do time no Transfermarkt pelo botão
+        // "Atualizar dados dos jogadores" (Times/Details → Dados). Nem a api-football
+        // nem o FotMob (que hoje exige autenticação) entregam o fim do contrato.
+        // IdTransfermarkt é o id do jogador lá (/profil/spieler/{id}); guardado para
+        // a próxima atualização casar direto, sem depender de nome e nascimento.
+        public long? IdTransfermarkt { get; set; }
+        public DateOnly? ContratoAte { get; set; }
+        public DateOnly? NoClubeDesde { get; set; }
+        public DateTime? ContratoAtualizadoEm { get; set; }
+
     }
 }

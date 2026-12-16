@@ -2258,6 +2258,14 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("atualizado");
 
+                    b.Property<DateOnly?>("ContratoAte")
+                        .HasColumnType("date")
+                        .HasColumnName("contratoate");
+
+                    b.Property<DateTime?>("ContratoAtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("contratoatualizadoem");
+
                     b.Property<DateTime?>("DataNascimento")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("datanascimento");
@@ -2282,6 +2290,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("idfotmob");
 
+                    b.Property<long?>("IdTransfermarkt")
+                        .HasColumnType("bigint")
+                        .HasColumnName("idtransfermarkt");
+
                     b.Property<int?>("IdadeTransfermarkt")
                         .HasColumnType("integer")
                         .HasColumnName("idadetransfermarkt");
@@ -2293,6 +2305,10 @@ namespace ControleFutebolWeb.Migrations
                     b.Property<int?>("NacionalidadeId")
                         .HasColumnType("integer")
                         .HasColumnName("nacionalidadeid");
+
+                    b.Property<DateOnly?>("NoClubeDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("noclubedesde");
 
                     b.Property<string>("Nome")
                         .IsRequired()

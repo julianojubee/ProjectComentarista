@@ -25,6 +25,7 @@ namespace ControleFutebolWeb.Services
         public const string TipoOgol = "ogol";
         public const string TipoFpf = "FPF";
         public const string TipoFlashscore = "Flashscore";
+        public const string TipoTransfermarkt = "Transfermarkt";
 
         /// <summary>
         /// Uma linha por tentativa. Salva na hora (e não junto com a importação) para

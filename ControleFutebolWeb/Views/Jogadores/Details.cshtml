@@ -1,4 +1,4 @@
-@using ControleFutebolWeb.Helpers
+﻿@using ControleFutebolWeb.Helpers
 @model ControleFutebolWeb.Models.Jogador
 @{
     ViewData["Title"] = $"Cadastro de {Model.Nome}";
@@ -61,6 +61,8 @@
                     ? $"{Model.DataNascimento.Value.ToString("d 'de' MMMM 'de' yyyy", ptBR)} ({Model.Idade} anos)" : null);
                 Linha("Altura", Model.Altura.HasValue ? $"{Model.Altura} cm" : null);
                 Linha("Peso", Model.Peso.HasValue ? $"{Model.Peso} kg" : null);
+                Linha("Contrato até", Model.ContratoAte?.ToString("dd/MM/yyyy"));
+                Linha("No clube desde", Model.NoClubeDesde?.ToString("dd/MM/yyyy"));
                 Linha("Observações", Model.Observacoes);
             }
         </dl>

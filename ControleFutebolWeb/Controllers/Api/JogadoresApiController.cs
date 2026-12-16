@@ -80,6 +80,8 @@ namespace ControleFutebolWeb.Controllers.Api
                 SelecaoId = jogador.SelecaoId,
                 SelecaoNome = jogador.Selecao?.Nome,
                 LinkTransfermarket = jogador.LinkTransfermarket,
+                ContratoAte = jogador.ContratoAte,
+                NoClubeDesde = jogador.NoClubeDesde,
                 Observacoes = jogador.Observacoes
             });
         }

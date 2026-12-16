@@ -20,6 +20,8 @@ namespace ControleFutebolWeb.Models.Api
         public int? SelecaoId { get; set; }
         public string? SelecaoNome { get; set; }
         public string? LinkTransfermarket { get; set; }
+        public DateOnly? ContratoAte { get; set; }
+        public DateOnly? NoClubeDesde { get; set; }
         public string? Observacoes { get; set; }
     }
 }

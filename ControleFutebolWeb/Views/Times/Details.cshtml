@@ -1,4 +1,4 @@
-@model ControleFutebolWeb.Models.TimeDetalhesViewModel
+﻿@model ControleFutebolWeb.Models.TimeDetalhesViewModel
 @using ControleFutebolWeb.Helpers
 @removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 
@@ -838,7 +838,7 @@
                             <button type="submit" class="ctd-action-btn">Buscar elenco</button>
                         </form>
                         <form method="post" asp-action="AtualizarDadosJogadores" asp-controller="Times" asp-route-id="@Model.Time.Id"
-                              onsubmit="return confirm('Buscar idade, altura e peso na API para os jogadores do elenco que ainda não têm esses dados?')">
+                              onsubmit="return confirm('Buscar idade, altura e peso na API para quem ainda não tem, e o período de contrato do elenco no Transfermarkt?')">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="ctd-action-btn">Atualizar dados dos jogadores</button>
                         </form>
