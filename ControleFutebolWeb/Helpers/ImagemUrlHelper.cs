@@ -4,6 +4,17 @@ namespace ControleFutebolWeb.Helpers
 {
     public static class ImagemUrlHelper
     {
+        /// <summary>Fotos de jogador escolhidas no AtualizadorTransfermarkt.</summary>
+        public const string HostFotosTransfermarkt = "img.a.transfermarkt.technology";
+
+        /// <summary>
+        /// A foto foi escolhida à mão no lugar da que a api-football dá (em geral, uma
+        /// silhueta). As atualizações pela api-football não podem trazer a antiga de volta.
+        /// </summary>
+        public static bool EhFotoTransfermarkt(string? foto) =>
+            Uri.TryCreate(foto, UriKind.Absolute, out var uri) &&
+            uri.Host.Equals(HostFotosTransfermarkt, StringComparison.OrdinalIgnoreCase);
+
         /// <summary>
         /// Resolve a URL de exibição de uma foto/imagem.
         /// Hosts do api-sports passam pelo MediaProxy (que injeta a chave da API e

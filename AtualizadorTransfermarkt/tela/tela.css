@@ -111,6 +111,13 @@ label.at-card { cursor: pointer; }
 .at-tabela td.data { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .at-tabela tr.conferir td { background: rgba(245,158,11,.08); }
 .at-tabela tr.fora td:nth-child(n+3) { opacity: .6; }
+.at-pessoa { display: flex; gap: 12px; align-items: flex-start; min-width: 190px; }
+.at-retrato { width: 64px; height: 64px; flex: none; border-radius: 10px; overflow: hidden; background: var(--p-4); border: 1px solid var(--line); display: grid; place-items: center; }
+.at-retrato img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.at-retrato.vazio { font-size: .72rem; color: var(--text-muted); border-style: dashed; }
+a.at-retrato:hover, a.at-retrato:focus-visible { border-color: #d4a520; }
+.at-troca { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .84rem; cursor: pointer; white-space: nowrap; }
+.at-lote { margin: 0 0 14px; }
 .at-tabela small { display: block; color: var(--warn); font-size: .82rem; }
 .at-tabela small.neutro { color: var(--text-muted); }
 .at-nota { padding: 10px 14px; margin: 0; border-top: 1px solid var(--line-soft); font-size: .86rem; color: var(--text-muted); }

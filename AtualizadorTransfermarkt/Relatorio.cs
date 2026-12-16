@@ -28,10 +28,12 @@ public class Relatorio
     }
 
     private void Casado(Mudanca m, bool incluido) => Linha(m.Time.Nome,
-        !incluido ? "Retirado do script" : m.TemMudanca ? "Atualizar" : "Sem mudança",
+        !incluido ? "Retirado do script" : m.TemMudanca || m.TrocarFoto ? "Atualizar" : "Sem mudança",
         m.Jogador.Id, m.Jogador.Nome, m.Tm.Nome, m.Tm.Id, m.CasadoPor,
         m.Jogador.ContratoAte, m.Tm.ContratoAte, m.Jogador.NoClubeDesde, m.Tm.NoClubeDesde,
         string.Join(", ", new[] { m.PreencheNascimento ? "preenche nascimento" : "", m.PreencheAltura ? "preenche altura" : "",
+                m.NomeCompleto is { } n ? $"nome completo: {n.Primeiro} {n.Ultimo}" : "",
+                incluido && m.TrocarFoto ? "troca a foto" : "",
                 m.PossivelDuplicado is { } d ? $"possível duplicado de {d.Nome} ({d.Id})" : "" }
             .Where(s => s != "")));
 

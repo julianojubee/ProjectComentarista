@@ -46,10 +46,19 @@ function imagem(url, nome, escudo) {
     const caixa = el('span', { className: 'at-logo' + (escudo ? ' escudo' : '') });
     const sigla = () => caixa.replaceChildren((nome || '?').slice(0, 3).toUpperCase());
     if (!url) { sigla(); return caixa; }
-    const src = url.startsWith('/') ? SITE + url
-        : url.includes('media.api-sports.io') ? `${SITE}/MediaProxy/Imagem?url=${encodeURIComponent(url)}` : url;
-    caixa.append(el('img', { referrerPolicy: 'no-referrer', src, alt: '', onerror: sigla }));
+    caixa.append(el('img', { referrerPolicy: 'no-referrer', src: endereco(url), alt: '', onerror: sigla }));
     return caixa;
+}
+const endereco = url => url.startsWith('/') ? SITE + url
+    : url.includes('media.api-sports.io') ? `${SITE}/MediaProxy/Imagem?url=${encodeURIComponent(url)}` : url;
+
+// Retrato com o mesmo corte das telas do site; o clique abre a imagem inteira.
+function retrato(url, nome, origem) {
+    const vazio = () => el('span', { className: 'at-retrato vazio' }, 'Sem foto');
+    if (!url) return vazio();
+    const a = el('a', { className: 'at-retrato', href: endereco(url), target: '_blank', rel: 'noopener noreferrer' },
+        el('img', { referrerPolicy: 'no-referrer', loading: 'lazy', src: endereco(url), alt: `Foto de ${nome} no ${origem}`, onerror: () => a.replaceWith(vazio()) }));
+    return a;
 }
 
 const aviso = (texto, tipo = 'erro') => el('div', { className: `at-aviso ${tipo}`, role: 'alert' }, texto);
@@ -216,6 +225,7 @@ function resumoTime(t) {
 function telaConferencia(estado) {
     const todos = estado.times.flatMap(t => t.jogadores);
     const fora = new Set(todos.filter(j => j.duplicado).map(j => j.id));
+    const trocar = new Set(todos.filter(j => j.sugereFoto).map(j => j.id));
     const processados = estado.times.filter(t => !t.falha).length;
     const abertos = new Set();
     const texto = el('p', { 'aria-live': 'polite' });
@@ -223,12 +233,14 @@ function telaConferencia(estado) {
     const lista = el('div');
     const gerar = el('button', {
         type: 'button', className: 'at-btn',
-        onclick: () => gerarScript(todos.filter(j => !fora.has(j.id)).map(j => j.id), gerar, pronto)
+        onclick: () => gerarScript(todos.filter(j => !fora.has(j.id)).map(j => j.id), [...trocar], gerar, pronto)
     }, 'Gerar script');
 
     const contar = () => {
         const n = todos.length - fora.size;
+        const fotos = [...trocar].filter(id => !fora.has(id)).length;
         texto.replaceChildren(b(n), n === 1 ? ' jogador vai para o script' : ' jogadores vão para o script',
+            fotos ? `, ${qtd(fotos, 'com foto nova', 'com foto nova')}` : '',
             fora.size ? `, ${qtd(fora.size, 'desmarcado', 'desmarcados')}` : '');
         gerar.disabled = !n;
         pronto.replaceChildren();   // o script gerado antes já não corresponde à seleção
@@ -244,8 +256,14 @@ function telaConferencia(estado) {
                     contar();
                 }
             })),
-            el('td', {}, j.nome, j.duplicado && el('small', {}, `Parece ser a mesma pessoa que ${j.duplicado}`)),
-            el('td', {}, j.nomeTm),
+            el('td', {}, el('div', { className: 'at-pessoa' }, retrato(j.fotoSite, j.nome, 'site'), el('div', {}, j.nome, j.nomeCompleto && el('small', { className: 'neutro' }, `Nome completo: ${j.nomeCompleto}`),
+                j.duplicado && el('small', {}, `Parece ser a mesma pessoa que ${j.duplicado}`),
+                j.fotoNoSite === 'Generica' && el('small', { className: 'neutro' }, 'Foto genérica')))),
+            el('td', {}, el('div', { className: 'at-pessoa' }, retrato(j.fotoTm, j.nomeTm, 'Transfermarkt'), el('div', {}, j.nomeTm,
+                j.trocaFoto && el('label', { className: 'at-troca' }, el('input', {
+                    type: 'checkbox', checked: trocar.has(j.id), 'aria-label': `Usar a foto do Transfermarkt em ${j.nome}`,
+                    onchange: e => { e.target.checked ? trocar.add(j.id) : trocar.delete(j.id); contar(); }
+                }), 'Usar esta foto')))),
             el('td', { className: 'data' }, data(j.contrato) || 'Não informado',
                 j.contratoAntes && j.contratoAntes !== j.contrato && el('small', { className: 'neutro' }, `Antes: ${data(j.contratoAntes)}`)),
             el('td', { className: 'data' }, data(j.desde) || 'Não informado'),
@@ -259,7 +277,8 @@ function telaConferencia(estado) {
     const filtros = {
         todos: ['Todos', () => true],
         conferir: ['Para conferir', soPeloNome],
-        novos: ['Com dado novo', j => j.temMudanca]
+        novos: ['Com dado novo', j => j.temMudanca],
+        fotos: ['Sem foto de verdade', j => j.sugereFoto]
     };
     const colunas = ['Incluir', 'No site', 'No Transfermarkt', 'Contrato até', 'No clube desde', 'Encontrado por'];
     const blocoTime = (t, qual) => {
@@ -267,7 +286,7 @@ function telaConferencia(estado) {
         if (t.falha) return geral && el('div', { className: 'at-time at-time-linha' }, resumoTime(t));
         const jogadores = t.jogadores.filter(filtros[qual][1]);
         if (!jogadores.length) return null;
-        const bloco = el('details', { className: 'at-time', open: qual === 'conferir' || estado.times.length === 1 || abertos.has(t.id) },
+        const bloco = el('details', { className: 'at-time', open: qual === 'conferir' || qual === 'fotos' || estado.times.length === 1 || abertos.has(t.id) },
             el('summary', {}, resumoTime(t)),
             el('div', { className: 'at-tabela' }, el('table', {},
                 el('thead', {}, el('tr', {}, colunas.map(c => el('th', { scope: 'col' }, c)))),
@@ -285,6 +304,11 @@ function telaConferencia(estado) {
     const desenhar = qual => {
         abas.forEach(a => a.setAttribute('aria-pressed', a.dataset.filtro === qual));
         const blocos = estado.times.map(t => blocoTime(t, qual)).filter(Boolean);
+        const sugeridas = qual === 'fotos' ? todos.filter(j => j.sugereFoto) : [];
+        const marcarFotos = sim => { sugeridas.forEach(j => sim ? trocar.add(j.id) : trocar.delete(j.id)); contar(); desenhar(qual); };
+        if (sugeridas.length) blocos.unshift(el('div', { className: 'at-acoes at-lote' },
+            el('button', { type: 'button', className: 'at-link', onclick: () => marcarFotos(true) }, 'Usar todas as fotos'),
+            el('button', { type: 'button', className: 'at-link', onclick: () => marcarFotos(false) }, 'Não usar nenhuma')));
         lista.replaceChildren(...(blocos.length ? blocos : [el('p', { className: 'at-vazio' }, 'Nenhum jogador aqui.')]));
     };
     const abas = Object.entries(filtros).map(([f, [rotulo, passa]]) => el('button', {
@@ -319,18 +343,18 @@ function botaoCopiar(rotulo, texto, classe = 'at-link') {
     return botao;
 }
 
-const contagem = (jogadores, links) =>
-    qtd(jogadores, 'jogador', 'jogadores') + (links ? ` e ${qtd(links, 'link de time', 'links de time')}` : '');
+const contagem = (jogadores, links, fotos) =>
+    qtd(jogadores, 'jogador', 'jogadores') + (fotos ? ` (${num(fotos)} com foto nova)` : '') + (links ? ` e ${qtd(links, 'link de time', 'links de time')}` : '');
 
-async function gerarScript(jogadores, botao, destino) {
+async function gerarScript(jogadores, fotos, botao, destino) {
     botao.disabled = true;
     try {
-        const r = await api('/api/script', { jogadores });
+        const r = await api('/api/script', { jogadores, fotos });
         const onde = ambiente.local ? 'no banco de desenvolvimento' : 'em produção';
         const executar = r.podeExecutar && el('button', {
             type: 'button', className: 'at-btn',
             onclick: async () => {
-                if (await confirmar(`Atualizar ${contagem(r.jogadores, r.links)}?`,
+                if (await confirmar(`Atualizar ${contagem(r.jogadores, r.links, r.fotos)}?`,
                     ambiente.local ? 'A mudança vai para o banco de desenvolvimento.' : 'A mudança aparece no site na hora. O programa salva antes um arquivo para desfazer.',
                     'Atualizar'))
                     if (await executarScript(r, executar, resultado) !== 'NadaGravado') pendente.remove();
@@ -339,7 +363,7 @@ async function gerarScript(jogadores, botao, destino) {
         const pendente = el('p', {}, ambiente.local ? 'O banco ainda não mudou.' : 'O site ainda não mudou.');
         const resultado = el('div', { 'aria-live': 'polite' });
         destino.replaceChildren(el('section', { className: 'at-pronto' },
-            el('h2', {}, `Script gerado com ${contagem(r.jogadores, r.links)}`),
+            el('h2', {}, `Script gerado com ${contagem(r.jogadores, r.links, r.fotos)}`),
             pendente,
             el('div', { className: 'at-acoes' }, executar, r.comando && botaoCopiar('Copiar comando do terminal', r.comando)),
             resultado,

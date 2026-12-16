@@ -2541,7 +2541,8 @@ namespace ControleFutebolWeb.Controllers
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(info.FotoUrl) && jogador.FotoUrl != info.FotoUrl)
+                if (!string.IsNullOrWhiteSpace(info.FotoUrl) && jogador.FotoUrl != info.FotoUrl &&
+                    !ImagemUrlHelper.EhFotoTransfermarkt(jogador.FotoUrl))
                 {
                     jogador.FotoUrl = info.FotoUrl;
                     alteracoes.Add("foto");
@@ -2654,7 +2655,8 @@ namespace ControleFutebolWeb.Controllers
                         }
                     }
 
-                    if (!string.IsNullOrWhiteSpace(info.FotoUrl) && jogador.FotoUrl != info.FotoUrl)
+                    if (!string.IsNullOrWhiteSpace(info.FotoUrl) && jogador.FotoUrl != info.FotoUrl &&
+                    !ImagemUrlHelper.EhFotoTransfermarkt(jogador.FotoUrl))
                     {
                         jogador.FotoUrl = info.FotoUrl;
                         mudou = true;

@@ -25,7 +25,8 @@ namespace ControleFutebolWeb.Controllers
                            .Append(_hostFotosFifa)  // fotos oficiais de jogadoras e técnicos da FIFA
                            .Append(_hostFlashscore) // escudos dos times importados do Flashscore
                            .Append(_hostOgol)       // escudos dos times importados do ogol
-                           .Append(_hostFotosOgol), // fotos das jogadoras importadas do ogol
+                           .Append(_hostFotosOgol) // fotos das jogadoras importadas do ogol
+                           .Append(Helpers.ImagemUrlHelper.HostFotosTransfermarkt), // fotos trocadas pelo AtualizadorTransfermarkt
             StringComparer.OrdinalIgnoreCase);
 
         // CDN de imagens do ogol/zerozero: as fotos do elenco

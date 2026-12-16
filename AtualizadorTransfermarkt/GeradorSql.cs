@@ -29,12 +29,13 @@ public static class GeradorSql
         L();
         L("CREATE TEMP TABLE tm_carga (");
         L("    id integer PRIMARY KEY, timeid integer, idtm bigint, contratoate date,");
-        L("    noclubedesde date, nascimento date, altura integer) ON COMMIT DROP;");
+        L("    noclubedesde date, nascimento date, altura integer, primeiro text, ultimo text, foto text) ON COMMIT DROP;");
         L();
         L("INSERT INTO tm_carga VALUES");
         L(string.Join(",\n", mudancas.Select(m =>
             $"({m.Jogador.Id}, {m.Time.Id}, {m.Tm.Id}, {Data(m.Tm.ContratoAte)}, {Data(m.Tm.NoClubeDesde)}, " +
-            $"{Data(m.Tm.Nascimento)}, {m.Tm.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"})")) + ";");
+            $"{Data(m.Tm.Nascimento)}, {m.Tm.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, " +
+            $"{Texto(m.NomeCompleto?.Primeiro)}, {Texto(m.NomeCompleto?.Ultimo)}, {Texto(m.TrocarFoto ? m.FotoNova : null)})")) + ";");
         L();
         L("-- Pulados: mudaram de time ou ganharam outro id depois que o script foi gerado.");
         L("SELECT c.id AS pulado_id, j.nome, c.timeid AS time_no_script, j.timeid AS time_atual");
@@ -55,10 +56,15 @@ public static class GeradorSql
         L("    noclubedesde = c.noclubedesde,");
         L("    datanascimento = COALESCE(j.datanascimento, c.nascimento::timestamp),");
         L("    altura = COALESCE(j.altura, c.altura),");
+        L($"    primeironome = CASE WHEN {FaltaNome} THEN c.primeiro ELSE j.primeironome END,");
+        L($"    ultimonome = CASE WHEN {FaltaNome} THEN c.ultimo ELSE j.ultimonome END,");
+        L("    fotourl = COALESCE(c.foto, j.fotourl),");
         L("    contratoatualizadoem = now(),");
         L("    dtalt = CASE WHEN (j.idtransfermarkt, j.contratoate, j.noclubedesde) IS DISTINCT FROM (c.idtm, c.contratoate, c.noclubedesde)");
         L("                   OR (j.datanascimento IS NULL AND c.nascimento IS NOT NULL)");
         L("                   OR (j.altura IS NULL AND c.altura IS NOT NULL)");
+        L($"                   OR ({FaltaNome})");
+        L("                   OR (c.foto IS NOT NULL AND c.foto IS DISTINCT FROM j.fotourl)");
         L("                 THEN now() ELSE j.dtalt END");
         L("FROM tm_carga c");
         L("WHERE j.id = c.id AND j.timeid = c.timeid");
@@ -82,12 +88,14 @@ public static class GeradorSql
         L("BEGIN;");
         L("CREATE TEMP TABLE tm_antes (");
         L("    id integer PRIMARY KEY, timeid integer, idtm_novo bigint, idtm bigint, contratoate date, noclubedesde date,");
-        L("    nascimento timestamp, altura integer, atualizadoem timestamptz) ON COMMIT DROP;");
+        L("    nascimento timestamp, altura integer, atualizadoem timestamptz,");
+        L("    primeiro text, ultimo text, foto text) ON COMMIT DROP;");
         L("INSERT INTO tm_antes VALUES");
         L(string.Join(",\n", antes.Jogadores.Select(j =>
             $"({j.Id}, {j.TimeId}, {idTm[j.Id]}, {j.IdTransfermarkt?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, " +
             $"{Data(j.ContratoAte)}, {Data(j.NoClubeDesde)}, {Hora(j.DataNascimento, "")}, " +
-            $"{j.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, {Hora(j.ContratoAtualizadoEm, "+00")})")) + ";");
+            $"{j.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, {Hora(j.ContratoAtualizadoEm, "+00")}, " +
+            $"{Texto(j.PrimeiroNome)}, {Texto(j.UltimoNome)}, {Texto(j.FotoUrl)})")) + ";");
         L();
         var links = script.Links.Where(l => antes.TimesSemLink.Contains(l.Key)).ToList();
         if (links.Count > 0)
@@ -99,12 +107,26 @@ public static class GeradorSql
         }
         L("UPDATE jogadores j SET");
         L("    idtransfermarkt = a.idtm, contratoate = a.contratoate, noclubedesde = a.noclubedesde,");
-        L("    datanascimento = a.nascimento, altura = a.altura, contratoatualizadoem = a.atualizadoem, dtalt = now()");
+        L("    datanascimento = a.nascimento, altura = a.altura, contratoatualizadoem = a.atualizadoem,");
+        L("    primeironome = a.primeiro, ultimonome = a.ultimo, fotourl = a.foto, dtalt = now()");
         L("FROM tm_antes a");
         L("WHERE j.id = a.id AND j.timeid = a.timeid AND j.idtransfermarkt = a.idtm_novo;");
         L();
         L("COMMIT;");
         return sb.ToString();
+    }
+
+    private const string FaltaNome =
+        "c.primeiro IS NOT NULL AND (COALESCE(j.primeironome, '') = '' OR COALESCE(j.ultimonome, '') = '')";
+
+    /// <summary>Texto que vem de fora, entre aspas e só com ASCII ("Abad\u00ED").</summary>
+    private static string Texto(string? s)
+    {
+        if (s == null) return "NULL";
+        var sb = new StringBuilder("E'");
+        foreach (var c in s)
+            sb.Append(c is >= ' ' and <= '~' and not '\'' and not '\\' ? c.ToString() : $"\\u{(int)c:X4}");
+        return sb.Append('\'').ToString();
     }
 
     private static string Hora(DateTime? d, string fuso) =>

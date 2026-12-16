@@ -15,7 +15,7 @@ public static class Tela
     public static int Porta { get; set; } = 5178;
 
     public record PedidoBusca(List<int> Times, int? Liga);
-    public record PedidoScript(List<int> Jogadores);
+    public record PedidoScript(List<int> Jogadores, List<int>? Fotos);
     public record PedidoExecucao(string Id);
 
     public static async Task AbrirAsync(Leitor leitor, Saida saida, bool local, string? destinoSsh, string banco, Executor? executor, bool abrirNavegador)
@@ -69,6 +69,11 @@ public static class Tela
                 return Results.Conflict(new { erro = "Espere a busca terminar para gerar o script." });
 
             var escolhidos = p.Jogadores.ToHashSet();
+            var fotos = (p.Fotos ?? []).ToHashSet();
+            resultados = [.. resultados.Select(r => r with
+            {
+                Casados = [.. r.Casados.Select(m => m with { TrocarFoto = m.FotoNova != null && fotos.Contains(m.Jogador.Id) })]
+            })];
             var (csv, script) = await saida.GravarAsync(resultados, m => escolhidos.Contains(m.Jogador.Id));
             if (script == null) return Results.BadRequest(new { erro = "Marque pelo menos um jogador." });
             if (!execucoes.Preparar(script))
@@ -76,6 +81,7 @@ public static class Tela
             return Results.Ok(new
             {
                 script.Id, csv, script.Sql, jogadores = script.Mudancas.Count, links = script.Links.Count,
+                fotos = script.Mudancas.Count(m => m.TrocarFoto),
                 podeExecutar = executor != null, comando = Comando(script.Sql)
             });
         });
@@ -182,6 +188,7 @@ public class BuscaEmAndamento(Leitor leitor)
         try
         {
             using var http = new HttpClient();
+            using var httpFotos = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             var buscador = new Buscador(http);
             var times = await leitor.ElencosAsync(ids, ct);
             lock (_trava) _total = times.Count;
@@ -193,7 +200,7 @@ public class BuscaEmAndamento(Leitor leitor)
             {
                 ct.ThrowIfCancellationRequested();
                 lock (_trava) _timeAtual = time.Nome;
-                var r = await buscador.BuscarAsync(time, elenco, ct);
+                var r = await FotosJogador.ConferirAsync(httpFotos, await buscador.BuscarAsync(time, elenco, ct), ct);
                 lock (_trava) { _resultados.Add(r); _recusado = buscador.Recusado; }
             }
         }
@@ -223,6 +230,9 @@ public class BuscaEmAndamento(Leitor leitor)
                         m.Jogador.Id, m.Jogador.Nome, nomeTm = m.Tm.Nome, m.CasadoPor, m.TemMudanca,
                         contratoAntes = m.Jogador.ContratoAte, contrato = m.Tm.ContratoAte, desde = m.Tm.NoClubeDesde,
                         m.PreencheNascimento, m.PreencheAltura,
+                        fotoSite = m.Jogador.FotoUrl, fotoTm = m.Tm.FotoUrl, trocaFoto = m.FotoNova != null, m.SugereFoto,
+                        fotoNoSite = m.Foto.ToString(),
+                        nomeCompleto = m.NomeCompleto is { } n ? $"{n.Primeiro} {n.Ultimo}" : null,
                         duplicado = m.PossivelDuplicado is { } d ? $"{d.Nome} ({d.Id})" : null
                     })
                 }).ToList()

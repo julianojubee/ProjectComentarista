@@ -1,4 +1,5 @@
 using AtualizadorTransfermarkt;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using Xunit;
 using static ControleFutebolWeb.Services.TransfermarktContratosService;
@@ -19,8 +20,8 @@ namespace ControleFutebolWeb.Tests.Services
                 new Mudanca(Flamengo, new Jogador { Id = 11 }, new JogadorTM(5, "X", null, null, null, null, null)),
             ], new DateTime(2026, 12, 16));
 
-            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193)", sql);
-            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL);", sql);
+            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193, NULL, NULL, NULL)", sql);
+            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL);", sql);
             Assert.Contains("j.timeid = c.timeid", sql);
             Assert.All(sql, c => Assert.True(c < 128));
         }
@@ -159,15 +160,91 @@ namespace ControleFutebolWeb.Tests.Services
             var links = new Dictionary<int, ClubeTM> { [344] = new(614, "CR Flamengo", "flamengo"), [5] = new(7, "X", "x") };
             var script = new Script("a", "a.csv", "a.sql", "", [new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi)], links);
             var antes = new EstadoAnterior(
-                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc))],
+                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png")],
                 [344]);
 
             var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
 
-            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00')", sql);
+            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00', NULL, E'D\\u0027\\u00C1vila', E'/a.png')", sql);
             Assert.Contains("(344, '", sql);
             Assert.DoesNotContain("(5, '", sql);
             Assert.Contains("j.idtransfermarkt = a.idtm_novo", sql);
+        }
+
+        [Theory]
+        [InlineData("F. Abadía", null, null, "Federico Abadía", "Federico|Abadía")]
+        [InlineData("N. de la Cruz", "", "", "Nicolás de la Cruz", "Nicolás|de la Cruz")]
+        [InlineData("E. Millot", null, "Millot", "Énzo Millot", "Énzo|Millot")]
+        [InlineData("F. Abadía", "Federico", "Abadía", "Federico Abadía", null)]     // já tem
+        [InlineData("Federico Abadía", null, null, "Federico Abadía", null)]          // não é abreviado
+        [InlineData("A. da Silva Ventura", null, null, "Andrew", null)]               // lá só tem o apelido
+        [InlineData("J. Silva", null, null, "Pedro Silva", null)]                     // outra inicial
+        [InlineData("J. Silva", null, null, "J. Silva", null)]
+        public void Nome_completo_so_entra_em_quem_esta_abreviado(string nome, string? primeiro, string? ultimo, string nomeTm, string? esperado)
+        {
+            var m = new Mudanca(Flamengo, new Jogador { Id = 1, Nome = nome, PrimeiroNome = primeiro, UltimoNome = ultimo },
+                new JogadorTM(1, nomeTm, null, null, null, null, null));
+
+            Assert.Equal(esperado, m.NomeCompleto is { } n ? $"{n.Primeiro}|{n.Ultimo}" : null);
+        }
+
+        [Fact]
+        public void Sql_escreve_o_nome_em_ascii_e_sem_escapar_das_aspas()
+        {
+            var tm = new JogadorTM(9, "Iñaki O'Neil\\'; DROP TABLE times;--", null, null, null, null, null);
+            var sql = GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 10, Nome = "I. O'Neil" }, tm)], new DateTime(2026, 12, 16));
+
+            Assert.Contains(@"E'I\u00F1aki', E'O\u0027Neil\u005C\u0027; DROP TABLE times;--', NULL)", sql);
+            Assert.All(sql, c => Assert.True(c < 128));
+        }
+
+        private const string FotoTm = "https://img.a.transfermarkt.technology/portrait/big/670569-1556628592.png";
+
+        [Theory]
+        [InlineData(null, FotoTm, FotoNoSite.Vazia, true)]
+        [InlineData("https://media.api-sports.io/football/players/1.png", FotoTm, FotoNoSite.Generica, true)]
+        [InlineData("https://media.api-sports.io/football/players/1.png", FotoTm, FotoNoSite.Propria, false)]
+        [InlineData("https://media.api-sports.io/football/players/1.png", FotoTm, FotoNoSite.Desconhecida, false)]
+        [InlineData(null, null, FotoNoSite.Vazia, false)]
+        [InlineData(FotoTm, FotoTm, FotoNoSite.Propria, false)]
+        public void Foto_so_e_sugerida_quando_o_site_nao_tem_uma_de_verdade(string? noSite, string? noTm, FotoNoSite situacao, bool sugere)
+        {
+            var m = new Mudanca(Flamengo, new Jogador { Id = 1, Nome = "X", FotoUrl = noSite }, Rossi with { FotoUrl = noTm }) { Foto = situacao };
+
+            Assert.Equal(sugere, m.SugereFoto);
+        }
+
+        [Fact]
+        public void Foto_so_vai_para_o_script_de_quem_foi_marcado()
+        {
+            var m = new Mudanca(Flamengo, new Jogador { Id = 1, Nome = "X" }, Rossi with { FotoUrl = FotoTm }) { Foto = FotoNoSite.Vazia };
+
+            Assert.DoesNotContain(FotoTm, GeradorSql.Gerar([m], new DateTime(2026, 12, 16)));
+            Assert.Contains($"E'{FotoTm}')", GeradorSql.Gerar([m with { TrocarFoto = true }], new DateTime(2026, 12, 16)));
+        }
+
+        [Theory]
+        [InlineData("""<img src="data:image/gif;base64,R0" data-src="https://img.a.transfermarkt.technology/portrait/medium/670569-1556628592.png?lm=4711" />""", FotoTm)]
+        [InlineData("""<img data-src="https://img.a.transfermarkt.technology/portrait/medium/default.jpg?lm=4711" />""", null)]
+        [InlineData("""<img data-src="https://outro.site/portrait/medium/1.png" />""", null)]
+        [InlineData("", null)]
+        public void Elenco_le_a_foto_grande_e_ignora_a_silhueta_de_la(string img, string? esperada)
+        {
+            var elenco = LerElenco($"""
+                <div id="yw1"><table class="items"><tbody><tr class="odd"><td>{img}</td>
+                <td class="hauptlink"><a href="/x/profil/spieler/670569">Federico Abadía</a></td></tr></tbody></table></div>
+                """);
+
+            Assert.Equal(esperada, Assert.Single(elenco).FotoUrl);
+        }
+
+        [Fact]
+        public void Foto_do_transfermarkt_e_reconhecida_pelo_host_exato()
+        {
+            Assert.True(ImagemUrlHelper.EhFotoTransfermarkt(FotoTm));
+            Assert.False(ImagemUrlHelper.EhFotoTransfermarkt("https://media.api-sports.io/football/players/1.png"));
+            Assert.False(ImagemUrlHelper.EhFotoTransfermarkt("https://img.a.transfermarkt.technology.evil.com/1.png"));
+            Assert.False(ImagemUrlHelper.EhFotoTransfermarkt(null));
         }
     }
 }

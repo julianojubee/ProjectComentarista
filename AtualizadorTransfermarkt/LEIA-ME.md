@@ -36,6 +36,10 @@ aberta enquanto usa.
 1. Escolha a liga (competições de clubes do site, na temporada mais recente).
 2. Marque os times ou busque todos. Os sem link são procurados na hora.
 3. Confira os jogadores. Possíveis cadastros duplicados já vêm desmarcados.
+   Quem só tem o nome abreviado ("F. Abadía") ganha o nome completo; o nome curto do
+   campinho não muda.
+   As fotos do site e do Transfermarkt aparecem lado a lado. "Usar esta foto" já vem marcado
+   para quem está sem foto ou com a silhueta genérica da api-football.
 4. Gere o script e clique em **Executar em produção**. Só aí o site muda. Se preferir, copie
    o comando e rode no PowerShell.
 

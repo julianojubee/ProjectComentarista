@@ -261,7 +261,7 @@ namespace ControleFutebolWeb.Services
 
         public record JogadorTM(
             long Id, string Nome, int? Camisa, DateOnly? Nascimento, int? Altura,
-            DateOnly? NoClubeDesde, DateOnly? ContratoAte);
+            DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null);
 
         /// <summary>Id do clube num link do Transfermarkt (".../verein/5").</summary>
         public static int? ExtrairIdClube(string? link)
@@ -375,7 +375,8 @@ namespace ControleFutebolWeb.Services
                     Data(Celula(colNasc)),
                     Altura(Celula(colAltura)),
                     Data(Celula(colDesde)),
-                    Data(Celula(colContrato))));
+                    Data(Celula(colContrato)),
+                    Foto(tr)));
             }
 
             return lista;
@@ -392,6 +393,22 @@ namespace ControleFutebolWeb.Services
             if (titulo.Length > 100) titulo = titulo[..100];
             return $"a página veio sem a tabela do elenco ({html.Length} caracteres, título \"{titulo}\")";
         }
+
+        // O retrato do elenco vem pequeno ("/medium/"); o mesmo arquivo existe em "/big/".
+        // Quem não tem foto vem com "default.jpg", a silhueta de lá.
+        private static string? Foto(HtmlNode linha)
+        {
+            foreach (var img in linha.SelectNodes(".//img") ?? Enumerable.Empty<HtmlNode>())
+            {
+                var m = RxFoto.Match(img.GetAttributeValue("data-src", "") + " " + img.GetAttributeValue("src", ""));
+                if (m.Success)
+                    return m.Groups[1].Value.StartsWith("default", StringComparison.OrdinalIgnoreCase) ? null
+                        : $"https://{ImagemUrlHelper.HostFotosTransfermarkt}/portrait/big/{m.Groups[1].Value}";
+            }
+            return null;
+        }
+
+        private static readonly Regex RxFoto = new(@"https://img\.a\.transfermarkt\.technology/portrait/\w+/([\w.-]+\.(?:jpe?g|png|webp))", RegexOptions.IgnoreCase);
 
         private static DateOnly? Data(string texto)
         {

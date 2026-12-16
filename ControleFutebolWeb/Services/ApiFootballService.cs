@@ -3109,7 +3109,7 @@ namespace ControleFutebolWeb.Services
                 }
                 else if (info != null)
                 {
-                    if (!string.IsNullOrEmpty(info.FotoUrl))
+                    if (!string.IsNullOrEmpty(info.FotoUrl) && !Helpers.ImagemUrlHelper.EhFotoTransfermarkt(jogador.FotoUrl))
                         jogador.FotoUrl = info.FotoUrl;
 
                     if (info.DataNascimento.HasValue && info.DataNascimento.Value.Year > 1900)
