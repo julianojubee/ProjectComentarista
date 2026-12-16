@@ -42,6 +42,14 @@ namespace ControleFutebolWeb.Services
         private readonly HttpClient _http;
         private readonly ILogger<TransfermarktContratosService> _log;
 
+        // Por que a última página não serviu (status HTTP, tempo esgotado, página sem
+        // elenco). Vai para a mensagem e para /TransfermarktLogs: sem isso, "o site
+        // recusou o servidor" e "o link está errado" ficam iguais na tela.
+        public string? UltimaFalha { get; private set; }
+
+        /// <summary>O site recusou a consulta (403/429): insistir só prolonga o bloqueio.</summary>
+        public bool Recusado { get; private set; }
+
         public TransfermarktContratosService(HttpClient http, ILogger<TransfermarktContratosService> log)
         {
             _http = http;
@@ -103,6 +111,7 @@ namespace ControleFutebolWeb.Services
                 if (idClube == null)
                 {
                     var msg = $"Clube \"{time.Nome}\" não encontrado no Transfermarkt pelo nome. " +
+                              (UltimaFalha == null ? "" : $"Motivo: {UltimaFalha}. ") +
                               "Informe o link do clube em Editar time (campo Link do Transfermarkt).";
                     await RegistrarAsync(context, false, time, msg, ct);
                     return new Resultado(false, msg);
@@ -111,7 +120,8 @@ namespace ControleFutebolWeb.Services
 
             if (plantel == null || plantel.Count == 0)
             {
-                var msg = $"Não foi possível ler o elenco do clube {idClube} no Transfermarkt ({origem}).";
+                var msg = $"Não foi possível ler o elenco do clube {idClube} no Transfermarkt ({origem})." +
+                          (UltimaFalha == null ? "" : $" Motivo: {UltimaFalha}.");
                 await RegistrarAsync(context, false, time, msg, ct);
                 return new Resultado(false, msg);
             }
@@ -225,7 +235,7 @@ namespace ControleFutebolWeb.Services
             return achados.Count == 1 ? achados[0] : null;
         }
 
-        internal static bool MesmoNome(Jogador j, string nomeTm)
+        public static bool MesmoNome(Jogador j, string nomeTm)
         {
             foreach (var nome in new[] { j.Nome, j.NomeExibicao })
             {
@@ -267,21 +277,37 @@ namespace ControleFutebolWeb.Services
             return html == null ? new List<ClubeTM>() : LerBuscaClubes(html);
         }
 
+        /// <summary>
+        /// Clubes de uma competição. O caminho é o da página no site, ex.:
+        /// "startseite/wettbewerb/GB1" (liga) ou "teilnehmer/pokalwettbewerb/CL" (copa).
+        /// </summary>
+        public async Task<List<ClubeTM>> BuscarClubesDaCompeticaoAsync(string caminho, CancellationToken ct = default)
+        {
+            var html = await BaixarAsync("-/" + caminho, ct);
+            return html == null ? new List<ClubeTM>() : LerClubes(html, "//table[contains(@class,'items')]");
+        }
+
         public async Task<List<JogadorTM>?> BuscarElencoAsync(int idClube, CancellationToken ct = default)
         {
             // Sem saison_id o Transfermarkt devolve o elenco atual; o slug não importa.
             var html = await BaixarAsync($"-/kader/verein/{idClube}/plus/1", ct);
-            return html == null ? null : LerElenco(html);
+            if (html == null) return null;
+
+            var elenco = LerElenco(html);
+            if (elenco.Count == 0) UltimaFalha = DescreverPaginaSemElenco(html);
+            return elenco;
         }
 
-        public static List<ClubeTM> LerBuscaClubes(string html)
+        public static List<ClubeTM> LerBuscaClubes(string html) => LerClubes(html, "//div[@id='club-grid']");
+
+        public static List<ClubeTM> LerClubes(string html, string onde)
         {
             var doc = new HtmlDocument();
             doc.LoadHtml(html);
 
             var lista = new List<ClubeTM>();
             var links = doc.DocumentNode.SelectNodes(
-                "//div[@id='club-grid']//td[contains(@class,'hauptlink')]/a[contains(@href,'/startseite/verein/')]");
+                onde + "//td[contains(@class,'hauptlink')]/a[contains(@href,'/startseite/verein/')]");
             if (links == null) return lista;
 
             foreach (var a in links)
@@ -292,6 +318,7 @@ namespace ControleFutebolWeb.Services
                 if (lista.Any(c => c.Id == id)) continue;
 
                 var nome = WebUtility.HtmlDecode(a.GetAttributeValue("title", a.InnerText)).Trim();
+                if (nome.Length == 0) continue;
                 var slug = href.TrimStart('/').Split('/')[0];
                 lista.Add(new ClubeTM(id, nome, slug));
             }
@@ -354,6 +381,18 @@ namespace ControleFutebolWeb.Services
             return lista;
         }
 
+        /// <summary>Página que veio com sucesso mas sem elenco: em geral, verificação antirrobô.</summary>
+        internal static string DescreverPaginaSemElenco(string html)
+        {
+            if (string.IsNullOrWhiteSpace(html)) return "o site respondeu com uma página vazia";
+
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+            var titulo = WebUtility.HtmlDecode(doc.DocumentNode.SelectSingleNode("//title")?.InnerText ?? "").Trim();
+            if (titulo.Length > 100) titulo = titulo[..100];
+            return $"a página veio sem a tabela do elenco ({html.Length} caracteres, título \"{titulo}\")";
+        }
+
         private static DateOnly? Data(string texto)
         {
             var m = RxData.Match(texto);
@@ -374,6 +413,8 @@ namespace ControleFutebolWeb.Services
         private async Task<string?> BaixarAsync(string url, CancellationToken ct)
         {
             await _porta.WaitAsync(ct);
+            UltimaFalha = null;
+            Recusado = false;
             try
             {
                 var desde = DateTimeOffset.UtcNow - _ultimaChamada;
@@ -382,8 +423,10 @@ namespace ControleFutebolWeb.Services
                 using var resp = await _http.GetAsync(url, ct);
                 _ultimaChamada = DateTimeOffset.UtcNow;
 
-                if (!resp.IsSuccessStatusCode)
+                if (resp.StatusCode != HttpStatusCode.OK)
                 {
+                    Recusado = resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests;
+                    UltimaFalha = $"o site respondeu HTTP {(int)resp.StatusCode}";
                     _log.LogWarning("[TransfermarktContratos] {Status} em {Url}", (int)resp.StatusCode, url);
                     return null;
                 }
@@ -391,6 +434,7 @@ namespace ControleFutebolWeb.Services
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
+                UltimaFalha = ex is TaskCanceledException ? "o site não respondeu a tempo" : $"falha de conexão ({ex.Message})";
                 _log.LogWarning(ex, "[TransfermarktContratos] Falha em {Url}", url);
                 return null;
             }

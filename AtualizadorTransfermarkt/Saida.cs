@@ -1,0 +1,53 @@
+using System.Text;
+
+namespace AtualizadorTransfermarkt;
+
+/// <summary>Um script gerado, guardado na memória para ser executado exatamente como foi conferido.</summary>
+public record Script(string Id, string Csv, string Sql, string Conteudo, IReadOnlyList<Mudanca> Mudancas,
+    IReadOnlyDictionary<int, ControleFutebolWeb.Services.TransfermarktContratosService.ClubeTM> Links);
+
+/// <summary>Grava o relatório e o script na pasta de saída.</summary>
+public class Saida(string pasta, bool local)
+{
+    public async Task<(string Csv, Script? Script)> GravarAsync(
+        IReadOnlyCollection<ResultadoTime> resultados, Func<Mudanca, bool> incluir)
+    {
+        var agora = DateTime.Now;
+        Directory.CreateDirectory(pasta);
+        var nome = Path.Combine(Path.GetFullPath(pasta), $"transfermarkt-{(local ? "local-" : "")}{agora:yyyyMMdd-HHmmss}");
+
+        await File.WriteAllTextAsync(nome + ".csv", Relatorio.De(resultados, incluir).ToString(), new UTF8Encoding(true));
+
+        var mudancas = resultados.SelectMany(r => r.Casados).Where(incluir).ToList();
+        if (mudancas.Count == 0) return (nome + ".csv", null);
+
+        // Time com todos os jogadores desmarcados também fica sem o link.
+        var comJogador = mudancas.Select(m => m.Time.Id).ToHashSet();
+        var links = resultados.Where(r => r.LinkNovo != null && comJogador.Contains(r.Time.Id))
+            .ToDictionary(r => r.Time.Id, r => r.LinkNovo!);
+
+        var conteudo = GeradorSql.Gerar(mudancas, agora, links);
+        await File.WriteAllTextAsync(nome + ".sql", conteudo, new UTF8Encoding(false));
+        return (nome + ".csv", new Script(Guid.NewGuid().ToString("N"), nome + ".csv", nome + ".sql", conteudo, mudancas, links));
+    }
+
+    /// <summary>Grava, ao lado do script, o que devolve os valores que estão no banco agora.</summary>
+    public static async Task<string> GravarDesfazerAsync(Script script, EstadoAnterior antes)
+    {
+        var caminho = Path.ChangeExtension(script.Sql, null) + "-desfazer.sql";
+        // Já existe quando a tentativa anterior caiu no meio. Ela pode ter gravado, e aí os
+        // valores de agora já seriam os novos: vale o arquivo da primeira vez.
+        if (File.Exists(caminho)) return caminho;
+        await File.WriteAllTextAsync(caminho, GeradorSql.GerarDesfazer(script, antes, DateTime.Now), new UTF8Encoding(false));
+        return caminho;
+    }
+
+    /// <summary>Pasta padrão: na raiz do projeto, mesmo aberto com dois cliques dentro de bin/.</summary>
+    public static string PastaPadrao()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "ControleFutebolWeb.sln")))
+                return Path.Combine(d.FullName, "saida-transfermarkt");
+        return Path.GetFullPath("saida-transfermarkt");
+    }
+}

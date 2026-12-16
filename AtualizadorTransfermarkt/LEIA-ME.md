@@ -1,0 +1,55 @@
+# Atualizador do Transfermarkt
+
+Roda nesta máquina, porque a busca a partir do servidor de produção falha. Lê times e
+jogadores do banco (conexão só de leitura), busca os elencos no Transfermarkt e gera,
+em `saida-transfermarkt/` (fora do git):
+
+- `.csv`: relatório para conferir (casados, só no site, só no Transfermarkt, times não processados);
+- `.sql`: script para rodar em produção. Transação única; pula quem mudou de time depois da geração.
+
+Time sem **Link do Transfermarkt** no cadastro: o programa procura o clube (na página da
+liga, ou pelo nome) e só aceita se pelo menos 3 jogadores tiverem a mesma data de
+nascimento. O link achado vai no mesmo script. As ligas com página conhecida estão em
+`LigasTransfermarkt.cs`.
+
+## Configurar (uma vez)
+
+Os valores ficam em user-secrets, fora do projeto. A porta da conexão é a porta local do túnel.
+
+```powershell
+dotnet user-secrets set "Producao:Ssh" "usuario@servidor" --project AtualizadorTransfermarkt
+dotnet user-secrets set "Producao:Conexao" "Host=127.0.0.1;Port=55432;Database=projectcomentarista;Username=USUARIO;Password=SENHA" --project AtualizadorTransfermarkt
+```
+
+Sem `Producao:Ssh`, conecta direto no endereço da conexão (túnel aberto à parte).
+
+## Usar
+
+```powershell
+dotnet build AtualizadorTransfermarkt -c Release
+AtualizadorTransfermarkt\bin\Release\net9.0\AtualizadorTransfermarkt.exe
+```
+
+Abre a tela em http://localhost:5178 (só este computador acessa). Deixe a janela preta
+aberta enquanto usa.
+
+1. Escolha a liga (competições de clubes do site, na temporada mais recente).
+2. Marque os times ou busque todos. Os sem link são procurados na hora.
+3. Confira os jogadores. Possíveis cadastros duplicados já vêm desmarcados.
+4. Gere o script e clique em **Executar em produção**. Só aí o site muda. Se preferir, copie
+   o comando e rode no PowerShell.
+
+O botão roda o script no servidor pelo SSH, com o mesmo acesso do comando. Antes de gravar,
+salva um `...-desfazer.sql` com os valores anteriores; para voltar atrás, rode esse arquivo
+com o comando que a tela mostra. Ele não mexe em quem mudou de time ou de id depois.
+
+Se o Transfermarkt recusar (403), a busca para. Espere algumas horas.
+
+Sem tela: `--competicao 1,90` ou `--time 344`. `--local` usa o banco de desenvolvimento e
+`--ajuda` mostra tudo.
+
+Os ids do banco local são diferentes dos de produção: script gerado com `--local`
+(arquivo `transfermarkt-local-...`) nunca deve ser rodado em produção.
+
+O visual vem do `site.css` e das fontes do `ControleFutebolWeb`, copiados no build; o que é
+só desta tela fica em `tela/`.

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atualizador de contratos - Análise de Craque</title>
+    <link rel="icon" type="image/svg+xml" href="site/favicon.svg" />
+    <script>(function(){var t=localStorage.getItem('site-theme');if(t){document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-bs-theme',t);}})();</script>
+    <link rel="stylesheet" href="site/bootstrap.min.css" />
+    <link rel="stylesheet" href="site/site.css" />
+    <link rel="stylesheet" href="site/barlow/barlow.css" />
+    <link rel="stylesheet" href="tela.css" />
+</head>
+<body>
+    <nav class="navbar brand-nav">
+        <div class="container-fluid">
+            <a class="navbar-brand brand-logo p-0" href="#/" aria-label="Escolher a liga">
+                <svg class="brand-mark" width="27" height="40" viewBox="0 0 80 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                    <rect x="0" y="0" width="80" height="120" rx="8" fill="#161616" />
+                    <rect x="10" y="10" width="60" height="100" rx="2" fill="#0b130b" stroke="#d4a520" stroke-width="2" />
+                    <line x1="10" y1="60" x2="70" y2="60" stroke="#d4a520" stroke-width="1.5" />
+                    <circle cx="40" cy="60" r="14" fill="none" stroke="#d4a520" stroke-width="1.5" />
+                    <circle cx="40" cy="60" r="3" fill="#d4a520" />
+                    <rect x="22" y="10" width="36" height="18" fill="none" stroke="#d4a520" stroke-width="1.5" />
+                    <rect x="22" y="92" width="36" height="18" fill="none" stroke="#d4a520" stroke-width="1.5" />
+                </svg>
+                <span class="brand-wordmark">
+                    <span class="brand-name">ANÁLISE</span>
+                    <span class="brand-tag">DE CRAQUE</span>
+                </span>
+            </a>
+            <div class="at-nav">
+                <a class="nav-link" href="#/" data-nav="liga">Ligas</a>
+                <a class="nav-link" href="#/busca" data-nav="busca">Última busca</a>
+            </div>
+            <div class="at-nav-dir">
+                <span id="ambiente" class="at-ambiente"></span>
+                <button type="button" id="theme-toggle-btn" class="at-tema"></button>
+            </div>
+        </div>
+    </nav>
+    <main id="app" class="at"></main>
+    <noscript>Ative o JavaScript para usar o atualizador.</noscript>
+    <script src="tela.js"></script>
+</body>
+</html>

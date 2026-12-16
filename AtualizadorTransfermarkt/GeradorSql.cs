@@ -1,0 +1,115 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using ControleFutebolWeb.Services;
+
+namespace AtualizadorTransfermarkt;
+
+/// <summary>
+/// Monta o script para rodar em produção. Só ASCII, para não depender da codificação
+/// do terminal, e numa transação única: ou entra tudo, ou não entra nada.
+/// </summary>
+public static class GeradorSql
+{
+    /// <summary>Endereço do clube, só com o que cabe num endereço (o slug vem de fora).</summary>
+    public static string Url(TransfermarktContratosService.ClubeTM c) =>
+        $"{TransfermarktContratosService.Base}{(Regex.IsMatch(c.Slug, "^[a-z0-9-]+$") ? c.Slug : "-")}/startseite/verein/{c.Id}";
+
+    public static string Gerar(IReadOnlyCollection<Mudanca> mudancas, DateTime geradoEm,
+        IReadOnlyDictionary<int, TransfermarktContratosService.ClubeTM>? links = null)
+    {
+        if (mudancas.Count == 0) throw new ArgumentException("Nenhum jogador para atualizar.", nameof(mudancas));
+
+        var sb = new StringBuilder();
+        void L(string s = "") => sb.Append(s).Append('\n');
+
+        L($"-- Contratos e dados do Transfermarkt, gerado em {geradoEm:yyyy-MM-dd HH:mm}");
+        L($"-- {mudancas.Count} jogadores de {mudancas.Select(m => m.Time.Id).Distinct().Count()} times");
+        L("BEGIN;");
+        L();
+        L("CREATE TEMP TABLE tm_carga (");
+        L("    id integer PRIMARY KEY, timeid integer, idtm bigint, contratoate date,");
+        L("    noclubedesde date, nascimento date, altura integer) ON COMMIT DROP;");
+        L();
+        L("INSERT INTO tm_carga VALUES");
+        L(string.Join(",\n", mudancas.Select(m =>
+            $"({m.Jogador.Id}, {m.Time.Id}, {m.Tm.Id}, {Data(m.Tm.ContratoAte)}, {Data(m.Tm.NoClubeDesde)}, " +
+            $"{Data(m.Tm.Nascimento)}, {m.Tm.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"})")) + ";");
+        L();
+        L("-- Pulados: mudaram de time ou ganharam outro id depois que o script foi gerado.");
+        L("SELECT c.id AS pulado_id, j.nome, c.timeid AS time_no_script, j.timeid AS time_atual");
+        L("FROM tm_carga c LEFT JOIN jogadores j ON j.id = c.id");
+        L("WHERE j.id IS NULL OR j.timeid <> c.timeid OR (j.idtransfermarkt IS NOT NULL AND j.idtransfermarkt <> c.idtm);");
+        L();
+        if (links is { Count: > 0 })
+        {
+            L($"-- Link do Transfermarkt de {links.Count} times que estavam sem.");
+            L("UPDATE times t SET linktransfermarket = l.link FROM (VALUES");
+            L(string.Join(",\n", links.Select(l => $"({l.Key}, '{Url(l.Value)}')")));
+            L(") AS l(id, link) WHERE t.id = l.id AND COALESCE(t.linktransfermarket, '') = '';");
+            L();
+        }
+        L("UPDATE jogadores j SET");
+        L("    idtransfermarkt = c.idtm,");
+        L("    contratoate = c.contratoate,");
+        L("    noclubedesde = c.noclubedesde,");
+        L("    datanascimento = COALESCE(j.datanascimento, c.nascimento::timestamp),");
+        L("    altura = COALESCE(j.altura, c.altura),");
+        L("    contratoatualizadoem = now(),");
+        L("    dtalt = CASE WHEN (j.idtransfermarkt, j.contratoate, j.noclubedesde) IS DISTINCT FROM (c.idtm, c.contratoate, c.noclubedesde)");
+        L("                   OR (j.datanascimento IS NULL AND c.nascimento IS NOT NULL)");
+        L("                   OR (j.altura IS NULL AND c.altura IS NOT NULL)");
+        L("                 THEN now() ELSE j.dtalt END");
+        L("FROM tm_carga c");
+        L("WHERE j.id = c.id AND j.timeid = c.timeid");
+        L("  AND (j.idtransfermarkt IS NULL OR j.idtransfermarkt = c.idtm);");
+        L();
+        L("COMMIT;");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Script que devolve os valores anteriores. Só mexe em quem ainda está como a
+    /// atualização deixou: se o jogador mudou de time ou ganhou outro id, fica como está.
+    /// </summary>
+    public static string GerarDesfazer(Script script, EstadoAnterior antes, DateTime geradoEm)
+    {
+        var sb = new StringBuilder();
+        void L(string s = "") => sb.Append(s).Append('\n');
+        var idTm = script.Mudancas.ToDictionary(m => m.Jogador.Id, m => m.Tm.Id);
+
+        L($"-- Desfaz {Path.GetFileName(script.Sql)}, valores de {geradoEm:yyyy-MM-dd HH:mm}");
+        L("BEGIN;");
+        L("CREATE TEMP TABLE tm_antes (");
+        L("    id integer PRIMARY KEY, timeid integer, idtm_novo bigint, idtm bigint, contratoate date, noclubedesde date,");
+        L("    nascimento timestamp, altura integer, atualizadoem timestamptz) ON COMMIT DROP;");
+        L("INSERT INTO tm_antes VALUES");
+        L(string.Join(",\n", antes.Jogadores.Select(j =>
+            $"({j.Id}, {j.TimeId}, {idTm[j.Id]}, {j.IdTransfermarkt?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, " +
+            $"{Data(j.ContratoAte)}, {Data(j.NoClubeDesde)}, {Hora(j.DataNascimento, "")}, " +
+            $"{j.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, {Hora(j.ContratoAtualizadoEm, "+00")})")) + ";");
+        L();
+        var links = script.Links.Where(l => antes.TimesSemLink.Contains(l.Key)).ToList();
+        if (links.Count > 0)
+        {
+            L("UPDATE times t SET linktransfermarket = NULL FROM (VALUES");
+            L(string.Join(",\n", links.Select(l => $"({l.Key}, '{Url(l.Value)}')")));
+            L(") AS l(id, link) WHERE t.id = l.id AND t.linktransfermarket = l.link;");
+            L();
+        }
+        L("UPDATE jogadores j SET");
+        L("    idtransfermarkt = a.idtm, contratoate = a.contratoate, noclubedesde = a.noclubedesde,");
+        L("    datanascimento = a.nascimento, altura = a.altura, contratoatualizadoem = a.atualizadoem, dtalt = now()");
+        L("FROM tm_antes a");
+        L("WHERE j.id = a.id AND j.timeid = a.timeid AND j.idtransfermarkt = a.idtm_novo;");
+        L();
+        L("COMMIT;");
+        return sb.ToString();
+    }
+
+    private static string Hora(DateTime? d, string fuso) =>
+        d == null ? "NULL" : $"'{d.Value.ToString("yyyy-MM-dd HH:mm:ss.ffffff", CultureInfo.InvariantCulture)}{fuso}'";
+
+    private static string Data(DateOnly? d) =>
+        d == null ? "NULL" : $"'{d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}'";
+}

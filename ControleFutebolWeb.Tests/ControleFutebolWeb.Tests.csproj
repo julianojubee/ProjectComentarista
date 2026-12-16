@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ControleFutebolWeb\ControleFutebolWeb.csproj" />
+    <ProjectReference Include="..\AtualizadorTransfermarkt\AtualizadorTransfermarkt.csproj" />
   </ItemGroup>
 
 </Project>

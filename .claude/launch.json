@@ -6,6 +6,12 @@
       "runtimeExecutable": "dotnet",
       "runtimeArgs": ["run", "--project", "ControleFutebolWeb", "--urls", "http://localhost:5000"],
       "port": 5000
+    },
+    {
+      "name": "atualizador-transfermarkt",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "AtualizadorTransfermarkt", "--", "--local", "--sem-navegador", "--porta", "5188"],
+      "port": 5188
     }
   ]
 }

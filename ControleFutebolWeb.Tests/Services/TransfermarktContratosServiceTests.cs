@@ -1,5 +1,7 @@
+using System.Net;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace ControleFutebolWeb.Tests.Services
@@ -96,6 +98,27 @@ namespace ControleFutebolWeb.Tests.Services
             Assert.Equal(2, pares.Count);
             Assert.Contains(pares, p => p.Jogador.Nome == "Pietro Terracciano" && p.Tm.Id == 96254);
             Assert.Contains(pares, p => p.Jogador.Nome == "Goleiro Qualquer" && p.Tm.Id == 939745);
+        }
+
+        private sealed class RespostaFixa(HttpStatusCode status, string corpo) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) =>
+                Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(corpo) });
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.Forbidden, "", "HTTP 403")]
+        [InlineData(HttpStatusCode.Accepted, "", "HTTP 202")]
+        [InlineData(HttpStatusCode.OK, "<html><title>Human Verification</title></html>", "Human Verification")]
+        public async Task Falha_ao_ler_elenco_diz_o_que_o_site_respondeu(HttpStatusCode status, string corpo, string esperado)
+        {
+            var servico = new TransfermarktContratosService(new HttpClient(new RespostaFixa(status, corpo)),
+                NullLogger<TransfermarktContratosService>.Instance);
+
+            var elenco = await servico.BuscarElencoAsync(614);
+
+            Assert.True(elenco == null || elenco.Count == 0);
+            Assert.Contains(esperado, servico.UltimaFalha);
         }
     }
 }
