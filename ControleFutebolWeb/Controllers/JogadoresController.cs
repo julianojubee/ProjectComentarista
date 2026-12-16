@@ -626,6 +626,11 @@ namespace ControleFutebolWeb.Controllers
                 .FirstOrDefaultAsync(j => j.Id == id, ct);
             vm.JogadorNome = vm.Cadastro?.Nome ?? nome;
 
+            var transferencias = await _context.JogadoresTransferencias
+                .AsNoTracking().FirstOrDefaultAsync(t => t.JogadorId == id, ct);
+            vm.Transferencias = HistoricoTransferencias.DeJson(transferencias?.Dados);
+            vm.TransferenciasEm = transferencias?.AtualizadoEm;
+
             return View(nameof(EstatisticasAvancadas), vm);
         }
 

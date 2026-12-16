@@ -117,6 +117,8 @@ label.at-card { cursor: pointer; }
 .at-retrato.vazio { font-size: .72rem; color: var(--text-muted); border-style: dashed; }
 a.at-retrato:hover, a.at-retrato:focus-visible { border-color: #d4a520; }
 .at-troca { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .84rem; cursor: pointer; white-space: nowrap; }
+.at-opcao { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; font-size: .92rem; font-weight: 600; color: var(--text); }
+.at-opcao small { display: block; font-weight: 400; font-size: .82rem; color: var(--text-muted); }
 .at-lote { margin: 0 0 14px; }
 .at-tabela small { display: block; color: var(--warn); font-size: .82rem; }
 .at-tabela small.neutro { color: var(--text-muted); }

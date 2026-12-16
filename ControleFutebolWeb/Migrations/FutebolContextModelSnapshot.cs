@@ -2352,6 +2352,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("text")
                         .HasColumnName("ultimonome");
 
+                    b.Property<long?>("ValorMercado")
+                        .HasColumnType("bigint")
+                        .HasColumnName("valormercado");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdApi")
@@ -2367,6 +2371,26 @@ namespace ControleFutebolWeb.Migrations
                     b.HasIndex("TimeId");
 
                     b.ToTable("jogadores");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.JogadorTransferencias", b =>
+                {
+                    b.Property<int>("JogadorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("jogadorid");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizadoem");
+
+                    b.Property<string>("Dados")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("dados");
+
+                    b.HasKey("JogadorId");
+
+                    b.ToTable("jogadorestransferencias");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.Jogo", b =>
@@ -4510,6 +4534,17 @@ namespace ControleFutebolWeb.Migrations
                     b.Navigation("Selecao");
 
                     b.Navigation("Time");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.JogadorTransferencias", b =>
+                {
+                    b.HasOne("ControleFutebolWeb.Models.Jogador", "Jogador")
+                        .WithOne()
+                        .HasForeignKey("ControleFutebolWeb.Models.JogadorTransferencias", "JogadorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Jogador");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.Jogo", b =>

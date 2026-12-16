@@ -11,9 +11,11 @@ public record TimeResumo(int Id, string Nome, string? Cidade, string? EscudoUrl,
 
 /// <summary>Valores de um jogador antes da atualização.</summary>
 public record JogadorAnterior(int Id, int TimeId, long? IdTransfermarkt, DateOnly? ContratoAte, DateOnly? NoClubeDesde,
-    DateTime? DataNascimento, int? Altura, DateTime? ContratoAtualizadoEm, string? PrimeiroNome, string? UltimoNome, string? FotoUrl);
+    DateTime? DataNascimento, int? Altura, DateTime? ContratoAtualizadoEm, string? PrimeiroNome, string? UltimoNome, string? FotoUrl, long? ValorMercado);
 
-public record EstadoAnterior(List<JogadorAnterior> Jogadores, HashSet<int> TimesSemLink);
+public record HistoricoAnterior(int JogadorId, string Dados, DateTime AtualizadoEm);
+
+public record EstadoAnterior(List<JogadorAnterior> Jogadores, HashSet<int> TimesSemLink, List<HistoricoAnterior> Historicos);
 
 /// <summary>Consultas ao banco do site. Só lê times, jogadores, jogos e competicoes.</summary>
 public class Leitor(string conexao)
@@ -96,18 +98,48 @@ public class Leitor(string conexao)
             .Where(id => db.Times.Any(t => t.Id == id && !t.EhSelecao)).ToListAsync(ct);
     }
 
+    /// <summary>Quando o histórico de transferências de cada jogador foi buscado pela última vez.</summary>
+    public async Task<Dictionary<int, DateTime>> HistoricosBuscadosAsync(IReadOnlyCollection<int> jogadores, CancellationToken ct = default)
+    {
+        await using var db = Abrir();
+        return await db.JogadoresTransferencias.Where(t => jogadores.Contains(t.JogadorId))
+            .ToDictionaryAsync(t => t.JogadorId, t => t.AtualizadoEm, ct);
+    }
+
+    /// <summary>
+    /// O programa e o site andam juntos: sem o deploy que cria os campos, ou sem permissão
+    /// na tabela nova, todas as buscas falhariam com um erro do banco. Devolve o que fazer.
+    /// </summary>
+    public async Task<string?> OQueFaltaNoBancoAsync(CancellationToken ct = default)
+    {
+        await using var db = Abrir();
+        var pode = await db.Database.SqlQueryRaw<bool?>("""
+            SELECT CASE WHEN to_regclass('jogadorestransferencias') IS NULL THEN NULL
+                        ELSE has_table_privilege('jogadorestransferencias', 'SELECT') END AS "Value"
+            """).SingleAsync(ct);
+        return pode switch
+        {
+            null => "O site ainda não tem os campos de valor de mercado e transferências. Faça o deploy dele e abra o programa de novo.",
+            false => "Falta permissão de leitura na tabela nova. No psql do servidor, rode: GRANT SELECT ON jogadorestransferencias TO o_usuario_da_conexao;",
+            _ => null
+        };
+    }
+
     /// <summary>Como estão agora os jogadores e times que o script vai mudar.</summary>
     public async Task<EstadoAnterior> EstadoAtualAsync(Script script, CancellationToken ct = default)
     {
         var jogadores = script.Mudancas.Select(m => m.Jogador.Id).ToList();
         var times = script.Links.Keys.ToList();
+        var historicos = script.Mudancas.Where(m => m.Historico != null).Select(m => m.Jogador.Id).ToList();
         await using var db = Abrir();
         return new EstadoAnterior(
             await db.Jogadores.AsNoTracking().Where(j => jogadores.Contains(j.Id)).OrderBy(j => j.Id)
                 .Select(j => new JogadorAnterior(j.Id, j.TimeId, j.IdTransfermarkt, j.ContratoAte, j.NoClubeDesde,
-                    j.DataNascimento, j.Altura, j.ContratoAtualizadoEm, j.PrimeiroNome, j.UltimoNome, j.FotoUrl)).ToListAsync(ct),
+                    j.DataNascimento, j.Altura, j.ContratoAtualizadoEm, j.PrimeiroNome, j.UltimoNome, j.FotoUrl, j.ValorMercado)).ToListAsync(ct),
             (await db.Times.Where(t => times.Contains(t.Id) && (t.LinkTransfermarket == null || t.LinkTransfermarket == ""))
-                .Select(t => t.Id).ToListAsync(ct)).ToHashSet());
+                .Select(t => t.Id).ToListAsync(ct)).ToHashSet(),
+            await db.JogadoresTransferencias.AsNoTracking().Where(t => historicos.Contains(t.JogadorId)).OrderBy(t => t.JogadorId)
+                .Select(t => new HistoricoAnterior(t.JogadorId, t.Dados, t.AtualizadoEm)).ToListAsync(ct));
     }
 
     /// <summary>Times com o elenco atual do nosso cadastro, só com os campos usados na comparação.</summary>
@@ -122,7 +154,7 @@ public class Leitor(string conexao)
                 {
                     Id = j.Id, TimeId = j.TimeId, Nome = j.Nome, PrimeiroNome = j.PrimeiroNome, UltimoNome = j.UltimoNome,
                     DataNascimento = j.DataNascimento, Altura = j.Altura, FotoUrl = j.FotoUrl, IdTransfermarkt = j.IdTransfermarkt,
-                    ContratoAte = j.ContratoAte, NoClubeDesde = j.NoClubeDesde
+                    ContratoAte = j.ContratoAte, NoClubeDesde = j.NoClubeDesde, ValorMercado = j.ValorMercado
                 }).ToListAsync(ct))
             .ToLookup(j => j.TimeId);
         return times.Select(t => (t, jogadores[t.Id].ToList())).ToList();

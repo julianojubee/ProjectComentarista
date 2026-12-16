@@ -79,6 +79,7 @@ static async Task<int> ExecutarAsync(string[] args)
     Console.WriteLine($"Banco: {pg.Database} ({(local ? "desenvolvimento" : "PRODUÇÃO")}), só leitura.\n");
 
     var leitor = new Leitor(pg.ConnectionString);
+    if (await leitor.OQueFaltaNoBancoAsync() is { } falta) throw new InvalidOperationException(falta);
     var saida = new Saida(pasta, local);
 
     if (competicoes.Count == 0 && times.Count == 0)

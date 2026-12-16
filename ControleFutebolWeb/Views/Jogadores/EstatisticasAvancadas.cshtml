@@ -403,16 +403,30 @@
                         }
                     </div>
 
-                    @if (Model.PosicaoPrincipal != null || Model.ValorDeMercado != null)
+                    @{
+                        var hojeContrato = DateOnly.FromDateTime(DateTime.Today);
+                        var valorMercado = jogador.ValorMercado is long emEuros ? ValorEuros.Formatar(emEuros) : Model.ValorDeMercado;
+                        var fonteContrato = jogador.ContratoAtualizadoEm is DateTime conferido
+                            ? $"Conferido em {conferido.ToLocalTime():dd/MM/yyyy}" : null;
+                    }
+                    @if (Model.PosicaoPrincipal != null || valorMercado != null || jogador.ContratoAte != null || jogador.NoClubeDesde != null)
                     {
                         <div class="ea-jog-extra">
                             @if (Model.PosicaoPrincipal != null)
                             {
                                 <span>Posição principal <strong>@Model.PosicaoPrincipal</strong></span>
                             }
-                            @if (Model.ValorDeMercado != null)
+                            @if (valorMercado != null)
                             {
-                                <span>Valor de mercado <strong>@Model.ValorDeMercado</strong></span>
+                                <span title="@(jogador.ValorMercado != null ? fonteContrato : null)">Valor de mercado <strong>@valorMercado</strong></span>
+                            }
+                            @if (jogador.ContratoAte is DateOnly contratoAte)
+                            {
+                                <span title="@fonteContrato">@(contratoAte < hojeContrato ? "Contrato encerrado em" : "Contrato até") <strong>@contratoAte.ToString("dd/MM/yyyy")</strong></span>
+                            }
+                            @if (jogador.NoClubeDesde is DateOnly noClubeDesde)
+                            {
+                                <span title="@fonteContrato">No clube desde <strong>@noClubeDesde.ToString("dd/MM/yyyy")</strong></span>
                             }
                         </div>
                     }
@@ -449,6 +463,7 @@
         @if (Model.Erro != null)
         {
             <div class="ea-erro">@Model.Erro</div>
+            <partial name="_TransferenciasJogador" model="Model" />
         }
         else
         {
@@ -780,6 +795,8 @@
                     </div>
                 </section>
             }
+
+            <partial name="_TransferenciasJogador" model="Model" />
 
             @* ── Lesões e afastamentos ───────────────────────────────── *@
             @if (Model.Afastamentos.Count > 0)

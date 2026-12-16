@@ -120,6 +120,18 @@ namespace ControleFutebolWeb.Controllers
                 : Imagem($"https://{_hostEscudos}/image_resources/logo/teamlogo/{id}.png", ct);
 
         /// <summary>
+        /// GET /MediaProxy/Clube?caminho=wappen/smallquad/189.png — escudo ou bandeira do
+        /// histórico de transferências. Mesma razão do escudo: a página não cita a fonte.
+        /// </summary>
+        [HttpGet]
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any)]
+        public Task<IActionResult> Clube([FromQuery] string? caminho, CancellationToken ct) =>
+            System.Text.RegularExpressions.Regex.IsMatch(caminho ?? "", @"^(wappen|flagge)/\w+/[\w-]+\.(png|jpg|svg)\z")
+                ? Imagem($"https://{Helpers.ImagemUrlHelper.HostFotosTransfermarkt}/{caminho}", ct)
+                : Task.FromResult(SemCache(BadRequest()));
+
+        /// <summary>
         /// GET /MediaProxy/Liga/87 — símbolo de uma competição pelo id. Mesma razão do
         /// escudo: a página só cita o número.
         /// </summary>

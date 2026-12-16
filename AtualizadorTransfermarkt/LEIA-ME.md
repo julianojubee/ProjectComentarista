@@ -33,8 +33,13 @@ AtualizadorTransfermarkt\bin\Release\net9.0\AtualizadorTransfermarkt.exe
 Abre a tela em http://localhost:5178 (só este computador acessa). Deixe a janela preta
 aberta enquanto usa.
 
+O banco precisa estar com o site na mesma versão: depois de atualizar o programa, faça o
+deploy do site primeiro.
+
 1. Escolha a liga (competições de clubes do site, na temporada mais recente).
 2. Marque os times ou busque todos. Os sem link são procurados na hora.
+   O histórico de transferências é opcional, porque custa uma consulta por jogador. Quem já
+   foi buscado há menos de 30 dias não é consultado de novo.
 3. Confira os jogadores. Possíveis cadastros duplicados já vêm desmarcados.
    Quem só tem o nome abreviado ("F. Abadía") ganha o nome completo; o nome curto do
    campinho não muda.

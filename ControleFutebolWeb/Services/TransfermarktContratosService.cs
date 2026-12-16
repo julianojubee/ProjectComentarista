@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
@@ -137,6 +138,7 @@ namespace ControleFutebolWeb.Services
                 if (jogador.IdTransfermarkt != tm.Id) { jogador.IdTransfermarkt = tm.Id; alterado = true; }
                 if (jogador.ContratoAte != tm.ContratoAte) { jogador.ContratoAte = tm.ContratoAte; alterado = true; }
                 if (jogador.NoClubeDesde != tm.NoClubeDesde) { jogador.NoClubeDesde = tm.NoClubeDesde; alterado = true; }
+                if (jogador.ValorMercado != tm.ValorMercado) { jogador.ValorMercado = tm.ValorMercado; alterado = true; }
 
                 if (jogador.DataNascimento == null && tm.Nascimento is DateOnly nasc)
                 {
@@ -261,7 +263,7 @@ namespace ControleFutebolWeb.Services
 
         public record JogadorTM(
             long Id, string Nome, int? Camisa, DateOnly? Nascimento, int? Altura,
-            DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null);
+            DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null, long? ValorMercado = null);
 
         /// <summary>Id do clube num link do Transfermarkt (".../verein/5").</summary>
         public static int? ExtrairIdClube(string? link)
@@ -285,6 +287,17 @@ namespace ControleFutebolWeb.Services
         {
             var html = await BaixarAsync("-/" + caminho, ct);
             return html == null ? new List<ClubeTM>() : LerClubes(html, "//table[contains(@class,'items')]");
+        }
+
+        /// <summary>Histórico de transferências de um jogador; null se não deu para ler.</summary>
+        public async Task<HistoricoTransferencias?> BuscarTransferenciasAsync(long idJogador, CancellationToken ct = default)
+        {
+            var json = await BaixarAsync($"ceapi/transferHistory/list/{idJogador}", ct);
+            if (json == null) return null;
+
+            var historico = LerTransferencias(json);
+            if (historico == null) UltimaFalha = "o histórico de transferências veio num formato inesperado";
+            return historico;
         }
 
         public async Task<List<JogadorTM>?> BuscarElencoAsync(int idClube, CancellationToken ct = default)
@@ -351,6 +364,7 @@ namespace ControleFutebolWeb.Services
             var colAltura = Coluna("altura", "height");
             var colDesde = Coluna("desde", "joined", "since");
             var colContrato = Coluna("contrato", "contract");
+            var colValor = Coluna("valor de mercado", "market value");
 
             var linhas = tabela.SelectNodes("./tbody/tr[contains(@class,'odd') or contains(@class,'even')]");
             if (linhas == null) return lista;
@@ -376,10 +390,45 @@ namespace ControleFutebolWeb.Services
                     Altura(Celula(colAltura)),
                     Data(Celula(colDesde)),
                     Data(Celula(colContrato)),
-                    Foto(tr)));
+                    Foto(tr),
+                    ValorEuros.Ler(Celula(colValor))));
             }
 
             return lista;
+        }
+
+        public static HistoricoTransferencias? LerTransferencias(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var itens = doc.RootElement.GetProperty("transfers").EnumerateArray().Select(t => new HistoricoTransferencias.Item(
+                    Texto(t, "season") ?? "",
+                    DateOnly.TryParseExact(Texto(t, "dateUnformatted"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
+                    Clube(t.GetProperty("from")), Clube(t.GetProperty("to")),
+                    Texto(t, "marketValue"), Texto(t, "fee"),
+                    t.TryGetProperty("upcoming", out var futura) && futura.ValueKind == JsonValueKind.True)).ToList();
+                var total = Texto(doc.RootElement, "formattedFeeSum");
+                return new HistoricoTransferencias(itens, ValorEuros.Ler(total) > 0 ? total : null);
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
+
+            static HistoricoTransferencias.Clube Clube(JsonElement c) => new(
+                Texto(c, "clubName") ?? "Não informado", Caminho(Texto(c, "clubEmblem-2x")), Caminho(Texto(c, "countryFlag")));
+
+            // "Valor de empréstimo:<br /><i>€1.20mi</i>" → "Valor de empréstimo: €1.20mi"; "-" e "?" são vazio.
+            static string? Texto(JsonElement e, string campo)
+            {
+                if (!e.TryGetProperty(campo, out var v) || v.ValueKind != JsonValueKind.String) return null;
+                var s = Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(v.GetString()!, "<[^>]+>", " ")), @"\s+", " ").Trim();
+                return s is "" or "-" or "?" ? null : s;
+            }
+
+            static string? Caminho(string? url)
+            {
+                var m = Regex.Match(url ?? "", $@"^https://{Regex.Escape(ImagemUrlHelper.HostFotosTransfermarkt)}/((?:wappen|flagge)/\w+/[\w-]+\.(?:png|jpg|svg))");
+                return m.Success ? m.Groups[1].Value : null;
+            }
         }
 
         /// <summary>Página que veio com sucesso mas sem elenco: em geral, verificação antirrobô.</summary>

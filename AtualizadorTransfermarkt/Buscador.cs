@@ -11,6 +11,9 @@ public record ResultadoTime(Time Time, string? Falha, List<Mudanca> Casados, Lis
     /// <summary>Clube achado pelo programa para um time sem link; vai para o script.</summary>
     public ClubeTM? LinkNovo { get; init; }
 
+    /// <summary>Históricos de transferências pedidos que não vieram.</summary>
+    public int HistoricosFaltando { get; init; }
+
     public static ResultadoTime ComFalha(Time t, string motivo) => new(t, motivo, [], [], []);
 }
 
@@ -54,6 +57,32 @@ public class Buscador(HttpClient http)
         return plantel is { Count: > 0 }
             ? Comparar(time, elenco, plantel)
             : ResultadoTime.ComFalha(time, _tm.UltimaFalha ?? "elenco vazio");
+    }
+
+    /// <summary>
+    /// Traz o histórico de transferências de quem precisa, uma consulta por jogador. Se o
+    /// Transfermarkt recusar, ou a busca for parada, devolve com o que já veio.
+    /// </summary>
+    public async Task<ResultadoTime> ComHistoricoAsync(ResultadoTime r, Func<Mudanca, bool> precisa,
+        Action<int, int> andamento, CancellationToken ct = default)
+    {
+        var fila = r.Casados.Where(m => m.PossivelDuplicado == null && precisa(m)).ToList();
+        var lidos = new Dictionary<int, HistoricoTransferencias>();
+        for (var i = 0; i < fila.Count && !Recusado && !ct.IsCancellationRequested; i++)
+        {
+            andamento(i + 1, fila.Count);
+            try
+            {
+                if (await _tm.BuscarTransferenciasAsync(fila[i].Tm.Id, ct) is { } h) lidos[fila[i].Jogador.Id] = h;
+                Recusado = _tm.Recusado;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+        }
+        return r with
+        {
+            Casados = [.. r.Casados.Select(m => lidos.TryGetValue(m.Jogador.Id, out var h) ? m with { Historico = h } : m)],
+            HistoricosFaltando = fila.Count - lidos.Count
+        };
     }
 
     private async Task<ResultadoTime> ProcurarClubeAsync(Time time, List<Jogador> elenco, CancellationToken ct)

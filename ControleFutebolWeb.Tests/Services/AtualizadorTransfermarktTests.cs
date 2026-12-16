@@ -20,8 +20,8 @@ namespace ControleFutebolWeb.Tests.Services
                 new Mudanca(Flamengo, new Jogador { Id = 11 }, new JogadorTM(5, "X", null, null, null, null, null)),
             ], new DateTime(2026, 12, 16));
 
-            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193, NULL, NULL, NULL)", sql);
-            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL);", sql);
+            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193, NULL, NULL, NULL, NULL)", sql);
+            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);", sql);
             Assert.Contains("j.timeid = c.timeid", sql);
             Assert.All(sql, c => Assert.True(c < 128));
         }
@@ -139,6 +139,7 @@ namespace ControleFutebolWeb.Tests.Services
         [Theory]
         [InlineData(0, "BEGIN\r\nINSERT 0 24\r\nUPDATE 3\r\nUPDATE 24\r\nCOMMIT\r\n", "", Situacao.Gravado, 24, 3)]
         [InlineData(0, "BEGIN\nUPDATE 24\nCOMMIT\n", "", Situacao.Gravado, 24, 0)]
+        [InlineData(0, "BEGIN\nUPDATE 2\nUPDATE 24\nINSERT 0 20\nCOMMIT\n", "", Situacao.Gravado, 24, 2)]
         [InlineData(3, "BEGIN\n", "ERROR:  syntax error", Situacao.NadaGravado, 0, 0)]
         [InlineData(255, "", "root@1.2.3.4: Permission denied (publickey).", Situacao.NadaGravado, 0, 0)]
         [InlineData(255, "", "ssh: connect to host x port 22: Connection timed out", Situacao.NadaGravado, 0, 0)]
@@ -160,12 +161,12 @@ namespace ControleFutebolWeb.Tests.Services
             var links = new Dictionary<int, ClubeTM> { [344] = new(614, "CR Flamengo", "flamengo"), [5] = new(7, "X", "x") };
             var script = new Script("a", "a.csv", "a.sql", "", [new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi)], links);
             var antes = new EstadoAnterior(
-                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png")],
-                [344]);
+                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png", 9000000)],
+                [344], []);
 
             var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
 
-            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00', NULL, E'D\\u0027\\u00C1vila', E'/a.png')", sql);
+            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00', NULL, E'D\\u0027\\u00C1vila', E'/a.png', 9000000)", sql);
             Assert.Contains("(344, '", sql);
             Assert.DoesNotContain("(5, '", sql);
             Assert.Contains("j.idtransfermarkt = a.idtm_novo", sql);
@@ -194,7 +195,7 @@ namespace ControleFutebolWeb.Tests.Services
             var tm = new JogadorTM(9, "Iñaki O'Neil\\'; DROP TABLE times;--", null, null, null, null, null);
             var sql = GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 10, Nome = "I. O'Neil" }, tm)], new DateTime(2026, 12, 16));
 
-            Assert.Contains(@"E'I\u00F1aki', E'O\u0027Neil\u005C\u0027; DROP TABLE times;--', NULL)", sql);
+            Assert.Contains(@"E'I\u00F1aki', E'O\u0027Neil\u005C\u0027; DROP TABLE times;--', NULL, NULL)", sql);
             Assert.All(sql, c => Assert.True(c < 128));
         }
 
@@ -220,7 +221,7 @@ namespace ControleFutebolWeb.Tests.Services
             var m = new Mudanca(Flamengo, new Jogador { Id = 1, Nome = "X" }, Rossi with { FotoUrl = FotoTm }) { Foto = FotoNoSite.Vazia };
 
             Assert.DoesNotContain(FotoTm, GeradorSql.Gerar([m], new DateTime(2026, 12, 16)));
-            Assert.Contains($"E'{FotoTm}')", GeradorSql.Gerar([m with { TrocarFoto = true }], new DateTime(2026, 12, 16)));
+            Assert.Contains($"E'{FotoTm}', NULL)", GeradorSql.Gerar([m with { TrocarFoto = true }], new DateTime(2026, 12, 16)));
         }
 
         [Theory]
@@ -245,6 +246,40 @@ namespace ControleFutebolWeb.Tests.Services
             Assert.False(ImagemUrlHelper.EhFotoTransfermarkt("https://media.api-sports.io/football/players/1.png"));
             Assert.False(ImagemUrlHelper.EhFotoTransfermarkt("https://img.a.transfermarkt.technology.evil.com/1.png"));
             Assert.False(ImagemUrlHelper.EhFotoTransfermarkt(null));
+        }
+
+        private static readonly HistoricoTransferencias Historico = new(
+            [new("23/24", new DateOnly(2023, 7, 1), new("D'Ávila", "wappen/smallquad/189.png", null), new("Flamengo", null, null), "€6.00mi", "custo zero", false)], null);
+
+        [Fact]
+        public void Sql_grava_o_historico_so_de_quem_o_tem_e_em_ascii()
+        {
+            var sql = GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi) { Historico = Historico },
+                new Mudanca(Flamengo, new Jogador { Id = 11 }, Rossi with { Id = 5 })], new DateTime(2026, 12, 16));
+
+            var bloco = sql[sql.IndexOf("INSERT INTO jogadorestransferencias")..];
+            Assert.Contains("(10, E'", bloco);
+            Assert.DoesNotContain("(11, ", bloco);
+            Assert.Contains("ON CONFLICT (jogadorid) DO UPDATE", bloco);
+            Assert.All(sql, c => Assert.True(c < 128));
+            Assert.DoesNotContain("jogadorestransferencias",
+                GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 11 }, Rossi)], new DateTime(2026, 12, 16)));
+        }
+
+        [Fact]
+        public void Desfazer_apaga_o_historico_novo_e_devolve_o_que_existia()
+        {
+            var script = new Script("a", "a.csv", "a.sql", "", [.. new[] { 10, 11 }.Select(id =>
+                new Mudanca(Flamengo, new Jogador { Id = id }, Rossi) { Historico = Historico })], new Dictionary<int, ClubeTM>());
+            var antes = new EstadoAnterior(
+                [new(10, 344, null, null, null, null, null, null, null, null, null, null)], [],
+                [new(11, "{\"Itens\": []}", new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc))]);
+
+            var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
+
+            Assert.Contains("DELETE FROM jogadorestransferencias WHERE jogadorid IN (10, 11);", sql);
+            Assert.Contains("(11, E'", sql[sql.IndexOf("INSERT INTO jogadorestransferencias")..]);
+            Assert.Contains("'2026-12-01 08:30:00.000000+00'", sql);
         }
     }
 }

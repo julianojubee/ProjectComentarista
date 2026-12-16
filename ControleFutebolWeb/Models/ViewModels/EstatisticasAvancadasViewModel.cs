@@ -77,6 +77,10 @@
 
         public string? ValorDeMercado { get; set; }
 
+        /// <summary>Histórico do Transfermarkt, quando já foi buscado para este jogador.</summary>
+        public HistoricoTransferencias? Transferencias { get; set; }
+        public DateTime? TransferenciasEm { get; set; }
+
         /// <summary>
         /// Lesão em curso, quando há. Vem do mesmo perfil já buscado para montar esta
         /// tela — não custa chamada nenhuma. Aparece aqui e no cabeçalho da página do

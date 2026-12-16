@@ -119,10 +119,11 @@ async function telaTimes(vez, id) {
     if (!liga) { location.hash = '#/'; return; }
 
     const marcados = new Set();
+    const historico = el('input', { type: 'checkbox' });
     const limpar = el('button', { type: 'button', className: 'at-link', onclick: () => { marcados.clear(); desenhar(); } }, 'Limpar seleção');
     const botao = el('button', {
         type: 'button', className: 'at-btn',
-        onclick: () => iniciar(marcados.size ? [...marcados] : times.map(t => t.id), id, botao)
+        onclick: () => iniciar(marcados.size ? [...marcados] : times.map(t => t.id), id, historico.checked, botao)
     });
     const grade = el('div', { className: 'at-grid' });
     let filtro = '';
@@ -158,15 +159,17 @@ async function telaTimes(vez, id) {
             titulo: liga.nome, logo: imagem(liga.logoUrl, liga.nome), voltar: { href: '#/', texto: 'Trocar de liga' }, acoes: [botao],
             sub: [`Temporada ${liga.temporada}, `, b(times.length), ' times', semLink ? `, ${semLink} sem link (o programa procura)` : '', '. Marque os times que quer ou busque todos.']
         }),
-        el('div', { className: 'at-filtros' }, campoBusca('Buscar time', f => { filtro = f; desenhar(); }), limpar),
+        el('div', { className: 'at-filtros' }, campoBusca('Buscar time', f => { filtro = f; desenhar(); }), limpar,
+            el('label', { className: 'at-opcao' }, historico, el('span', {}, 'Buscar também o histórico de transferências',
+                el('small', {}, 'Uma consulta por jogador: cerca de 1 minuto por time. Prefira poucos times por vez.')))),
         el('div', { className: 'at-main' }, grade));
     desenhar();
 }
 
-async function iniciar(times, liga, botao) {
+async function iniciar(times, liga, historico, botao) {
     botao.disabled = true;
     try {
-        await api('/api/busca', { times, liga });
+        await api('/api/busca', { times, liga, historico });
         location.hash = '#/busca';
     } catch (e) { botao.disabled = false; mostrarErro(e); }
 }
@@ -267,6 +270,9 @@ function telaConferencia(estado) {
             el('td', { className: 'data' }, data(j.contrato) || 'Não informado',
                 j.contratoAntes && j.contratoAntes !== j.contrato && el('small', { className: 'neutro' }, `Antes: ${data(j.contratoAntes)}`)),
             el('td', { className: 'data' }, data(j.desde) || 'Não informado'),
+            el('td', { className: 'data' }, j.valor || 'Não informado',
+                j.valorAntes && j.valorAntes !== j.valor && el('small', { className: 'neutro' }, `Antes: ${j.valorAntes}`),
+                j.transferencias != null && el('small', { className: 'neutro' }, qtd(j.transferencias, 'transferência', 'transferências'))),
             el('td', {}, { nome: 'Nome', nascimento: 'Nascimento' }[j.casadoPor] || 'Id do Transfermarkt',
                 completa && el('small', { className: 'neutro' }, `Completa ${completa}`)));
         tr.classList.toggle('conferir', soPeloNome(j));
@@ -280,7 +286,7 @@ function telaConferencia(estado) {
         novos: ['Com dado novo', j => j.temMudanca],
         fotos: ['Sem foto de verdade', j => j.sugereFoto]
     };
-    const colunas = ['Incluir', 'No site', 'No Transfermarkt', 'Contrato até', 'No clube desde', 'Encontrado por'];
+    const colunas = ['Incluir', 'No site', 'No Transfermarkt', 'Contrato até', 'No clube desde', 'Valor de mercado', 'Encontrado por'];
     const blocoTime = (t, qual) => {
         const geral = qual === 'todos';
         if (t.falha) return geral && el('div', { className: 'at-time at-time-linha' }, resumoTime(t));
@@ -294,6 +300,8 @@ function telaConferencia(estado) {
             t.linkNovo && el('p', { className: 'at-nota' }, 'Link encontrado: ',
                 el('a', { className: 'at-link', href: t.linkNovo.url, target: '_blank', rel: 'noopener' }, t.linkNovo.nome),
                 '. Vai junto no script para o cadastro do time.'),
+            geral && t.historicosFaltando > 0 && el('p', { className: 'at-nota' },
+                `Faltou o histórico de transferências de ${qtd(t.historicosFaltando, 'jogador', 'jogadores')}. Busque o time de novo mais tarde: só os que faltam serão consultados.`),
             geral && t.soNoTransfermarkt.length > 0 && el('p', { className: 'at-nota' },
                 `Sem cadastro correspondente no site: ${t.soNoTransfermarkt.join(', ')}.`),
             geral && t.soNoSite > 0 && el('p', { className: 'at-nota' },
@@ -364,6 +372,7 @@ async function gerarScript(jogadores, fotos, botao, destino) {
         const resultado = el('div', { 'aria-live': 'polite' });
         destino.replaceChildren(el('section', { className: 'at-pronto' },
             el('h2', {}, `Script gerado com ${contagem(r.jogadores, r.links, r.fotos)}`),
+            r.historicos > 0 && el('p', {}, `Inclui o histórico de transferências de ${qtd(r.historicos, 'jogador', 'jogadores')}.`),
             pendente,
             el('div', { className: 'at-acoes' }, executar, r.comando && botaoCopiar('Copiar comando do terminal', r.comando)),
             resultado,

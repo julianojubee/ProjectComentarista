@@ -63,6 +63,7 @@
                 Linha("Peso", Model.Peso.HasValue ? $"{Model.Peso} kg" : null);
                 Linha("Contrato até", Model.ContratoAte?.ToString("dd/MM/yyyy"));
                 Linha("No clube desde", Model.NoClubeDesde?.ToString("dd/MM/yyyy"));
+                Linha("Valor de mercado", Model.ValorMercado is long valor ? ValorEuros.Formatar(valor) : null);
                 Linha("Observações", Model.Observacoes);
             }
         </dl>

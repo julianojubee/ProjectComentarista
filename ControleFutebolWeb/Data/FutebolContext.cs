@@ -55,6 +55,7 @@ namespace ControleFutebolWeb.Data
         public DbSet<CuriosidadeTime> CuriosidadesTime { get; set; }
         public DbSet<SelecaoCopaUsuario> SelecoesCopaUsuario { get; set; }
         public DbSet<Transferencia> Transferencias { get; set; }
+        public DbSet<JogadorTransferencias> JogadoresTransferencias { get; set; }
         public DbSet<CompeticaoFase> CompeticaoFases { get; set; }
         public DbSet<PagamentoUsuario> PagamentosUsuario { get; set; }
         public DbSet<CancelamentoAssinatura> CancelamentosAssinatura { get; set; }
@@ -393,6 +394,10 @@ namespace ControleFutebolWeb.Data
                     .OnDelete(DeleteBehavior.Cascade);
                 entity.HasIndex(a => new { a.CompeticaoId, a.UsuarioId });
             });
+
+            modelBuilder.Entity<JogadorTransferencias>()
+                .HasOne(t => t.Jogador).WithOne().HasForeignKey<JogadorTransferencias>(t => t.JogadorId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Transferências: apagar time/jogo não apaga o histórico (FK vira null);
             // apagar o jogador remove as transferências dele junto.
