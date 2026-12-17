@@ -13,6 +13,7 @@
         if (Model.LigaId.HasValue) d["ligaId"] = Model.LigaId.Value.ToString();
         if (Model.TimeId.HasValue) d["timeId"] = Model.TimeId.Value.ToString();
         if (Model.Prazo != null) d["prazo"] = Model.Prazo;
+        if (Model.Vinculo != null) d["vinculo"] = Model.Vinculo;
         if (Model.NotaMin.HasValue) d["notaMin"] = Model.NotaMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (Model.JogosMin.HasValue) d["jogosMin"] = Model.JogosMin.Value.ToString();
         if (pagina > 1) d["pagina"] = pagina.ToString();
@@ -59,6 +60,10 @@
             @Html.DropDownList("prazo", Model.Prazos, "Qualquer", new { @class = "ct-select" })
         </div>
         <div class="ct-campo">
+            <label for="vinculo">Vínculo</label>
+            @Html.DropDownList("vinculo", Model.Vinculos, "Contratos e empréstimos", new { @class = "ct-select" })
+        </div>
+        <div class="ct-campo">
             <label for="notaMin">Desempenho (nota média)</label>
             @Html.DropDownList("notaMin", Model.NotasMinimas, "Qualquer", new { @class = "ct-select" })
         </div>
@@ -78,6 +83,10 @@
             <li class="vermelho"><strong>@Milhar(Model.QtdVermelho)</strong> encerrados ou com até 1 mês</li>
             <li class="amarelo"><strong>@Milhar(Model.QtdAmarelo)</strong> com até 6 meses (pré-contrato)</li>
             <li><strong>@Milhar(Model.QtdNormal)</strong> com mais de 6 meses</li>
+            @if (Model.QtdEmprestimo > 0)
+            {
+                <li title="A data é a do fim do empréstimo. O contrato com o clube dono continua."><strong>@Milhar(Model.QtdEmprestimo)</strong> @(Model.QtdEmprestimo == 1 ? "emprestado, volta" : "emprestados, voltam") ao clube dono</li>
+            }
         </ul>
 
         <div class="ct-resumo">
@@ -140,7 +149,7 @@
                         @foreach (var jogador in Model.Itens)
                         {
                             var fim = jogador.ContratoAte!.Value;
-                            var cor = ContratoJogadorHelper.Situacao(fim, Model.Hoje) switch
+                            var cor = jogador.EmprestadoPor != null ? null : ContratoJogadorHelper.Situacao(fim, Model.Hoje) switch
                             {
                                 SituacaoContrato.Encerrado or SituacaoContrato.NoFim => "vermelho",
                                 SituacaoContrato.Acabando => "amarelo",
@@ -170,7 +179,13 @@
                                         <span>@jogador.Time.Nome</span>
                                     </a>
                                 </td>
-                                <td class="c-data data" title="@conferido">@fim.ToString("dd/MM/yyyy")</td>
+                                <td class="c-data data" title="@conferido">
+                                    @fim.ToString("dd/MM/yyyy")
+                                    @if (jogador.EmprestadoPor != null)
+                                    {
+                                        <span class="ct-emprestimo">Emprestado por @jogador.EmprestadoPor</span>
+                                    }
+                                </td>
                                 <td class="c-prazo ct-prazo">@ContratoJogadorHelper.TempoRestante(fim, Model.Hoje)</td>
                                 <td class="c-nota num">
                                     @if (Model.Desempenhos.TryGetValue(jogador.Id, out var desempenho))

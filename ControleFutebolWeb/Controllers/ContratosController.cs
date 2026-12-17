@@ -14,7 +14,8 @@ namespace ControleFutebolWeb.Controllers
     // Contratos acabando: quem está ou vai ficar livre e quem já pode assinar
     // pré-contrato. Contrato e valor são os do Transfermarkt (Jogador.ContratoAte e
     // Jogador.ValorMercado); o desempenho é a nota média do sistema na temporada.
-    // Jogador sem data de contrato não aparece.
+    // Jogador sem data de contrato não aparece. Para o emprestado a data é a da volta ao
+    // clube dono, não a de ficar livre: fica fora das cores e tem contagem própria.
     [Authorize]
     public class ContratosController : Controller
     {
@@ -27,6 +28,12 @@ namespace ControleFutebolWeb.Controllers
             ["6meses"] = "Até 6 meses",
             ["1ano"] = "Até 1 ano",
             ["mais1ano"] = "Mais de 1 ano",
+        };
+
+        private static readonly Dictionary<string, string> Vinculos = new()
+        {
+            ["contrato"] = "Só contratos",
+            ["emprestimo"] = "Só empréstimos",
         };
 
         private static readonly double[] NotasMinimas = { 8, 7.5, 7, 6.5, 6 };
@@ -44,8 +51,8 @@ namespace ControleFutebolWeb.Controllers
             _desempenho = desempenho;
         }
 
-        // GET: /Contratos?ligaId=1&timeId=2&prazo=6meses&notaMin=7&jogosMin=10&ordem=desempenho_desc&pagina=1
-        public async Task<IActionResult> Index(int? ligaId, int? timeId, string? prazo,
+        // GET: /Contratos?ligaId=1&timeId=2&prazo=6meses&vinculo=contrato&notaMin=7&jogosMin=10&ordem=desempenho_desc&pagina=1
+        public async Task<IActionResult> Index(int? ligaId, int? timeId, string? prazo, string? vinculo,
             double? notaMin, int? jogosMin, string? ordem, int pagina = 1)
         {
             var fusoBrasil = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
@@ -55,6 +62,7 @@ namespace ControleFutebolWeb.Controllers
             var em1Ano = hoje.AddYears(1);
 
             if (prazo == null || !Prazos.ContainsKey(prazo)) prazo = null;
+            if (vinculo == null || !Vinculos.ContainsKey(vinculo)) vinculo = null;
             if (notaMin.HasValue && !NotasMinimas.Contains(notaMin.Value)) notaMin = null;
             if (jogosMin.HasValue && !JogosMinimos.Contains(jogosMin.Value)) jogosMin = null;
 
@@ -99,9 +107,13 @@ namespace ControleFutebolWeb.Controllers
                 query = query.Where(j => aprovados.Contains(j.Id));
             }
 
-            var vermelhos = await query.CountAsync(j => j.ContratoAte <= em1Mes);
-            var ate6Meses = await query.CountAsync(j => j.ContratoAte <= em6Meses);
-            var todos = await query.CountAsync();
+            var vermelhos = await query.CountAsync(j => j.EmprestadoPor == null && j.ContratoAte <= em1Mes);
+            var ate6Meses = await query.CountAsync(j => j.EmprestadoPor == null && j.ContratoAte <= em6Meses);
+            var contratos = await query.CountAsync(j => j.EmprestadoPor == null);
+            var emprestimos = await query.CountAsync(j => j.EmprestadoPor != null);
+
+            if (vinculo != null)
+                query = query.Where(j => (j.EmprestadoPor != null) == (vinculo == "emprestimo"));
 
             query = prazo switch
             {
@@ -125,9 +137,9 @@ namespace ControleFutebolWeb.Controllers
                     .ThenBy(j => j.ContratoAte),
                 "valor" => query.OrderBy(j => j.ValorMercado == null).ThenBy(j => j.ValorMercado)
                     .ThenBy(j => j.ContratoAte),
-                // Vermelhos, depois amarelos, depois o resto; em cada cor, os mais caros primeiro.
+                // Vermelhos, depois amarelos, depois o resto (com os empréstimos); em cada cor, os mais caros primeiro.
                 "acabando_valor" => query
-                    .OrderBy(j => j.ContratoAte <= em1Mes ? 0 : j.ContratoAte <= em6Meses ? 1 : 2)
+                    .OrderBy(j => j.EmprestadoPor != null ? 2 : j.ContratoAte <= em1Mes ? 0 : j.ContratoAte <= em6Meses ? 1 : 2)
                     .ThenBy(j => j.ValorMercado == null).ThenByDescending(j => j.ValorMercado)
                     .ThenBy(j => j.ContratoAte),
                 _ => query.OrderBy(j => j.ContratoAte)
@@ -172,12 +184,14 @@ namespace ControleFutebolWeb.Controllers
                 LigaId = ligaId,
                 TimeId = timeId,
                 Prazo = prazo,
+                Vinculo = vinculo,
                 NotaMin = notaMin,
                 JogosMin = jogosMin,
                 Ordem = ordem,
                 Ligas = new SelectList(ligas, "Id", "Nome", ligaId),
                 Times = new SelectList(times, "Id", "Nome", timeId),
                 Prazos = new SelectList(Prazos, "Key", "Value", prazo),
+                Vinculos = new SelectList(Vinculos, "Key", "Value", vinculo),
                 // Valor com ponto: é assim que o filtro volta na URL.
                 NotasMinimas = NotasMinimas.Select(n => new SelectListItem(
                     $"{n.ToString("0.0", ptBR)} ou mais", n.ToString(CultureInfo.InvariantCulture), n == notaMin)).ToList(),
@@ -185,7 +199,8 @@ namespace ControleFutebolWeb.Controllers
                     $"{n} ou mais", n.ToString(), n == jogosMin)).ToList(),
                 QtdVermelho = vermelhos,
                 QtdAmarelo = ate6Meses - vermelhos,
-                QtdNormal = todos - ate6Meses,
+                QtdNormal = contratos - ate6Meses,
+                QtdEmprestimo = emprestimos,
                 Pagina = pagina,
                 TotalPaginas = totalPaginas,
                 Total = total,

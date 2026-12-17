@@ -18,6 +18,8 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int? LigaId { get; set; }
         public int? TimeId { get; set; }
         public string? Prazo { get; set; }
+        /// <summary>"contrato", "emprestimo" ou null para os dois.</summary>
+        public string? Vinculo { get; set; }
         public double? NotaMin { get; set; }
         public int? JogosMin { get; set; }
         public string Ordem { get; set; } = "contrato";
@@ -25,20 +27,23 @@ namespace ControleFutebolWeb.Models.ViewModels
         public SelectList Ligas { get; set; } = null!;
         public SelectList Times { get; set; } = null!;
         public SelectList Prazos { get; set; } = null!;
+        public SelectList Vinculos { get; set; } = null!;
         public List<SelectListItem> NotasMinimas { get; set; } = new();
         public List<SelectListItem> JogosMinimos { get; set; } = new();
 
-        // Contagem por cor dentro dos outros filtros escolhidos, sem o filtro de prazo
+        // Contagem por cor dentro dos outros filtros escolhidos, sem os de prazo e vínculo.
+        // Empréstimo não entra em cor nenhuma.
         public int QtdVermelho { get; set; }
         public int QtdAmarelo { get; set; }
         public int QtdNormal { get; set; }
+        public int QtdEmprestimo { get; set; }
 
         public int Pagina { get; set; }
         public int TotalPaginas { get; set; }
         public int Total { get; set; }
         public int PorPagina { get; set; }
 
-        public bool TemFiltro => LigaId.HasValue || TimeId.HasValue || Prazo != null
+        public bool TemFiltro => LigaId.HasValue || TimeId.HasValue || Prazo != null || Vinculo != null
             || NotaMin.HasValue || JogosMin.HasValue;
     }
 }

@@ -60,6 +60,7 @@
 .ct-tabela td:first-child { border-left: 4px solid transparent; }
 .ct-tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ct-tabela .data { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ct-emprestimo { display: block; max-width: 190px; white-space: normal; font-size: .8rem; color: var(--text-muted); }
 .ct-valor { font-weight: 700; color: var(--text-strong); }
 .ct-jogos { display: inline-block; min-width: 52px; margin-left: 4px; font-size: .8rem; color: var(--text-muted); }
 .ct-sem { color: var(--text-dimmer); }
@@ -104,6 +105,7 @@
     .ct-tabela td.c-valor { grid-area: valor; }
     .ct-tabela td.c-time { grid-area: time; }
     .ct-tabela td.c-data { grid-area: data; text-align: right; }
+    .ct-emprestimo { margin-left: auto; }
     .ct-tabela td.c-nota { grid-area: nota; }
     .ct-tabela td.c-nota .ct-valor::before { content: "Nota "; font-weight: 400; color: var(--text-muted); }
     .ct-jogos { min-width: 0; }
