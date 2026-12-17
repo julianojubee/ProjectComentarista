@@ -2278,6 +2278,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("dtinc");
 
+                    b.Property<string>("EmprestadoPor")
+                        .HasColumnType("text")
+                        .HasColumnName("emprestadopor");
+
                     b.Property<string>("FotoUrl")
                         .HasColumnType("text")
                         .HasColumnName("fotourl");

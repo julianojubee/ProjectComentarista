@@ -268,7 +268,8 @@ function telaConferencia(estado) {
                     onchange: e => { e.target.checked ? trocar.add(j.id) : trocar.delete(j.id); contar(); }
                 }), 'Usar esta foto')))),
             el('td', { className: 'data' }, data(j.contrato) || 'Não informado',
-                j.contratoAntes && j.contratoAntes !== j.contrato && el('small', { className: 'neutro' }, `Antes: ${data(j.contratoAntes)}`)),
+                j.contratoAntes && j.contratoAntes !== j.contrato && el('small', { className: 'neutro' }, `Antes: ${data(j.contratoAntes)}`),
+                j.emprestadoPor && el('small', { className: 'neutro' }, `Emprestado por ${j.emprestadoPor}`)),
             el('td', { className: 'data' }, data(j.desde) || 'Não informado'),
             el('td', { className: 'data' }, j.valor || 'Não informado',
                 j.valorAntes && j.valorAntes !== j.valor && el('small', { className: 'neutro' }, `Antes: ${j.valorAntes}`),

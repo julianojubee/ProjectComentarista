@@ -244,7 +244,7 @@ public class BuscaEmAndamento(Leitor leitor)
                         m.Jogador.Id, m.Jogador.Nome, nomeTm = m.Tm.Nome, m.CasadoPor, m.TemMudanca,
                         contratoAntes = m.Jogador.ContratoAte, contrato = m.Tm.ContratoAte,
                         valorAntes = Euros(m.Jogador.ValorMercado), valor = Euros(m.Tm.ValorMercado), transferencias = m.Historico?.Itens.Count,
-                        desde = m.Tm.NoClubeDesde,
+                        desde = m.Tm.NoClubeDesde, m.Tm.EmprestadoPor,
                         m.PreencheNascimento, m.PreencheAltura,
                         fotoSite = m.Jogador.FotoUrl, fotoTm = m.Tm.FotoUrl, trocaFoto = m.FotoNova != null, m.SugereFoto,
                         fotoNoSite = m.Foto.ToString(),

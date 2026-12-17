@@ -61,7 +61,8 @@
                     ? $"{Model.DataNascimento.Value.ToString("d 'de' MMMM 'de' yyyy", ptBR)} ({Model.Idade} anos)" : null);
                 Linha("Altura", Model.Altura.HasValue ? $"{Model.Altura} cm" : null);
                 Linha("Peso", Model.Peso.HasValue ? $"{Model.Peso} kg" : null);
-                Linha("Contrato até", Model.ContratoAte?.ToString("dd/MM/yyyy"));
+                if (Model.EmprestadoPor != null) { Linha("Emprestado por", Model.EmprestadoPor); }
+                Linha(Model.EmprestadoPor != null ? "Empréstimo até" : "Contrato até", Model.ContratoAte?.ToString("dd/MM/yyyy"));
                 Linha("No clube desde", Model.NoClubeDesde?.ToString("dd/MM/yyyy"));
                 Linha("Valor de mercado", Model.ValorMercado is long valor ? ValorEuros.Formatar(valor) : null);
                 Linha("Observações", Model.Observacoes);

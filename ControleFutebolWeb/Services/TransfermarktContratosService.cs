@@ -139,6 +139,7 @@ namespace ControleFutebolWeb.Services
                 if (jogador.ContratoAte != tm.ContratoAte) { jogador.ContratoAte = tm.ContratoAte; alterado = true; }
                 if (jogador.NoClubeDesde != tm.NoClubeDesde) { jogador.NoClubeDesde = tm.NoClubeDesde; alterado = true; }
                 if (jogador.ValorMercado != tm.ValorMercado) { jogador.ValorMercado = tm.ValorMercado; alterado = true; }
+                if (jogador.EmprestadoPor != tm.EmprestadoPor) { jogador.EmprestadoPor = tm.EmprestadoPor; alterado = true; }
 
                 if (jogador.DataNascimento == null && tm.Nascimento is DateOnly nasc)
                 {
@@ -263,7 +264,8 @@ namespace ControleFutebolWeb.Services
 
         public record JogadorTM(
             long Id, string Nome, int? Camisa, DateOnly? Nascimento, int? Altura,
-            DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null, long? ValorMercado = null);
+            DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null, long? ValorMercado = null,
+            string? EmprestadoPor = null);
 
         /// <summary>Id do clube num link do Transfermarkt (".../verein/5").</summary>
         public static int? ExtrairIdClube(string? link)
@@ -391,7 +393,8 @@ namespace ControleFutebolWeb.Services
                     Data(Celula(colDesde)),
                     Data(Celula(colContrato)),
                     Foto(tr),
-                    ValorEuros.Ler(Celula(colValor))));
+                    ValorEuros.Ler(Celula(colValor)),
+                    EmprestadoPor(tr)));
             }
 
             return lista;
@@ -456,6 +459,19 @@ namespace ControleFutebolWeb.Services
             }
             return null;
         }
+
+        // Quem está emprestado ao clube tem um ícone com a dica "Emprestado do: Atlético Mineiro; Até: 31/12/2026".
+        private static string? EmprestadoPor(HtmlNode linha)
+        {
+            foreach (var a in linha.SelectNodes(".//a[@title]") ?? Enumerable.Empty<HtmlNode>())
+            {
+                var m = RxEmprestimo.Match(WebUtility.HtmlDecode(a.GetAttributeValue("title", "")));
+                if (m.Success) return m.Groups[1].Value;
+            }
+            return null;
+        }
+
+        private static readonly Regex RxEmprestimo = new(@"^\s*Emprestad[oa] (?:d[oae]s?|por):\s*([^;]*[^;\s])\s*(?:;|$)", RegexOptions.IgnoreCase);
 
         private static readonly Regex RxFoto = new(@"https://img\.a\.transfermarkt\.technology/portrait/\w+/([\w.-]+\.(?:jpe?g|png|webp))", RegexOptions.IgnoreCase);
 

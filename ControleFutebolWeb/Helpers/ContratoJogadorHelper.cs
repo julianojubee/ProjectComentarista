@@ -15,6 +15,11 @@ namespace ControleFutebolWeb.Helpers
     /// <summary>Faixas de cor e tempo restante da tela /Contratos.</summary>
     public static class ContratoJogadorHelper
     {
+        /// <summary>"Contrato até" ou, para quem está emprestado, "Emprestado por Atlético Mineiro até".</summary>
+        public static string Rotulo(string? emprestadoPor, DateOnly fim, DateOnly hoje) =>
+            emprestadoPor == null ? (fim < hoje ? "Contrato encerrado em" : "Contrato até")
+            : fim < hoje ? $"Empréstimo ({emprestadoPor}) encerrado em" : $"Emprestado por {emprestadoPor} até";
+
         // O contrato vale até o fim do dia da data: no próprio dia ainda não encerrou.
         public static SituacaoContrato Situacao(DateOnly fim, DateOnly hoje) =>
             fim < hoje ? SituacaoContrato.Encerrado
