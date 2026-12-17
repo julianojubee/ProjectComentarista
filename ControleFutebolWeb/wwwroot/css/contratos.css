@@ -61,6 +61,7 @@
 .ct-tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ct-tabela .data { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ct-valor { font-weight: 700; color: var(--text-strong); }
+.ct-jogos { display: inline-block; min-width: 52px; margin-left: 4px; font-size: .8rem; color: var(--text-muted); }
 .ct-sem { color: var(--text-dimmer); }
 
 .ct-tabela tr.vermelho td { background: var(--bad-surface); border-bottom-color: var(--p-1); }
@@ -93,7 +94,7 @@
     .ct-tabela, .ct-tabela tbody { display: block; }
     .ct-tabela tr {
         display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px;
-        grid-template-areas: "jogador valor" "time data" "prazo prazo";
+        grid-template-areas: "jogador valor" "time data" "prazo nota";
         border-bottom: 1px solid var(--line-soft); border-left: 4px solid transparent;
     }
     .ct-tabela td, .ct-tabela tr.vermelho td, .ct-tabela tr.amarelo td { display: block; padding: 0; border: none; background: none; }
@@ -103,6 +104,9 @@
     .ct-tabela td.c-valor { grid-area: valor; }
     .ct-tabela td.c-time { grid-area: time; }
     .ct-tabela td.c-data { grid-area: data; text-align: right; }
+    .ct-tabela td.c-nota { grid-area: nota; }
+    .ct-tabela td.c-nota .ct-valor::before { content: "Nota "; font-weight: 400; color: var(--text-muted); }
+    .ct-jogos { min-width: 0; }
     .ct-tabela td.c-prazo { grid-area: prazo; }
     .ct-tabela tr > td.c-pos.c-pos, .ct-tabela tr > td.c-idade.c-idade { display: none; }
 }

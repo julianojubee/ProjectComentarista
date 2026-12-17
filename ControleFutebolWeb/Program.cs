@@ -203,6 +203,7 @@ internal class Program
         builder.Services.AddHealthChecks()
             .AddCheck<BancoDadosHealthCheck>("banco_de_dados");
 
+        builder.Services.AddSingleton<DesempenhoTemporadaService>();
         builder.Services.AddSingleton<ServicoMonitor>();
         builder.Services.AddSingleton<AtualizarJogadoresSemDataService>();
         builder.Services.AddHostedService(sp =>
