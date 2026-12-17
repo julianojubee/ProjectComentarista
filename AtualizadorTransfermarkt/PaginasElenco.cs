@@ -1,6 +1,10 @@
+using System.Collections.Concurrent;
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Services;
+using static ControleFutebolWeb.Services.TransfermarktContratosService;
 
 namespace AtualizadorTransfermarkt;
 
@@ -11,6 +15,40 @@ namespace AtualizadorTransfermarkt;
 public class PaginasElenco(string pasta)
 {
     public static readonly TimeSpan Validade = TimeSpan.FromDays(3);
+
+    // Time sem link → clube da página salva, até o script gravar o link.
+    private readonly ConcurrentDictionary<int, ClubeTM> _reconhecidos = new();
+
+    public ClubeTM? Reconhecido(int timeId) => _reconhecidos.GetValueOrDefault(timeId);
+
+    /// <summary>
+    /// Descobre de que time é uma página já recebida, entre os que estão sem link. Quem
+    /// confirma são as datas de nascimento do elenco, como na procura pela página da liga.
+    /// </summary>
+    public (int? TimeId, string? Erro) Reconhecer(string html, IEnumerable<(Time Time, List<Jogador> Elenco)> semLink)
+    {
+        if (ClubeDaPagina(html) is not { } clube) return (null, "não diz de que clube é");
+
+        var plantel = TransfermarktContratosService.LerElenco(html);
+        var achados = semLink.Where(x => Buscador.ConfirmaClube(Buscador.Comparar(x.Time, x.Elenco, plantel))).Select(x => x.Time).ToList();
+        if (achados.Count == 0)
+            return (null, $"o elenco de {clube.Nome} não bateu com nenhum time sem link desta liga. Se o time é desta liga, cadastre o link no site");
+        if (achados.Count > 1)
+            return (null, $"o elenco de {clube.Nome} bateu com mais de um time sem link ({string.Join(", ", achados.Select(t => t.Nome))}). Cadastre o link no site");
+
+        _reconhecidos[achados[0].Id] = clube;
+        return (achados[0].Id, null);
+    }
+
+    public static ClubeTM? ClubeDaPagina(string html)
+    {
+        if (IdDoClube(html) is not int id) return null;
+        // "EC Bahia - Plantel detalhado 2026 (Visão detalhada) | Transfermarkt"
+        var titulo = WebUtility.HtmlDecode(Regex.Match(html, @"<title>\s*(.*?)\s*</title>", RegexOptions.Singleline).Groups[1].Value);
+        var nome = titulo.Split(" - ")[0].Trim();
+        var slug = Regex.Match(html, $@"transfermarkt\.[a-z.]+/([a-z0-9][a-z0-9-]*)/kader/verein/{id}\b").Groups[1].Value;
+        return new ClubeTM(id, nome.Length > 0 ? nome : $"Clube {id}", slug.Length > 0 ? slug : "-");
+    }
 
     private string Caminho(int idClube) => Path.Combine(pasta, $"elenco-{idClube}.html");
 

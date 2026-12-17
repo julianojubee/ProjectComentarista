@@ -125,6 +125,33 @@ namespace ControleFutebolWeb.Tests.Services
         }
 
         [Fact]
+        public async Task Pagina_salva_de_time_sem_link_descobre_o_link()
+        {
+            var html = Pagina("<title>CR Flamengo - Plantel detalhado 2026 (Visão detalhada) | Transfermarkt</title>" + Canonical);
+            var certo = Elenco3();
+            certo.ForEach(j => j.IdTransfermarkt = j.Id);
+            var time = new Time { Id = 7, Nome = "Flamengo" };
+            var paginas = Paginas();
+            await paginas.ReceberAsync(html);
+
+            // Só o nome igual não confirma o clube.
+            Assert.Contains("não bateu", paginas.Reconhecer(html, [(new Time { Id = 8, Nome = "Outro" }, Elenco3())]).Erro);
+            Assert.Contains("mais de um", paginas.Reconhecer(html, [(time, certo), (new Time { Id = 9, Nome = "Repetido" }, certo)]).Erro);
+            Assert.Null(paginas.Reconhecido(7));
+
+            Assert.Equal((7, null), paginas.Reconhecer(html, [(new Time { Id = 8, Nome = "Outro" }, Elenco3()), (time, certo)]));
+
+            var site = new Recusa(405);
+            var buscador = new Buscador(new HttpClient(site), paginas, intervalo: TimeSpan.Zero);
+            await buscador.PrepararLinksAsync(71, [time], []);
+            var r = await buscador.BuscarAsync(time, certo);
+
+            Assert.Null(r.Falha);
+            Assert.Equal(new ControleFutebolWeb.Services.TransfermarktContratosService.ClubeTM(614, "CR Flamengo", "cr-flamengo"), r.LinkNovo);
+            Assert.Equal(0, site.Chamadas);
+        }
+
+        [Fact]
         public async Task Pagina_salva_errada_nao_e_guardada()
         {
             Assert.Contains("tabela do elenco", (await Paginas().ReceberAsync("<html>Human Verification</html>")).Erro);

@@ -26,7 +26,7 @@ public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas
     private readonly TransfermarktContratosService _tm =
         new(http, NullLogger<TransfermarktContratosService>.Instance) { Intervalo = intervalo ?? IntervaloPadrao };
 
-    private Dictionary<int, ClubeTM> _daLiga = [];
+    private readonly Dictionary<int, ClubeTM> _daLiga = [];
 
     /// <summary>
     /// Prepara a procura dos links que faltam: numa consulta só, traz os clubes da liga e
@@ -35,12 +35,19 @@ public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas
     public async Task PrepararLinksAsync(int? ligaIdApi, IEnumerable<Time> times, IEnumerable<int> clubesUsados, CancellationToken ct = default)
     {
         var deOutros = clubesUsados.ToHashSet();
-        var semLink = times.Where(t => ExtrairIdClube(t.LinkTransfermarket) == null).ToList();
+        var semLink = new List<Time>();
+        foreach (var t in times.Where(t => ExtrairIdClube(t.LinkTransfermarket) == null))
+        {
+            // Reconhecido pela página salva: não precisa da consulta à página da liga.
+            if (paginas.Reconhecido(t.Id) is { } clube && deOutros.Add(clube.Id)) _daLiga[t.Id] = clube;
+            else semLink.Add(t);
+        }
         if (semLink.Count == 0 || LigasTransfermarkt.Pagina(ligaIdApi) is not { } pagina) return;
 
         var clubes = await _tm.BuscarClubesDaCompeticaoAsync(pagina, ct);
         Recusado = _tm.Recusado;
-        _daLiga = LigasTransfermarkt.Parear(semLink, clubes.Where(c => !deOutros.Contains(c.Id)).ToList());
+        foreach (var (timeId, clube) in LigasTransfermarkt.Parear(semLink, clubes.Where(c => !deOutros.Contains(c.Id)).ToList()))
+            _daLiga[timeId] = clube;
     }
 
     /// <summary>O Transfermarkt recusou a última consulta; os times seguintes não são consultados.</summary>
@@ -80,7 +87,7 @@ public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas
         if (elenco.Count(j => j.DataNascimento != null || j.IdTransfermarkt != null) < MinimoParaConfirmar)
             return ResultadoTime.ComFalha(time, "sem link, e o elenco do site tem poucas datas de nascimento para confirmar o clube");
 
-        // Só entre os clubes da página da liga: a busca por nome fica fora, porque o
+        // Só o clube da página salva ou os da página da liga: a busca por nome fica fora, porque o
         // robots.txt do Transfermarkt não permite.
         if (_daLiga.GetValueOrDefault(time.Id) is not { } clube)
             return ResultadoTime.ComFalha(time, Recusado ? NaoConsultado : "sem link, e o clube não foi achado na página da liga; cadastre o link no site");

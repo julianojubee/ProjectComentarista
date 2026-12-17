@@ -57,7 +57,11 @@ de elenco por 3 dias em `saida-transfermarkt/paginas/`. "Baixar de novo" ignora 
 
 **Com a consulta bloqueada:** na tela dos times, abra "Use páginas salvas do navegador". Marque
 os times, abra o elenco pelos links, salve cada página (Ctrl+S, somente HTML) e escolha os
-arquivos. Daí em diante é igual: conferir, gerar e executar. Só funciona para time com link.
+arquivos. Daí em diante é igual: conferir, gerar e executar.
+
+Time sem link também serve: abra no Transfermarkt o elenco do clube na visão detalhada e salve.
+O programa reconhece o time da liga pelas datas de nascimento (pelo menos 3 iguais) e põe o
+link no mesmo script.
 
 O programa não usa o histórico de transferências nem a busca por nome do Transfermarkt: o
 `robots.txt` de lá não permite esses endereços (`/ceapi` e `/schnellsuche`).

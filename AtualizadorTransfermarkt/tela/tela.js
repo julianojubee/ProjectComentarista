@@ -153,7 +153,7 @@ async function telaTimes(vez, id) {
                 onchange: e => { e.target.checked ? marcados.add(t.id) : marcados.delete(t.id); rotular(); }
             }));
     };
-    const salvas = blocoSalvas(times, id);
+    const salvas = blocoSalvas(id);
     const desenhar = () => {
         const lista = times.filter(t => chave(t.nome).includes(filtro));
         grade.replaceChildren(...lista.map(cartao));
@@ -175,13 +175,13 @@ async function telaTimes(vez, id) {
 }
 
 // Páginas de elenco salvas pelo navegador: funcionam mesmo com as consultas bloqueadas.
-function blocoSalvas(times, liga) {
+function blocoSalvas(liga) {
     const links = el('ul', { className: 'at-links' });
     const resposta = el('div', { 'aria-live': 'polite' });
     const listar = marcados => links.replaceChildren(...(marcados.length
         ? marcados.map(t => el('li', {}, t.paginaElenco
             ? el('a', { className: 'at-link', href: t.paginaElenco, target: '_blank', rel: 'noopener noreferrer' }, `Abrir elenco: ${t.nome}`)
-            : `${t.nome}: cadastre antes o link do Transfermarkt no site`))
+            : `${t.nome}: sem link. Abra o elenco detalhado dele no Transfermarkt e salve; o programa reconhece o time`))
         : [el('li', {}, 'Marque os times abaixo para ver os links.')]));
 
     const escolher = el('input', {
@@ -193,10 +193,8 @@ function blocoSalvas(times, liga) {
             const achados = new Set(), problemas = [];
             for (const a of arquivos) {
                 try {
-                    const { clube } = await api('/api/paginas', await a.text());
-                    const doClube = times.filter(t => t.idClube === clube);
-                    doClube.forEach(t => achados.add(t.id));
-                    if (!doClube.length) problemas.push(`${a.name}: é de um clube que não está nesta liga do site.`);
+                    const r = await api(`/api/paginas?liga=${liga}`, await a.text());
+                    r.times.forEach(id => achados.add(id));
                 } catch (e) { problemas.push(`${a.name}: ${e.message}.`); }
             }
             escolher.value = '';

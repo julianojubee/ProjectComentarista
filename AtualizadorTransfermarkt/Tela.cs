@@ -61,11 +61,22 @@ public static class Tela
             ? Results.BadRequest(new { erro = "Escolha pelo menos um time." })
             : busca.Iniciar(p.Times, p.Liga, p.Novo) ? Results.Ok() : Results.Conflict(new { erro = "Já existe uma busca em andamento." }));
         // Página de elenco salva pelo navegador: fica guardada, e a busca seguinte usa ela.
-        app.MapPost("/api/paginas", async (HttpRequest req) =>
+        app.MapPost("/api/paginas", async (HttpRequest req, int liga, CancellationToken ct) =>
         {
             using var leitura = new StreamReader(req.Body);
-            var (clube, erro) = await saida.Paginas.ReceberAsync(await leitura.ReadToEndAsync());
-            return erro == null ? Results.Ok(new { clube }) : Results.BadRequest(new { erro });
+            var html = await leitura.ReadToEndAsync(ct);
+            var (clube, erro) = await saida.Paginas.ReceberAsync(html);
+            if (erro != null) return Results.BadRequest(new { erro });
+
+            var daLiga = await leitor.TimesDaLigaAsync(liga, ct);
+            var times = daLiga.Where(t => t.IdClube == clube).Select(t => t.Id).ToList();
+            if (times.Count > 0) return Results.Ok(new { times });
+
+            // Nenhum time da liga tem esse link: pode ser de um que ainda está sem.
+            if ((await leitor.DadosParaLinksAsync(null, ct)).ClubesUsados.Contains(clube!.Value))
+                return Results.BadRequest(new { erro = "é de um clube que já está ligado a um time de outra liga do site" });
+            var (time, motivo) = saida.Paginas.Reconhecer(html, await leitor.ElencosAsync([.. daLiga.Where(t => !t.TemLink).Select(t => t.Id)], ct));
+            return time is int id ? Results.Ok(new { times = new[] { id } }) : Results.BadRequest(new { erro = motivo });
         });
         app.MapPost("/api/busca/parar", () => busca.Parar());
 
