@@ -1,5 +1,4 @@
 @model ControleFutebolWeb.Models.ViewModels.EstatisticasAvancadasViewModel
-@using ControleFutebolWeb.Helpers
 @{
     ViewData["Title"] = $"{Model.JogadorNome} — estatísticas avançadas";
 }
@@ -405,7 +404,6 @@
                     </div>
 
                     @{
-                        var hojeContrato = DateOnly.FromDateTime(DateTime.Today);
                         var valorMercado = jogador.ValorMercado is long emEuros ? ValorEuros.Formatar(emEuros) : Model.ValorDeMercado;
                         var fonteContrato = jogador.ContratoAtualizadoEm is DateTime conferido
                             ? $"Conferido em {conferido.ToLocalTime():dd/MM/yyyy}" : null;
@@ -423,7 +421,7 @@
                             }
                             @if (jogador.ContratoAte is DateOnly contratoAte)
                             {
-                                <span title="@fonteContrato">@ContratoJogadorHelper.Rotulo(jogador.EmprestadoPor, contratoAte, hojeContrato) <strong>@contratoAte.ToString("dd/MM/yyyy")</strong></span>
+                                <span title="@fonteContrato"><partial name="_VinculoJogador" model="jogador" /> <strong>@contratoAte.ToString("dd/MM/yyyy")</strong></span>
                             }
                             @if (jogador.NoClubeDesde is DateOnly noClubeDesde)
                             {

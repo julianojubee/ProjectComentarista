@@ -788,7 +788,7 @@
                             Model.Jogador.ContratoAtualizadoEm is DateTime em ? $"Fonte: Transfermarkt, conferido em {em.ToLocalTime():dd/MM/yyyy}" : "Fonte: Transfermarkt",
                         }.Where(x => x != null));
                         <span class="je-meta-item @classeContrato" title="@dicaContrato">
-                            @ContratoJogadorHelper.Rotulo(Model.Jogador.EmprestadoPor, contratoAte, hoje) @contratoAte.ToString("dd/MM/yyyy")
+                            <partial name="_VinculoJogador" model="Model.Jogador" /> @contratoAte.ToString("dd/MM/yyyy")
                         </span>
                     }
                     @if (Model.Jogador.Nacionalidade != null)

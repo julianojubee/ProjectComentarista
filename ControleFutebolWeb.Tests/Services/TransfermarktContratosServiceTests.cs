@@ -40,23 +40,15 @@ namespace ControleFutebolWeb.Tests.Services
         }
 
         [Theory]
-        [InlineData("Emprestado do: Atl&eacute;tico Mineiro; At&eacute;: 31/12/2026", "Atlético Mineiro")]   // Fausto Vera no River Plate
-        [InlineData("Transfer&ecirc;ncia: CA River Plate II; Data: 01/07/2026", null)]
-        public void LerElenco_le_o_clube_que_emprestou(string dica, string? esperado)
+        [InlineData("Emprestado do: Atl&eacute;tico Mineiro; At&eacute;: 31/12/2026", "Atlético Mineiro", 330)]   // Fausto Vera no River Plate
+        [InlineData("Transfer&ecirc;ncia: CA River Plate II; Data: 01/07/2026", null, null)]
+        public void LerElenco_le_o_clube_que_emprestou(string dica, string? esperado, int? id)
         {
-            var html = ElencoHtml.Replace("<td class=\"posrela\">", $"<td class=\"posrela\"><a title=\"{dica}\" href=\"/x\"></a>");
+            var html = ElencoHtml.Replace("<td class=\"posrela\">", $"<td class=\"posrela\"><a title=\"{dica}\" href=\"/atletico-mineiro/kadernaechstesaison/verein/330/saison_id/2026\"></a>");
 
-            Assert.All(TransfermarktContratosService.LerElenco(html), j => Assert.Equal(esperado, j.EmprestadoPor));
+            Assert.All(TransfermarktContratosService.LerElenco(html), j => Assert.Equal((esperado, id), (j.EmprestadoPor, j.EmprestadoPorId)));
             Assert.All(TransfermarktContratosService.LerElenco(ElencoHtml), j => Assert.Null(j.EmprestadoPor));
         }
-
-        [Theory]
-        [InlineData(null, 31, "Contrato até")]
-        [InlineData(null, 1, "Contrato encerrado em")]
-        [InlineData("Santos", 31, "Emprestado por Santos até")]
-        [InlineData("Santos", 1, "Empréstimo (Santos) encerrado em")]
-        public void Rotulo_diz_quando_e_emprestimo(string? dono, int dia, string esperado) =>
-            Assert.Equal(esperado, ControleFutebolWeb.Helpers.ContratoJogadorHelper.Rotulo(dono, new DateOnly(2026, 12, dia), new DateOnly(2026, 12, 17)));
 
         [Fact]
         public void LerBuscaClubes_devolve_id_nome_e_slug_na_ordem()

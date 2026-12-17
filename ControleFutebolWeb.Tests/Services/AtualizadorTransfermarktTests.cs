@@ -17,11 +17,11 @@ namespace ControleFutebolWeb.Tests.Services
         {
             var sql = GeradorSql.Gerar([
                 new Mudanca(Flamengo, new Jogador { Id = 10, Nome = "Agustín Rossi" }, Rossi),
-                new Mudanca(Flamengo, new Jogador { Id = 11 }, new JogadorTM(5, "X", null, null, null, null, null, EmprestadoPor: "Atlético Mineiro")),
+                new Mudanca(Flamengo, new Jogador { Id = 11 }, new JogadorTM(5, "X", null, null, null, null, null, EmprestadoPor: "Atlético Mineiro", EmprestadoPorId: 330)),
             ], new DateTime(2026, 12, 16));
 
-            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193, NULL, NULL, NULL, NULL, NULL)", sql);
-            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, E'Atl\\u00E9tico Mineiro');", sql);
+            Assert.Contains("(10, 344, 352324, '2027-12-31', '2023-07-01', '1995-08-21', 193, NULL, NULL, NULL, NULL, NULL, NULL)", sql);
+            Assert.Contains("(11, 344, 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, E'Atl\\u00E9tico Mineiro', 330);", sql);
             Assert.Contains("j.timeid = c.timeid", sql);
             Assert.All(sql, c => Assert.True(c < 128));
         }
@@ -162,12 +162,12 @@ namespace ControleFutebolWeb.Tests.Services
             var links = new Dictionary<int, ClubeTM> { [344] = new(614, "CR Flamengo", "flamengo"), [5] = new(7, "X", "x") };
             var script = new Script("a", "a.csv", "a.sql", "", [new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi)], links);
             var antes = new EstadoAnterior(
-                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png", 9000000, "River")],
+                [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png", 9000000, "River", 209)],
                 [344], []);
 
             var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
 
-            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00', NULL, E'D\\u0027\\u00C1vila', E'/a.png', 9000000, E'River')", sql);
+            Assert.Contains($"(10, 344, {Rossi.Id}, NULL, '2026-12-31', NULL, '1995-08-21 00:00:00.000000', 193, '2026-12-01 08:30:00.000000+00', NULL, E'D\\u0027\\u00C1vila', E'/a.png', 9000000, E'River', 209)", sql);
             Assert.Contains("(344, '", sql);
             Assert.DoesNotContain("(5, '", sql);
             Assert.Contains("j.idtransfermarkt = a.idtm_novo", sql);
@@ -196,7 +196,7 @@ namespace ControleFutebolWeb.Tests.Services
             var tm = new JogadorTM(9, "Iñaki O'Neil\\'; DROP TABLE times;--", null, null, null, null, null);
             var sql = GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 10, Nome = "I. O'Neil" }, tm)], new DateTime(2026, 12, 16));
 
-            Assert.Contains(@"E'I\u00F1aki', E'O\u0027Neil\u005C\u0027; DROP TABLE times;--', NULL, NULL, NULL)", sql);
+            Assert.Contains(@"E'I\u00F1aki', E'O\u0027Neil\u005C\u0027; DROP TABLE times;--', NULL, NULL, NULL, NULL)", sql);
             Assert.All(sql, c => Assert.True(c < 128));
         }
 
@@ -222,7 +222,7 @@ namespace ControleFutebolWeb.Tests.Services
             var m = new Mudanca(Flamengo, new Jogador { Id = 1, Nome = "X" }, Rossi with { FotoUrl = FotoTm }) { Foto = FotoNoSite.Vazia };
 
             Assert.DoesNotContain(FotoTm, GeradorSql.Gerar([m], new DateTime(2026, 12, 16)));
-            Assert.Contains($"E'{FotoTm}', NULL, NULL)", GeradorSql.Gerar([m with { TrocarFoto = true }], new DateTime(2026, 12, 16)));
+            Assert.Contains($"E'{FotoTm}', NULL, NULL, NULL)", GeradorSql.Gerar([m with { TrocarFoto = true }], new DateTime(2026, 12, 16)));
         }
 
         [Theory]

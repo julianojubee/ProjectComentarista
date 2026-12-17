@@ -1,0 +1,24 @@
+﻿@model ControleFutebolWeb.Models.Jogador
+@using ControleFutebolWeb.Helpers
+@* "Contrato até", ou "Emprestado por [escudo] até". Sem o escudo, entra o nome do clube. *@
+@{
+    var acabou = Model.ContratoAte < DateOnly.FromDateTime(DateTime.Today);
+}
+@if (Model.EmprestadoPor == null)
+{
+    <text>@(acabou ? "Contrato encerrado em" : "Contrato até")</text>
+}
+else
+{
+    <text>@(acabou ? "Empréstimo de" : "Emprestado por")</text>
+    @if (Model.EmprestadoPorId is int clube)
+    {
+        <img src="@Url.Action("Clube", "MediaProxy", new { caminho = $"wappen/head/{clube}.png" })" alt="@Model.EmprestadoPor" title="@Model.EmprestadoPor"
+             style="width:20px;height:20px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(this.alt)" />
+    }
+    else
+    {
+        @Model.EmprestadoPor
+    }
+    <text>@(acabou ? "encerrado em" : "até")</text>
+}

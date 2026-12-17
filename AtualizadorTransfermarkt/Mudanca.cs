@@ -58,7 +58,7 @@ public record Mudanca(Time Time, Jogador Jogador, JogadorTM Tm)
         Jogador.IdTransfermarkt != Tm.Id ||
         Jogador.ContratoAte != Tm.ContratoAte ||
         Jogador.NoClubeDesde != Tm.NoClubeDesde ||
-        Jogador.EmprestadoPor != Tm.EmprestadoPor ||
+        Jogador.EmprestadoPor != Tm.EmprestadoPor || Jogador.EmprestadoPorId != Tm.EmprestadoPorId ||
         Jogador.ValorMercado != Tm.ValorMercado || Historico != null ||
         PreencheNascimento || PreencheAltura || NomeCompleto != null;
 

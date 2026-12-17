@@ -12,7 +12,7 @@ public record TimeResumo(int Id, string Nome, string? Cidade, string? EscudoUrl,
 /// <summary>Valores de um jogador antes da atualização.</summary>
 public record JogadorAnterior(int Id, int TimeId, long? IdTransfermarkt, DateOnly? ContratoAte, DateOnly? NoClubeDesde,
     DateTime? DataNascimento, int? Altura, DateTime? ContratoAtualizadoEm, string? PrimeiroNome, string? UltimoNome, string? FotoUrl, long? ValorMercado,
-    string? EmprestadoPor = null);
+    string? EmprestadoPor = null, int? EmprestadoPorId = null);
 
 public record HistoricoAnterior(int JogadorId, string Dados, DateTime AtualizadoEm);
 
@@ -120,7 +120,7 @@ public class Leitor(string conexao)
             """).SingleAsync(ct);
         var temEmprestimo = await db.Database.SqlQueryRaw<bool>("""
             SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('jogadores')
-                           AND attname = 'emprestadopor' AND NOT attisdropped) AS "Value"
+                           AND attname = 'emprestadoporid' AND NOT attisdropped) AS "Value"
             """).SingleAsync(ct);
         if (!temEmprestimo) pode = null;
         return pode switch
@@ -141,7 +141,7 @@ public class Leitor(string conexao)
         return new EstadoAnterior(
             await db.Jogadores.AsNoTracking().Where(j => jogadores.Contains(j.Id)).OrderBy(j => j.Id)
                 .Select(j => new JogadorAnterior(j.Id, j.TimeId, j.IdTransfermarkt, j.ContratoAte, j.NoClubeDesde,
-                    j.DataNascimento, j.Altura, j.ContratoAtualizadoEm, j.PrimeiroNome, j.UltimoNome, j.FotoUrl, j.ValorMercado, j.EmprestadoPor)).ToListAsync(ct),
+                    j.DataNascimento, j.Altura, j.ContratoAtualizadoEm, j.PrimeiroNome, j.UltimoNome, j.FotoUrl, j.ValorMercado, j.EmprestadoPor, j.EmprestadoPorId)).ToListAsync(ct),
             (await db.Times.Where(t => times.Contains(t.Id) && (t.LinkTransfermarket == null || t.LinkTransfermarket == ""))
                 .Select(t => t.Id).ToListAsync(ct)).ToHashSet(),
             await db.JogadoresTransferencias.AsNoTracking().Where(t => historicos.Contains(t.JogadorId)).OrderBy(t => t.JogadorId)
@@ -161,7 +161,7 @@ public class Leitor(string conexao)
                     Id = j.Id, TimeId = j.TimeId, Nome = j.Nome, PrimeiroNome = j.PrimeiroNome, UltimoNome = j.UltimoNome,
                     DataNascimento = j.DataNascimento, Altura = j.Altura, FotoUrl = j.FotoUrl, IdTransfermarkt = j.IdTransfermarkt,
                     ContratoAte = j.ContratoAte, NoClubeDesde = j.NoClubeDesde, ValorMercado = j.ValorMercado,
-                    EmprestadoPor = j.EmprestadoPor
+                    EmprestadoPor = j.EmprestadoPor, EmprestadoPorId = j.EmprestadoPorId
                 }).ToListAsync(ct))
             .ToLookup(j => j.TimeId);
         return times.Select(t => (t, jogadores[t.Id].ToList())).ToList();

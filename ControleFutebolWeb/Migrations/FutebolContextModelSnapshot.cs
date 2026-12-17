@@ -2282,6 +2282,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("text")
                         .HasColumnName("emprestadopor");
 
+                    b.Property<int?>("EmprestadoPorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("emprestadoporid");
+
                     b.Property<string>("FotoUrl")
                         .HasColumnType("text")
                         .HasColumnName("fotourl");

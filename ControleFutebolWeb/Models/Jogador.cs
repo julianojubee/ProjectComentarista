@@ -111,6 +111,8 @@ namespace ControleFutebolWeb.Models
         public DateOnly? NoClubeDesde { get; set; }
         /// <summary>Clube que emprestou o jogador ao time atual; aí ContratoAte é o fim do empréstimo.</summary>
         public string? EmprestadoPor { get; set; }
+        /// <summary>Id desse clube no Transfermarkt, para o escudo.</summary>
+        public int? EmprestadoPorId { get; set; }
         /// <summary>Valor de mercado no Transfermarkt, em euros.</summary>
         public long? ValorMercado { get; set; }
         public DateTime? ContratoAtualizadoEm { get; set; }
