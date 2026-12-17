@@ -11,14 +11,6 @@
 else
 {
     <text>@(acabou ? "Empréstimo de" : "Emprestado por")</text>
-    @if (Model.EmprestadoPorId is int clube)
-    {
-        <img src="@Url.Action("Clube", "MediaProxy", new { caminho = $"wappen/head/{clube}.png" })" alt="@Model.EmprestadoPor" title="@Model.EmprestadoPor"
-             style="width:20px;height:20px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(this.alt)" />
-    }
-    else
-    {
-        @Model.EmprestadoPor
-    }
+    <partial name="_EscudoEmprestimo" model="Model" />
     <text>@(acabou ? "encerrado em" : "até")</text>
 }

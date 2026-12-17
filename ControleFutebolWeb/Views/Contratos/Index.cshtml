@@ -183,7 +183,7 @@
                                     @fim.ToString("dd/MM/yyyy")
                                     @if (jogador.EmprestadoPor != null)
                                     {
-                                        <span class="ct-emprestimo">Emprestado por @jogador.EmprestadoPor</span>
+                                        <span class="ct-emprestimo">Emprestado por <partial name="_EscudoEmprestimo" model="jogador" /></span>
                                     }
                                 </td>
                                 <td class="c-prazo ct-prazo">@ContratoJogadorHelper.TempoRestante(fim, Model.Hoje)</td>

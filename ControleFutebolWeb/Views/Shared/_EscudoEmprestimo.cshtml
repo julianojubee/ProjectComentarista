@@ -1,0 +1,11 @@
+@model ControleFutebolWeb.Models.Jogador
+@* Escudo do clube que emprestou, com o nome no hover. Sem o id, ou se a imagem falhar, entra o nome. *@
+@if (Model.EmprestadoPorId is int clube)
+{
+    <img src="@Url.Action("Clube", "MediaProxy", new { caminho = $"wappen/head/{clube}.png" })" alt="@Model.EmprestadoPor" title="@Model.EmprestadoPor"
+         style="width:20px;height:20px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(this.alt)" />
+}
+else
+{
+    @Model.EmprestadoPor
+}
