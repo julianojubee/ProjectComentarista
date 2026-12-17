@@ -164,7 +164,8 @@ namespace ControleFutebolWeb.Services
             // A ESPN (fonte de estatísticas de reserva, ver EspnEstatisticasService)
             // usa o nome em inglês ou corta o nome no meio. Sem o de-para o jogo não
             // é localizado no scoreboard e a importação falha.
-            new[] { "crvena zvezda", "red star belgrade" },
+            // "Estrela Vermelha" é a tradução que o futnatv usa.
+            new[] { "crvena zvezda", "red star belgrade", "estrela vermelha" },
             // "Hapoel Be'er" (futnatv). O apóstrofo some na normalização, então a forma
             // que chega aqui é "hapoel beer"; "hapoel be er" fica para a fonte que
             // escrever com espaço de verdade.
@@ -178,6 +179,13 @@ namespace ControleFutebolWeb.Services
             new[] { "plzen", "viktoria plzen" },
             new[] { "nec nijmegen", "nec" },
             new[] { "ferencvarosi tc", "ferencvaros", "ferencvarosi" },
+            // Conference League: o futnatv usa o apelido ("Hearts") ou corta parte do nome.
+            // O Saburtalo mudou de nome para Iberia 1999, e o nosso cadastro tem o antigo.
+            new[] { "heart of midlothian", "hearts" },
+            new[] { "egnatia rrogozhine", "egnatia" },
+            new[] { "saburtalo", "iberia tbilisi", "iberia 1999" },
+            new[] { "inter club d'escaldes", "inter escaldes" },
+            new[] { "mjallby aif", "mjallby" },
             // Champions feminina: a api-football usa a sigla ou o nome do clube feminino
             // e o FotMob o nome do clube por extenso (ou o contrário).
             new[] { "sl benfica", "benfica" },
@@ -211,6 +219,10 @@ namespace ControleFutebolWeb.Services
             // "Serie A" seco é como o nosso cadastro guarda o italiano. Não colide com o
             // brasileiro: lá o nome vem sempre com o país junto ("Brasileirão - Série A").
             new[] { "serie a tim", "campeonato italiano", "serie a" },
+            // O futnatv larga o "Europa" do nome. A "Europa League" é outra competição e não
+            // entra no grupo.
+            new[] { "europa conference league", "conference league", "uefa conference league",
+                    "uefa europa conference league", "pre conference league" },
             new[] { "bundesliga", "campeonato alemao" },
             new[] { "ligue 1", "campeonato frances" },
             // Nosso cadastro diz "Holandês"; o futnatv diz "Neerlandês".

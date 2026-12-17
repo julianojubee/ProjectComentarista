@@ -25,6 +25,7 @@ namespace ControleFutebolWeb.Tests.Helpers
         [InlineData("DFB Pokal", "Copa da Alemanha")]
         [InlineData("League Cup", "Copa da Liga Inglesa")]
         [InlineData("Copa da Liga Inglesa", "Copa da Liga Inglesa")]
+        [InlineData("Europa Conference League", "Conference League")]
         public void CompeticoesEquivalentes_Correspondem(string nomeBanco, string nomeFutnatv)
         {
             Assert.True(TimeNomeMatcher.SaoMesmaCompeticao(nomeBanco, nomeFutnatv));
@@ -42,9 +43,39 @@ namespace ControleFutebolWeb.Tests.Helpers
         [InlineData("La Liga", "Copa do Rei")]
         [InlineData("Bundesliga", "Copa da Alemanha")]
         [InlineData("Copa del Rey", "Copa do Brasil")]
+        [InlineData("Europa Conference League", "Europa League")]
+        [InlineData("Europa League", "Conference League")]
+        [InlineData("Champions League", "Conference League")]
         public void CompeticoesDiferentes_NaoCorrespondem(string nomeBanco, string nomeFutnatv)
         {
             Assert.False(TimeNomeMatcher.SaoMesmaCompeticao(nomeBanco, nomeFutnatv));
+        }
+
+        // Os 18 jogos da rodada de 17/12/2026: nomes do nosso cadastro x grade do futnatv.
+        [Theory]
+        [InlineData("Panathinaikos", "Brighton", "Panathinaikos", "Brighton")]
+        [InlineData("CSKA Sofia", "FC Thun", "CSKA Sofia", "Thun")]
+        [InlineData("Pafos", "Heart Of Midlothian", "Pafos", "Hearts")]
+        [InlineData("Monaco", "Lincoln Red Imps FC", "Monaco", "Lincoln Red Imps")]
+        [InlineData("SC Braga", "Egnatia Rrogozhinë", "Braga", "Egnatia")]
+        [InlineData("FC Midtjylland", "Hajduk Split", "Midtjylland", "Hajduk Split")]
+        [InlineData("Twente", "Kairat Almaty", "Twente", "Kairat Almaty")]
+        [InlineData("FK Crvena Zvezda", "Trabzonspor", "Estrela Vermelha", "Trabzonspor")]
+        [InlineData("FC Lugano", "St. Truiden", "Lugano", "St. Truiden")]
+        [InlineData("Gent", "Brann", "Gent", "Brann")]
+        [InlineData("Universitatea Craiova", "FC Copenhagen", "Universitatea Craiova", "Copenhagen")]
+        [InlineData("FK Jablonec", "Saburtalo", "Jablonec", "Iberia Tbilisi")]
+        [InlineData("Inter Club d'Escaldes", "Aarhus", "Inter Escaldes", "Aarhus")]
+        [InlineData("Borac Banja Luka", "Riga", "Borac Banja Luka", "Riga")]
+        [InlineData("Kauno Žalgiris", "SC Freiburg", "Kauno Zalgiris", "Freiburg")]
+        [InlineData("Ajax", "Getafe", "Ajax", "Getafe")]
+        [InlineData("FC Nordsjaelland", "KuPS", "Nordsjaelland", "KuPS")]
+        [InlineData("Atalanta", "Mjallby AIF", "Atalanta", "Mjallby")]
+        public void ConferenceLeague_CadastroCasaComOFutnatv(
+            string casa, string visitante, string casaFutnatv, string visitanteFutnatv)
+        {
+            Assert.True(TimeNomeMatcher.SaoMesmoTime(casa, casaFutnatv));
+            Assert.True(TimeNomeMatcher.SaoMesmoTime(visitante, visitanteFutnatv));
         }
 
         [Theory]
