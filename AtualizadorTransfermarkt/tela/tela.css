@@ -119,6 +119,12 @@ a.at-retrato:hover, a.at-retrato:focus-visible { border-color: #d4a520; }
 .at-troca { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .84rem; cursor: pointer; white-space: nowrap; }
 .at-opcao { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; font-size: .92rem; font-weight: 600; color: var(--text); }
 .at-opcao small { display: block; font-weight: 400; font-size: .82rem; color: var(--text-muted); }
+.at-salvas { border: 1px solid var(--line); border-radius: 12px; background: var(--p-1); padding: 12px 16px; margin-bottom: 16px; font-size: .92rem; }
+.at-salvas summary { cursor: pointer; font-weight: 600; color: var(--gold-ink); }
+.at-salvas ol { margin: 12px 0 0; padding-left: 1.3rem; }
+.at-salvas ol > li { margin-bottom: 10px; }
+.at-links { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--text-muted); }
+.at-salvas input[type=file] { font: inherit; max-width: 100%; }
 .at-lote { margin: 0 0 14px; }
 .at-tabela small { display: block; color: var(--warn); font-size: .82rem; }
 .at-tabela small.neutro { color: var(--text-muted); }

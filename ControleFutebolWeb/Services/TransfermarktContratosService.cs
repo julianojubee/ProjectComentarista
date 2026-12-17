@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
@@ -30,7 +29,8 @@ namespace ControleFutebolWeb.Services
         // Quantos clubes da busca por nome chegam a ter o elenco baixado para conferir.
         private const int CandidatosConferidos = 3;
 
-        private static readonly TimeSpan IntervaloMinimo = TimeSpan.FromMilliseconds(1500);
+        /// <summary>Tempo mínimo entre duas consultas ao site.</summary>
+        public TimeSpan Intervalo { get; init; } = TimeSpan.FromMilliseconds(1500);
         private static readonly SemaphoreSlim _porta = new(1, 1);
         private static DateTimeOffset _ultimaChamada = DateTimeOffset.MinValue;
 
@@ -48,7 +48,7 @@ namespace ControleFutebolWeb.Services
         // recusou o servidor" e "o link está errado" ficam iguais na tela.
         public string? UltimaFalha { get; private set; }
 
-        /// <summary>O site recusou a consulta (403/429): insistir só prolonga o bloqueio.</summary>
+        /// <summary>O site recusou a consulta (403, 429 ou verificação humana): insistir só prolonga o bloqueio.</summary>
         public bool Recusado { get; private set; }
 
         public TransfermarktContratosService(HttpClient http, ILogger<TransfermarktContratosService> log)
@@ -292,27 +292,21 @@ namespace ControleFutebolWeb.Services
             return html == null ? new List<ClubeTM>() : LerClubes(html, "//table[contains(@class,'items')]");
         }
 
-        /// <summary>Histórico de transferências de um jogador; null se não deu para ler.</summary>
-        public async Task<HistoricoTransferencias?> BuscarTransferenciasAsync(long idJogador, CancellationToken ct = default)
-        {
-            var json = await BaixarAsync($"ceapi/transferHistory/list/{idJogador}", ct);
-            if (json == null) return null;
-
-            var historico = LerTransferencias(json);
-            if (historico == null) UltimaFalha = "o histórico de transferências veio num formato inesperado";
-            return historico;
-        }
-
         public async Task<List<JogadorTM>?> BuscarElencoAsync(int idClube, CancellationToken ct = default)
         {
-            // Sem saison_id o Transfermarkt devolve o elenco atual; o slug não importa.
-            var html = await BaixarAsync($"-/kader/verein/{idClube}/plus/1", ct);
+            var html = await BaixarPaginaElencoAsync(idClube, ct);
             if (html == null) return null;
 
             var elenco = LerElenco(html);
             if (elenco.Count == 0) UltimaFalha = DescreverPaginaSemElenco(html);
             return elenco;
         }
+
+        // Sem saison_id o Transfermarkt devolve o elenco atual; o slug não importa.
+        public static string EnderecoElenco(int idClube) => $"{Base}-/kader/verein/{idClube}/plus/1";
+
+        public Task<string?> BaixarPaginaElencoAsync(int idClube, CancellationToken ct = default) =>
+            BaixarAsync(EnderecoElenco(idClube), ct);
 
         public static List<ClubeTM> LerBuscaClubes(string html) => LerClubes(html, "//div[@id='club-grid']");
 
@@ -403,42 +397,8 @@ namespace ControleFutebolWeb.Services
             return lista;
         }
 
-        public static HistoricoTransferencias? LerTransferencias(string json)
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(json);
-                var itens = doc.RootElement.GetProperty("transfers").EnumerateArray().Select(t => new HistoricoTransferencias.Item(
-                    Texto(t, "season") ?? "",
-                    DateOnly.TryParseExact(Texto(t, "dateUnformatted"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
-                    Clube(t.GetProperty("from")), Clube(t.GetProperty("to")),
-                    Texto(t, "marketValue"), Texto(t, "fee"),
-                    t.TryGetProperty("upcoming", out var futura) && futura.ValueKind == JsonValueKind.True)).ToList();
-                var total = Texto(doc.RootElement, "formattedFeeSum");
-                return new HistoricoTransferencias(itens, ValorEuros.Ler(total) > 0 ? total : null);
-            }
-            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
-
-            static HistoricoTransferencias.Clube Clube(JsonElement c) => new(
-                Texto(c, "clubName") ?? "Não informado", Caminho(Texto(c, "clubEmblem-2x")), Caminho(Texto(c, "countryFlag")));
-
-            // "Valor de empréstimo:<br /><i>€1.20mi</i>" → "Valor de empréstimo: €1.20mi"; "-" e "?" são vazio.
-            static string? Texto(JsonElement e, string campo)
-            {
-                if (!e.TryGetProperty(campo, out var v) || v.ValueKind != JsonValueKind.String) return null;
-                var s = Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(v.GetString()!, "<[^>]+>", " ")), @"\s+", " ").Trim();
-                return s is "" or "-" or "?" ? null : s;
-            }
-
-            static string? Caminho(string? url)
-            {
-                var m = Regex.Match(url ?? "", $@"^https://{Regex.Escape(ImagemUrlHelper.HostFotosTransfermarkt)}/((?:wappen|flagge)/\w+/[\w-]+\.(?:png|jpg|svg))");
-                return m.Success ? m.Groups[1].Value : null;
-            }
-        }
-
         /// <summary>Página que veio com sucesso mas sem elenco: em geral, verificação antirrobô.</summary>
-        internal static string DescreverPaginaSemElenco(string html)
+        public static string DescreverPaginaSemElenco(string html)
         {
             if (string.IsNullOrWhiteSpace(html)) return "o site respondeu com uma página vazia";
 
@@ -503,15 +463,19 @@ namespace ControleFutebolWeb.Services
             try
             {
                 var desde = DateTimeOffset.UtcNow - _ultimaChamada;
-                if (desde < IntervaloMinimo) await Task.Delay(IntervaloMinimo - desde, ct);
+                if (desde < Intervalo) await Task.Delay(Intervalo - desde, ct);
 
                 using var resp = await _http.GetAsync(url, ct);
                 _ultimaChamada = DateTimeOffset.UtcNow;
 
                 if (resp.StatusCode != HttpStatusCode.OK)
                 {
-                    Recusado = resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests;
-                    UltimaFalha = $"o site respondeu HTTP {(int)resp.StatusCode}";
+                    // A proteção do site responde 405 (ou 202) com este cabeçalho quando quer uma pessoa.
+                    var pedeHumano = resp.Headers.Contains("x-amzn-waf-action");
+                    Recusado = pedeHumano || resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests;
+                    UltimaFalha = pedeHumano
+                        ? $"o Transfermarkt pediu verificação humana (CAPTCHA) e bloqueou as consultas automáticas por enquanto (HTTP {(int)resp.StatusCode})"
+                        : $"o site respondeu HTTP {(int)resp.StatusCode}";
                     _log.LogWarning("[TransfermarktContratos] {Status} em {Url}", (int)resp.StatusCode, url);
                     return null;
                 }

@@ -13,6 +13,7 @@ const string Ajuda = """
       AtualizadorTransfermarkt --competicao 1,90   sem tela: times dessas competições
       AtualizadorTransfermarkt --time 344          sem tela: só esses times
       --local                                      usa o banco de desenvolvimento
+      --baixar-de-novo                             ignora as páginas guardadas nos últimos 3 dias
       --saida <pasta>                              onde gravar (padrão: saida-transfermarkt)
       --sem-navegador                              não abre o navegador sozinho
       --porta <número>                             porta da tela (padrão: 5178)
@@ -38,7 +39,7 @@ return codigo;
 static async Task<int> ExecutarAsync(string[] args)
 {
     List<int> competicoes = [], times = [];
-    bool local = false, navegador = true;
+    bool local = false, navegador = true, novo = false;
     var pasta = Saida.PastaPadrao();
 
     for (var i = 0; i < args.Length; i++)
@@ -48,6 +49,7 @@ static async Task<int> ExecutarAsync(string[] args)
         {
             case "--competicao": competicoes = LerIds(Valor()); break;
             case "--time": times = LerIds(Valor()); break;
+            case "--baixar-de-novo": novo = true; break;
             case "--local": local = true; break;
             case "--sem-navegador": navegador = false; break;
             case "--porta": Tela.Porta = int.TryParse(Valor(), out var porta) ? porta : throw new ArgumentException("Porta inválida."); break;
@@ -90,13 +92,19 @@ static async Task<int> ExecutarAsync(string[] args)
     }
 
     // ── Sem tela ─────────────────────────────────────────────────────────────
-    foreach (var c in competicoes) times.AddRange(await leitor.IdsDaLigaAsync(c));
+    foreach (var c in competicoes)
+    {
+        var daLiga = await leitor.TimesDaLigaAsync(c);
+        times.AddRange(daLiga.Where(t => !t.Recente).Select(t => t.Id));
+        if (daLiga.Count(t => t.Recente) is > 0 and var pulados)
+            Console.WriteLine($"Competição {c}: {pulados} times pulados, atualizados há menos de {PaginasElenco.Validade.Days} dias. Use --time para incluir.");
+    }
     var elencos = await leitor.ElencosAsync(times);
-    if (elencos.Count == 0) throw new InvalidOperationException("Nenhum time encontrado para essa escolha.");
+    if (elencos.Count == 0) throw new InvalidOperationException("Nenhum time para buscar nessa escolha.");
 
     using var http = new HttpClient();
-    var buscador = new Buscador(http);
-    // Com mais de uma competição, os times sem link são procurados só pelo nome.
+    var buscador = new Buscador(http, saida.Paginas, usarGuardadas: !novo);
+    // Com mais de uma competição, os times sem link não são procurados.
     var (ligaIdApi, usados) = await leitor.DadosParaLinksAsync(competicoes.Count == 1 ? competicoes[0] : null);
     await buscador.PrepararLinksAsync(ligaIdApi, elencos.Select(e => e.Time), usados);
     var resultados = new List<ResultadoTime>();

@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 namespace ControleFutebolWeb.Models
 {
     /// <summary>
-    /// Histórico de transferências do jogador no Transfermarkt, gravado pelo
-    /// AtualizadorTransfermarkt. Não confundir com <see cref="Transferencia"/>, que são as
+    /// Histórico de transferências do jogador no Transfermarkt. Não é mais atualizado: o
+    /// robots.txt de lá não permite consultar esse endereço. O que já foi gravado continua
+    /// na tela. Não confundir com <see cref="Transferencia"/>, que são as
     /// mudanças de time detectadas ou registradas aqui no site.
     ///
     /// Fica fora de Jogador, e num campo só, porque é lido inteiro e apenas na tela de
@@ -33,8 +34,6 @@ namespace ControleFutebolWeb.Models
 
         /// <summary>Escudo e bandeira são caminhos no servidor de imagens, sem o endereço.</summary>
         public record Clube(string Nome, string? Escudo, string? Bandeira);
-
-        public string ParaJson() => JsonSerializer.Serialize(this);
 
         public static HistoricoTransferencias? DeJson(string? json)
         {

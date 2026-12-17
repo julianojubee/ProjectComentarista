@@ -72,18 +72,6 @@ public static class GeradorSql
         L("WHERE j.id = c.id AND j.timeid = c.timeid");
         L("  AND (j.idtransfermarkt IS NULL OR j.idtransfermarkt = c.idtm);");
         L();
-        var historicos = mudancas.Where(m => m.Historico != null).ToList();
-        if (historicos.Count > 0)
-        {
-            L($"-- Transferencias de {historicos.Count} jogadores, so de quem foi atualizado acima.");
-            L("INSERT INTO jogadorestransferencias (jogadorid, dados, atualizadoem)");
-            L("SELECT h.id, h.dados::jsonb, now() FROM (VALUES");
-            L(string.Join(",\n", historicos.Select(m => $"({m.Jogador.Id}, {Texto(m.Historico!.ParaJson())})")));
-            L(") AS h(id, dados) JOIN tm_carga c ON c.id = h.id");
-            L("JOIN jogadores j ON j.id = c.id AND j.timeid = c.timeid AND j.idtransfermarkt = c.idtm");
-            L("ON CONFLICT (jogadorid) DO UPDATE SET dados = EXCLUDED.dados, atualizadoem = EXCLUDED.atualizadoem;");
-            L();
-        }
         L("COMMIT;");
         return sb.ToString();
     }
@@ -126,19 +114,6 @@ public static class GeradorSql
         L("FROM tm_antes a");
         L("WHERE j.id = a.id AND j.timeid = a.timeid AND j.idtransfermarkt = a.idtm_novo;");
         L();
-        var historicos = script.Mudancas.Where(m => m.Historico != null).Select(m => m.Jogador.Id).ToList();
-        if (historicos.Count > 0)
-        {
-            L($"DELETE FROM jogadorestransferencias WHERE jogadorid IN ({string.Join(", ", historicos)});");
-            if (antes.Historicos.Count > 0)
-            {
-                L("INSERT INTO jogadorestransferencias (jogadorid, dados, atualizadoem)");
-                L("SELECT h.id, h.dados::jsonb, h.em::timestamptz FROM (VALUES");
-                L(string.Join(",\n", antes.Historicos.Select(h => $"({h.JogadorId}, {Texto(h.Dados)}, {Hora(h.AtualizadoEm, "+00")})")));
-                L(") AS h(id, dados, em) JOIN jogadores j ON j.id = h.id;");
-            }
-            L();
-        }
         L("COMMIT;");
         return sb.ToString();
     }

@@ -7,8 +7,8 @@ em `saida-transfermarkt/` (fora do git):
 - `.csv`: relatório para conferir (casados, só no site, só no Transfermarkt, times não processados);
 - `.sql`: script para rodar em produção. Transação única; pula quem mudou de time depois da geração.
 
-Time sem **Link do Transfermarkt** no cadastro: o programa procura o clube (na página da
-liga, ou pelo nome) e só aceita se pelo menos 3 jogadores tiverem a mesma data de
+Time sem **Link do Transfermarkt** no cadastro: o programa procura o clube (na página
+da liga) e só aceita se pelo menos 3 jogadores tiverem a mesma data de
 nascimento. O link achado vai no mesmo script. As ligas com página conhecida estão em
 `LigasTransfermarkt.cs`.
 
@@ -38,8 +38,7 @@ deploy do site primeiro.
 
 1. Escolha a liga (competições de clubes do site, na temporada mais recente).
 2. Marque os times ou busque todos. Os sem link são procurados na hora.
-   O histórico de transferências é opcional, porque custa uma consulta por jogador. Quem já
-   foi buscado há menos de 30 dias não é consultado de novo.
+   "Buscar todos" pula os times atualizados nos últimos 3 dias; para incluir, marque-os.
 3. Confira os jogadores. Possíveis cadastros duplicados já vêm desmarcados.
    Quem só tem o nome abreviado ("F. Abadía") ganha o nome completo; o nome curto do
    campinho não muda.
@@ -52,7 +51,16 @@ O botão roda o script no servidor pelo SSH, com o mesmo acesso do comando. Ante
 salva um `...-desfazer.sql` com os valores anteriores; para voltar atrás, rode esse arquivo
 com o comando que a tela mostra. Ele não mexe em quem mudou de time ou de id depois.
 
-Se o Transfermarkt recusar (403), a busca para. Espere algumas horas.
+Se o Transfermarkt recusar (403) ou pedir verificação humana (405), a busca para. Espere algumas horas.
+Para não chegar nisso, o programa faz uma consulta a cada 10 segundos e guarda cada página
+de elenco por 3 dias em `saida-transfermarkt/paginas/`. "Baixar de novo" ignora as guardadas.
+
+**Com a consulta bloqueada:** na tela dos times, abra "Use páginas salvas do navegador". Marque
+os times, abra o elenco pelos links, salve cada página (Ctrl+S, somente HTML) e escolha os
+arquivos. Daí em diante é igual: conferir, gerar e executar. Só funciona para time com link.
+
+O programa não usa o histórico de transferências nem a busca por nome do Transfermarkt: o
+`robots.txt` de lá não permite esses endereços (`/ceapi` e `/schnellsuche`).
 
 Sem tela: `--competicao 1,90` ou `--time 344`. `--local` usa o banco de desenvolvimento e
 `--ajuda` mostra tudo.

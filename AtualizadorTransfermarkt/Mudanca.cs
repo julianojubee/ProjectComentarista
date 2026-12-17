@@ -51,15 +51,12 @@ public record Mudanca(Time Time, Jogador Jogador, JogadorTM Tm)
     /// <summary>Escolha de quem confere na tela; sem tela, a foto nunca é trocada.</summary>
     public bool TrocarFoto { get; init; }
 
-    /// <summary>Histórico de transferências, quando a busca dele foi pedida e deu certo.</summary>
-    public HistoricoTransferencias? Historico { get; init; }
-
     public bool TemMudanca =>
         Jogador.IdTransfermarkt != Tm.Id ||
         Jogador.ContratoAte != Tm.ContratoAte ||
         Jogador.NoClubeDesde != Tm.NoClubeDesde ||
         Jogador.EmprestadoPor != Tm.EmprestadoPor || Jogador.EmprestadoPorId != Tm.EmprestadoPorId ||
-        Jogador.ValorMercado != Tm.ValorMercado || Historico != null ||
+        Jogador.ValorMercado != Tm.ValorMercado ||
         PreencheNascimento || PreencheAltura || NomeCompleto != null;
 
     public string CasadoPor =>

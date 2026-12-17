@@ -11,21 +11,22 @@ public record ResultadoTime(Time Time, string? Falha, List<Mudanca> Casados, Lis
     /// <summary>Clube achado pelo programa para um time sem link; vai para o script.</summary>
     public ClubeTM? LinkNovo { get; init; }
 
-    /// <summary>Históricos de transferências pedidos que não vieram.</summary>
-    public int HistoricosFaltando { get; init; }
+    /// <summary>De quando é a página usada, se ela já estava guardada.</summary>
+    public DateTime? PaginaDe { get; init; }
 
     public static ResultadoTime ComFalha(Time t, string motivo) => new(t, motivo, [], [], []);
 }
 
-public class Buscador(HttpClient http)
+/// <param name="usarGuardadas">Falso para baixar de novo mesmo quem tem página guardada.</param>
+public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas = true, TimeSpan? intervalo = null)
 {
-    private readonly TransfermarktContratosService _tm = new(http, NullLogger<TransfermarktContratosService>.Instance);
+    // Devagar de propósito: o volume de consultas já fez o site pedir verificação humana.
+    public static readonly TimeSpan IntervaloPadrao = TimeSpan.FromSeconds(10);
 
-    // Quantos clubes da busca por nome chegam a ter o elenco baixado para conferir.
-    private const int CandidatosPorNome = 2;
+    private readonly TransfermarktContratosService _tm =
+        new(http, NullLogger<TransfermarktContratosService>.Instance) { Intervalo = intervalo ?? IntervaloPadrao };
 
     private Dictionary<int, ClubeTM> _daLiga = [];
-    private HashSet<int> _clubesUsados = [];
 
     /// <summary>
     /// Prepara a procura dos links que faltam: numa consulta só, traz os clubes da liga e
@@ -33,13 +34,13 @@ public class Buscador(HttpClient http)
     /// </summary>
     public async Task PrepararLinksAsync(int? ligaIdApi, IEnumerable<Time> times, IEnumerable<int> clubesUsados, CancellationToken ct = default)
     {
-        _clubesUsados = clubesUsados.ToHashSet();
+        var deOutros = clubesUsados.ToHashSet();
         var semLink = times.Where(t => ExtrairIdClube(t.LinkTransfermarket) == null).ToList();
         if (semLink.Count == 0 || LigasTransfermarkt.Pagina(ligaIdApi) is not { } pagina) return;
 
         var clubes = await _tm.BuscarClubesDaCompeticaoAsync(pagina, ct);
         Recusado = _tm.Recusado;
-        _daLiga = LigasTransfermarkt.Parear(semLink, clubes.Where(c => !_clubesUsados.Contains(c.Id)).ToList());
+        _daLiga = LigasTransfermarkt.Parear(semLink, clubes.Where(c => !deOutros.Contains(c.Id)).ToList());
     }
 
     /// <summary>O Transfermarkt recusou a última consulta; os times seguintes não são consultados.</summary>
@@ -47,43 +48,31 @@ public class Buscador(HttpClient http)
 
     public async Task<ResultadoTime> BuscarAsync(Time time, List<Jogador> elenco, CancellationToken ct = default)
     {
-        if (Recusado)
-            return ResultadoTime.ComFalha(time, "não consultado, porque o Transfermarkt recusou a consulta anterior");
         if (ExtrairIdClube(time.LinkTransfermarket) is not int idClube)
             return await ProcurarClubeAsync(time, elenco, ct);
 
-        var plantel = await _tm.BuscarElencoAsync(idClube, ct);
-        Recusado = _tm.Recusado;
-        return plantel is { Count: > 0 }
-            ? Comparar(time, elenco, plantel)
-            : ResultadoTime.ComFalha(time, _tm.UltimaFalha ?? "elenco vazio");
+        var (plantel, em, falha) = await ElencoAsync(idClube, ct);
+        return plantel == null ? ResultadoTime.ComFalha(time, falha!) : Comparar(time, elenco, plantel) with { PaginaDe = em };
     }
 
-    /// <summary>
-    /// Traz o histórico de transferências de quem precisa, uma consulta por jogador. Se o
-    /// Transfermarkt recusar, ou a busca for parada, devolve com o que já veio.
-    /// </summary>
-    public async Task<ResultadoTime> ComHistoricoAsync(ResultadoTime r, Func<Mudanca, bool> precisa,
-        Action<int, int> andamento, CancellationToken ct = default)
+    /// <summary>Elenco da página guardada ou, sem ela, do site. Depois de uma recusa, só das guardadas.</summary>
+    private async Task<(List<JogadorTM>? Plantel, DateTime? Em, string? Falha)> ElencoAsync(int idClube, CancellationToken ct)
     {
-        var fila = r.Casados.Where(m => m.PossivelDuplicado == null && precisa(m)).ToList();
-        var lidos = new Dictionary<int, HistoricoTransferencias>();
-        for (var i = 0; i < fila.Count && !Recusado && !ct.IsCancellationRequested; i++)
-        {
-            andamento(i + 1, fila.Count);
-            try
-            {
-                if (await _tm.BuscarTransferenciasAsync(fila[i].Tm.Id, ct) is { } h) lidos[fila[i].Jogador.Id] = h;
-                Recusado = _tm.Recusado;
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-        }
-        return r with
-        {
-            Casados = [.. r.Casados.Select(m => lidos.TryGetValue(m.Jogador.Id, out var h) ? m with { Historico = h } : m)],
-            HistoricosFaltando = fila.Count - lidos.Count
-        };
+        if (usarGuardadas && await paginas.LerAsync(idClube, ct) is { } guardada && LerElenco(guardada.Html) is { Count: > 0 } lido)
+            return (lido, guardada.Em, null);
+        if (Recusado) return (null, null, NaoConsultado);
+
+        var html = await _tm.BaixarPaginaElencoAsync(idClube, ct);
+        Recusado = _tm.Recusado;
+        if (html == null) return (null, null, _tm.UltimaFalha ?? "o site não respondeu");
+
+        var plantel = LerElenco(html);
+        if (plantel.Count == 0) return (null, null, DescreverPaginaSemElenco(html));
+        await paginas.GuardarAsync(idClube, html);
+        return (plantel, null, null);
     }
+
+    private const string NaoConsultado = "não consultado, porque o Transfermarkt recusou a consulta anterior";
 
     private async Task<ResultadoTime> ProcurarClubeAsync(Time time, List<Jogador> elenco, CancellationToken ct)
     {
@@ -91,34 +80,18 @@ public class Buscador(HttpClient http)
         if (elenco.Count(j => j.DataNascimento != null || j.IdTransfermarkt != null) < MinimoParaConfirmar)
             return ResultadoTime.ComFalha(time, "sem link, e o elenco do site tem poucas datas de nascimento para confirmar o clube");
 
-        var testados = new HashSet<int>();
-        if (_daLiga.GetValueOrDefault(time.Id) is { } daLiga && await TestarAsync(daLiga) is { } achado) return achado;
+        // Só entre os clubes da página da liga: a busca por nome fica fora, porque o
+        // robots.txt do Transfermarkt não permite.
+        if (_daLiga.GetValueOrDefault(time.Id) is not { } clube)
+            return ResultadoTime.ComFalha(time, Recusado ? NaoConsultado : "sem link, e o clube não foi achado na página da liga; cadastre o link no site");
 
-        if (!Recusado)
-        {
-            var porNome = await _tm.BuscarClubesAsync(time.Nome, ct);
-            Recusado = _tm.Recusado;
-            foreach (var clube in porNome.Where(c => !_clubesUsados.Contains(c.Id) && !testados.Contains(c.Id))
-                         .OrderByDescending(c => TimeNomeMatcher.SaoMesmoTime(time.Nome, c.Nome)).Take(CandidatosPorNome))
-                if (!Recusado && await TestarAsync(clube) is { } r) return r;
-        }
+        var (plantel, em, falha) = await ElencoAsync(clube.Id, ct);
+        if (plantel == null) return ResultadoTime.ComFalha(time, falha!);
 
-        return ResultadoTime.ComFalha(time, Recusado
-            ? _tm.UltimaFalha ?? "o Transfermarkt recusou a consulta"
-            : "clube não encontrado no Transfermarkt; cadastre o link no site");
-
-        async Task<ResultadoTime?> TestarAsync(ClubeTM clube)
-        {
-            testados.Add(clube.Id);
-            var plantel = await _tm.BuscarElencoAsync(clube.Id, ct);
-            Recusado = _tm.Recusado;
-            if (plantel is not { Count: > 0 }) return null;
-
-            var r = Comparar(time, elenco, plantel);
-            if (!ConfirmaClube(r)) return null;
-            _clubesUsados.Add(clube.Id);
-            return r with { LinkNovo = clube };
-        }
+        var r = Comparar(time, elenco, plantel);
+        if (!ConfirmaClube(r))
+            return ResultadoTime.ComFalha(time, $"sem link, e o elenco de {clube.Nome} não confirmou que é o mesmo clube; cadastre o link no site");
+        return r with { LinkNovo = clube, PaginaDe = em };
     }
 
     private const int MinimoParaConfirmar = 3;

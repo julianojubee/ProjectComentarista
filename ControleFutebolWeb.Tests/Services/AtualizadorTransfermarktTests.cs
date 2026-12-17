@@ -6,7 +6,7 @@ using static ControleFutebolWeb.Services.TransfermarktContratosService;
 
 namespace ControleFutebolWeb.Tests.Services
 {
-    public class AtualizadorTransfermarktTests
+    public class AtualizadorTransfermarktTests : IDisposable
     {
         private static readonly Time Flamengo = new() { Id = 344, Nome = "Flamengo" };
         private static readonly JogadorTM Rossi = new(352324, "Agustín Rossi", 1, new DateOnly(1995, 8, 21), 193,
@@ -67,27 +67,118 @@ namespace ControleFutebolWeb.Tests.Services
             Assert.All(r.Casados.Where(m => m.Jogador.Id != 32827), m => Assert.Null(m.PossivelDuplicado));
         }
 
-        private sealed class Recusa : HttpMessageHandler
+        private sealed class Recusa(int status) : HttpMessageHandler
         {
             public int Chamadas;
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
             {
                 Chamadas++;
-                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
+                var resp = new HttpResponseMessage((System.Net.HttpStatusCode)status);
+                if (status != 403) resp.Headers.Add("x-amzn-waf-action", "captcha");
+                return Task.FromResult(resp);
             }
         }
 
-        [Fact]
-        public async Task Depois_de_um_403_nao_consulta_mais_nenhum_time()
+        private sealed class Responde(string html) : HttpMessageHandler
         {
-            var site = new Recusa();
-            var buscador = new Buscador(new HttpClient(site));
+            public int Chamadas;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+            {
+                Chamadas++;
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(html) });
+            }
+        }
+
+        private readonly string _pasta = Path.Combine(Path.GetTempPath(), "atualizador-testes-" + Guid.NewGuid().ToString("N"));
+        private PaginasElenco Paginas() => new(_pasta);
+        public void Dispose() { if (Directory.Exists(_pasta)) Directory.Delete(_pasta, true); }
+
+        private static readonly Time Clube614 = new() { Id = 1, Nome = "X", LinkTransfermarket = "https://www.transfermarkt.com.br/x/startseite/verein/614" };
+
+        private static List<Jogador> Elenco3() => [.. Enumerable.Range(1, 3).Select(i => new Jogador { Id = i, Nome = $"Jogador{i} Sobrenome{i}" })];
+
+        // Como o navegador salva: endereços completos e o clube da página na etiqueta canonical.
+        private static string Pagina(string cabeca, string contrato = "31/12/2027") => $"""
+            <!DOCTYPE html>{cabeca}<a href="https://www.transfermarkt.com.br/outro/startseite/verein/999">Outro</a>
+            <div id="yw1"><table class="items"><thead><tr><th>Jogador</th><th>Contrato</th></tr></thead><tbody>
+            {string.Concat(Enumerable.Range(1, 3).Select(i => $"""<tr class="odd"><td class="hauptlink"><a href="https://www.transfermarkt.com.br/j/profil/spieler/{i}">Jogador{i} Sobrenome{i}</a></td><td>{contrato}</td></tr>"""))}
+            </tbody></table></div>
+            """;
+        private const string Canonical = """<link rel="canonical" href="https://www.transfermarkt.com.br/cr-flamengo/kader/verein/614/saison_id/2026/plus/1">""";
+
+        [Theory]
+        [InlineData(Canonical)]
+        [InlineData("""<link href="https://www.transfermarkt.com.br/x/kader/verein/614" rel="canonical">""")]
+        [InlineData("""<meta property="og:url" content="https://www.transfermarkt.com.br/x/kader/verein/614/plus/1">""")]
+        [InlineData("<!-- saved from url=(0062)https://www.transfermarkt.com.br/-/kader/verein/614/plus/1 -->")]
+        public async Task Pagina_salva_pelo_navegador_dispensa_a_consulta(string cabeca)
+        {
+            Assert.Equal((614, null), await Paginas().ReceberAsync(Pagina(cabeca)));
+
+            var site = new Recusa(405);
+            var r = await new Buscador(new HttpClient(site), Paginas(), intervalo: TimeSpan.Zero).BuscarAsync(Clube614, Elenco3());
+
+            Assert.Null(r.Falha);
+            Assert.NotNull(r.PaginaDe);
+            Assert.All(r.Casados, m => Assert.Equal(new DateOnly(2027, 12, 31), m.Tm.ContratoAte));
+            Assert.Equal(0, site.Chamadas);
+        }
+
+        [Fact]
+        public async Task Pagina_salva_errada_nao_e_guardada()
+        {
+            Assert.Contains("tabela do elenco", (await Paginas().ReceberAsync("<html>Human Verification</html>")).Erro);
+            Assert.Contains("visão simples", (await Paginas().ReceberAsync(Pagina(Canonical, contrato: ""))).Erro);
+            Assert.Contains("de que clube", (await Paginas().ReceberAsync(Pagina(""))).Erro);
+            Assert.False(Directory.Exists(_pasta));
+        }
+
+        [Fact]
+        public async Task Elenco_baixado_fica_guardado_ate_vencer_ou_pedir_de_novo()
+        {
+            var site = new Responde(Pagina(Canonical));
+            Task<ResultadoTime> Buscar(bool usarGuardadas = true) =>
+                new Buscador(new HttpClient(site, false), Paginas(), usarGuardadas, TimeSpan.Zero).BuscarAsync(Clube614, Elenco3());
+
+            Assert.Null((await Buscar()).PaginaDe);
+            Assert.NotNull((await Buscar()).PaginaDe);
+            Assert.Equal(1, site.Chamadas);
+
+            await Buscar(usarGuardadas: false);
+            Assert.Equal(2, site.Chamadas);
+
+            File.SetLastWriteTimeUtc(Directory.GetFiles(_pasta).Single(), DateTime.UtcNow.AddDays(-4));
+            await Buscar();
+            Assert.Equal(3, site.Chamadas);
+        }
+
+        [Fact]
+        public async Task Time_sem_link_nao_e_procurado_pelo_nome()
+        {
+            var site = new Recusa(403);
+            var elenco = Elenco3();
+            elenco.ForEach(j => j.IdTransfermarkt = j.Id);
+
+            var r = await new Buscador(new HttpClient(site), Paginas(), intervalo: TimeSpan.Zero).BuscarAsync(new Time { Id = 1, Nome = "Flamengo" }, elenco);
+
+            Assert.Contains("cadastre o link", r.Falha);
+            Assert.Equal(0, site.Chamadas);
+        }
+
+        [Theory]
+        [InlineData(403, "403")]
+        [InlineData(405, "verificação humana")]
+        [InlineData(202, "verificação humana")]
+        public async Task Depois_de_uma_recusa_nao_consulta_mais_nenhum_time(int status, string motivo)
+        {
+            var site = new Recusa(status);
+            var buscador = new Buscador(new HttpClient(site), Paginas(), intervalo: TimeSpan.Zero);
             var time = new Time { Id = 1, Nome = "X", LinkTransfermarket = "https://www.transfermarkt.com.br/x/startseite/verein/614" };
 
             var primeiro = await buscador.BuscarAsync(time, []);
             var segundo = await buscador.BuscarAsync(time, []);
 
-            Assert.Contains("403", primeiro.Falha);
+            Assert.Contains(motivo, primeiro.Falha);
             Assert.Contains("não consultado", segundo.Falha);
             Assert.True(buscador.Recusado);
             Assert.Equal(1, site.Chamadas);
@@ -163,7 +254,7 @@ namespace ControleFutebolWeb.Tests.Services
             var script = new Script("a", "a.csv", "a.sql", "", [new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi)], links);
             var antes = new EstadoAnterior(
                 [new(10, 344, null, new DateOnly(2026, 12, 31), null, new DateTime(1995, 8, 21), 193, new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc), null, "D'Ávila", "/a.png", 9000000, "River", 209)],
-                [344], []);
+                [344]);
 
             var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
 
@@ -249,38 +340,5 @@ namespace ControleFutebolWeb.Tests.Services
             Assert.False(ImagemUrlHelper.EhFotoTransfermarkt(null));
         }
 
-        private static readonly HistoricoTransferencias Historico = new(
-            [new("23/24", new DateOnly(2023, 7, 1), new("D'Ávila", "wappen/smallquad/189.png", null), new("Flamengo", null, null), "€6.00mi", "custo zero", false)], null);
-
-        [Fact]
-        public void Sql_grava_o_historico_so_de_quem_o_tem_e_em_ascii()
-        {
-            var sql = GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 10 }, Rossi) { Historico = Historico },
-                new Mudanca(Flamengo, new Jogador { Id = 11 }, Rossi with { Id = 5 })], new DateTime(2026, 12, 16));
-
-            var bloco = sql[sql.IndexOf("INSERT INTO jogadorestransferencias")..];
-            Assert.Contains("(10, E'", bloco);
-            Assert.DoesNotContain("(11, ", bloco);
-            Assert.Contains("ON CONFLICT (jogadorid) DO UPDATE", bloco);
-            Assert.All(sql, c => Assert.True(c < 128));
-            Assert.DoesNotContain("jogadorestransferencias",
-                GeradorSql.Gerar([new Mudanca(Flamengo, new Jogador { Id = 11 }, Rossi)], new DateTime(2026, 12, 16)));
-        }
-
-        [Fact]
-        public void Desfazer_apaga_o_historico_novo_e_devolve_o_que_existia()
-        {
-            var script = new Script("a", "a.csv", "a.sql", "", [.. new[] { 10, 11 }.Select(id =>
-                new Mudanca(Flamengo, new Jogador { Id = id }, Rossi) { Historico = Historico })], new Dictionary<int, ClubeTM>());
-            var antes = new EstadoAnterior(
-                [new(10, 344, null, null, null, null, null, null, null, null, null, null)], [],
-                [new(11, "{\"Itens\": []}", new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc))]);
-
-            var sql = GeradorSql.GerarDesfazer(script, antes, new DateTime(2026, 12, 16));
-
-            Assert.Contains("DELETE FROM jogadorestransferencias WHERE jogadorid IN (10, 11);", sql);
-            Assert.Contains("(11, E'", sql[sql.IndexOf("INSERT INTO jogadorestransferencias")..]);
-            Assert.Contains("'2026-12-01 08:30:00.000000+00'", sql);
-        }
     }
 }

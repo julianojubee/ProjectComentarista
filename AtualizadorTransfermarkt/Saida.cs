@@ -9,6 +9,8 @@ public record Script(string Id, string Csv, string Sql, string Conteudo, IReadOn
 /// <summary>Grava o relatório e o script na pasta de saída.</summary>
 public class Saida(string pasta, bool local)
 {
+    public PaginasElenco Paginas { get; } = new(Path.Combine(pasta, "paginas"));
+
     public async Task<(string Csv, Script? Script)> GravarAsync(
         IReadOnlyCollection<ResultadoTime> resultados, Func<Mudanca, bool> incluir)
     {

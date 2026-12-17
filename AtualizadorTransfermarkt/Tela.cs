@@ -14,7 +14,7 @@ public static class Tela
 {
     public static int Porta { get; set; } = 5178;
 
-    public record PedidoBusca(List<int> Times, int? Liga, bool Historico = false);
+    public record PedidoBusca(List<int> Times, int? Liga, bool Novo = false);
     public record PedidoScript(List<int> Jogadores, List<int>? Fotos);
     public record PedidoExecucao(string Id);
 
@@ -24,7 +24,7 @@ public static class Tela
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(Porta));
         var app = builder.Build();
-        var busca = new BuscaEmAndamento(leitor);
+        var busca = new BuscaEmAndamento(leitor, saida.Paginas);
         var execucoes = new Execucoes(leitor, executor);
 
         app.Use(async (ctx, next) =>
@@ -59,7 +59,14 @@ public static class Tela
         app.MapGet("/api/busca", () => busca.Estado());
         app.MapPost("/api/busca", (PedidoBusca p) => p.Times.Count == 0
             ? Results.BadRequest(new { erro = "Escolha pelo menos um time." })
-            : busca.Iniciar(p.Times, p.Liga, p.Historico) ? Results.Ok() : Results.Conflict(new { erro = "Já existe uma busca em andamento." }));
+            : busca.Iniciar(p.Times, p.Liga, p.Novo) ? Results.Ok() : Results.Conflict(new { erro = "Já existe uma busca em andamento." }));
+        // Página de elenco salva pelo navegador: fica guardada, e a busca seguinte usa ela.
+        app.MapPost("/api/paginas", async (HttpRequest req) =>
+        {
+            using var leitura = new StreamReader(req.Body);
+            var (clube, erro) = await saida.Paginas.ReceberAsync(await leitura.ReadToEndAsync());
+            return erro == null ? Results.Ok(new { clube }) : Results.BadRequest(new { erro });
+        });
         app.MapPost("/api/busca/parar", () => busca.Parar());
 
         app.MapPost("/api/script", async (PedidoScript p) =>
@@ -80,7 +87,7 @@ public static class Tela
                 return Results.Conflict(new { erro = "Espere a atualização em andamento terminar." });
             return Results.Ok(new
             {
-                script.Id, csv, script.Sql, jogadores = script.Mudancas.Count, links = script.Links.Count, historicos = script.Mudancas.Count(m => m.Historico != null),
+                script.Id, csv, script.Sql, jogadores = script.Mudancas.Count, links = script.Links.Count,
                 fotos = script.Mudancas.Count(m => m.TrocarFoto),
                 podeExecutar = executor != null, comando = Comando(script.Sql)
             });
@@ -158,12 +165,13 @@ public class Execucoes(Leitor leitor, Executor? executor)
 }
 
 /// <summary>A busca atual (uma por vez) e o que ela já trouxe.</summary>
-public class BuscaEmAndamento(Leitor leitor)
+public class BuscaEmAndamento(Leitor leitor, PaginasElenco paginas)
 {
     private readonly object _trava = new();
     private List<ResultadoTime> _resultados = [];
     private CancellationTokenSource? _cts;
     private int _total;
+    private int? _liga;
     private string? _timeAtual, _erro;
     private bool _recusado, _parada;
 
@@ -171,31 +179,26 @@ public class BuscaEmAndamento(Leitor leitor)
     public List<ResultadoTime> Resultados() { lock (_trava) return [.. _resultados]; }
     public void Parar() { lock (_trava) _cts?.Cancel(); }
 
-    public bool Iniciar(List<int> times, int? liga, bool historico)
+    public bool Iniciar(List<int> times, int? liga, bool novo)
     {
         lock (_trava)
         {
             if (_cts != null) return false;
             (_cts, _resultados, _total, _timeAtual, _erro, _recusado, _parada) = (new(), [], times.Count, null, null, false, false);
+            _liga = liga;
             var ct = _cts.Token;
-            _ = Task.Run(() => RodarAsync(times, liga, historico, ct));
+            _ = Task.Run(() => RodarAsync(times, liga, novo, ct));
             return true;
         }
     }
 
-    // Histórico recente não é buscado de novo, a menos que o jogador tenha trocado de clube
-    // depois: assim dá para continuar uma busca que parou no meio sem gastar consultas.
-    private static bool PrecisaDeHistorico(Mudanca m, Dictionary<int, DateTime> buscados) =>
-        !buscados.TryGetValue(m.Jogador.Id, out var em) || em < DateTime.UtcNow.AddDays(-30) ||
-        m.Tm.NoClubeDesde > DateOnly.FromDateTime(em);
-
-    private async Task RodarAsync(List<int> ids, int? liga, bool historico, CancellationToken ct)
+    private async Task RodarAsync(List<int> ids, int? liga, bool novo, CancellationToken ct)
     {
         try
         {
             using var http = new HttpClient();
             using var httpFotos = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            var buscador = new Buscador(http);
+            var buscador = new Buscador(http, paginas, usarGuardadas: !novo);
             var times = await leitor.ElencosAsync(ids, ct);
             lock (_trava) _total = times.Count;
 
@@ -207,12 +210,6 @@ public class BuscaEmAndamento(Leitor leitor)
                 ct.ThrowIfCancellationRequested();
                 lock (_trava) _timeAtual = time.Nome;
                 var r = await FotosJogador.ConferirAsync(httpFotos, await buscador.BuscarAsync(time, elenco, ct), ct);
-                if (historico && r.Falha == null)
-                {
-                    var buscados = await leitor.HistoricosBuscadosAsync([.. r.Casados.Select(m => m.Jogador.Id)], ct);
-                    r = await buscador.ComHistoricoAsync(r, m => PrecisaDeHistorico(m, buscados),
-                        (i, n) => { lock (_trava) _timeAtual = $"{time.Nome}, transferências do jogador {i} de {n}"; }, ct);
-                }
                 lock (_trava) { _resultados.Add(r); _recusado = buscador.Recusado; }
             }
             ct.ThrowIfCancellationRequested();
@@ -231,11 +228,11 @@ public class BuscaEmAndamento(Leitor leitor)
         lock (_trava)
             return new
             {
-                rodando = _cts != null, total = _total, timeAtual = _timeAtual, erro = _erro, recusado = _recusado, parada = _parada,
+                rodando = _cts != null, total = _total, timeAtual = _timeAtual, erro = _erro, recusado = _recusado, parada = _parada, liga = _liga,
                 times = _resultados.Select(r => new
                 {
                     r.Time.Id, r.Time.Nome, r.Time.EscudoUrl, r.Falha,
-                    r.HistoricosFaltando,
+                    r.PaginaDe,
                     linkNovo = r.LinkNovo is { } c ? new { c.Nome, url = GeradorSql.Url(c) } : null,
                     soNoTransfermarkt = r.SoNoTransfermarkt.Select(t => t.Nome),
                     soNoSite = r.SoNoSite.Count,
@@ -243,7 +240,7 @@ public class BuscaEmAndamento(Leitor leitor)
                     {
                         m.Jogador.Id, m.Jogador.Nome, nomeTm = m.Tm.Nome, m.CasadoPor, m.TemMudanca,
                         contratoAntes = m.Jogador.ContratoAte, contrato = m.Tm.ContratoAte,
-                        valorAntes = Euros(m.Jogador.ValorMercado), valor = Euros(m.Tm.ValorMercado), transferencias = m.Historico?.Itens.Count,
+                        valorAntes = Euros(m.Jogador.ValorMercado), valor = Euros(m.Tm.ValorMercado),
                         desde = m.Tm.NoClubeDesde, m.Tm.EmprestadoPor,
                         m.PreencheNascimento, m.PreencheAltura,
                         fotoSite = m.Jogador.FotoUrl, fotoTm = m.Tm.FotoUrl, trocaFoto = m.FotoNova != null, m.SugereFoto,
