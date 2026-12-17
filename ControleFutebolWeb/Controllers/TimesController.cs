@@ -450,7 +450,7 @@ namespace ControleFutebolWeb.Controllers
             // Painel "Estatísticas do Elenco": agrega tudo o que EstatisticaJogador guarda
             // (minutos, finalizações, passes, duelos, dribles, defesa, disciplina)
             // nos jogos já realizados do time, mais as titularidades de Escalacao.
-            // A nota de cada jogador vem à parte, de CalcularNotaMediaElencoAsync.
+            // A nota de cada jogador vem à parte, de NotaMediaHelper.
             var jogosRealizados = jogos
                 .Where(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue)
                 .ToList();
@@ -521,7 +521,9 @@ namespace ControleFutebolWeb.Controllers
 
             // Coluna "Rating" da tabela: é a nota do SISTEMA (a mesma régua de
             // /Relatorios e do perfil do jogador), não o rating da API-Football.
-            var notasMedias = await CalcularNotaMediaElencoAsync(elencoIds, jogosRealizadosIds);
+            var notasMedias = (await NotaMediaHelper.SomarAsync(
+                    _context, elencoIds, jogosRealizadosIds, _userManager.GetUserId(User)))
+                .ToDictionary(n => n.Key, n => n.Value.Media);
 
             var estatisticasElenco = elenco
                 .Where(j => agregadoPorJogador.ContainsKey(j.Id) && agregadoPorJogador[j.Id].Minutos > 0)
@@ -597,99 +599,6 @@ namespace ControleFutebolWeb.Controllers
             };
 
             return View(viewModel);
-        }
-
-        // Nota média do sistema por jogador, nos jogos informados — mesma régua do
-        // Scout/Relatórios: nota manual quando o usuário avaliou o jogo (com o override
-        // de nota final, se houver) e nota automática (motor escolhido em /CriteriosNota)
-        // quando só existe a estatística importada. Jogos sem nenhum dos dois ficam fora
-        // da média em vez de virar zero.
-        private async Task<Dictionary<int, double>> CalcularNotaMediaElencoAsync(
-            List<int> jogadorIds, List<int> jogoIds)
-        {
-            var medias = new Dictionary<int, double>();
-            if (jogadorIds.Count == 0 || jogoIds.Count == 0) return medias;
-
-            var usuarioId = _userManager.GetUserId(User);
-
-            var notas = await _context.Notas
-                .AsNoTracking()
-                .Include(n => n.Detalhes)
-                .Where(n => jogoIds.Contains(n.JogoId) && jogadorIds.Contains(n.JogadorId)
-                         && n.UsuarioId == usuarioId)
-                .ToListAsync();
-
-            // Reservas não utilizados (Minutos 0/null) ficam de fora: a API-Football
-            // grava uma linha para todo o elenco relacionado, mesmo quem não entrou.
-            var estatisticas = await _context.EstatisticasJogador
-                .AsNoTracking()
-                // Jogo e Jogador alimentam o bônus "não sofreu gol" do CriteriosNotaHelper.
-                .Include(e => e.Jogo)
-                .Include(e => e.Jogador)
-                .Where(e => jogoIds.Contains(e.JogoId) && jogadorIds.Contains(e.JogadorId)
-                         && e.Minutos != null && e.Minutos > 0)
-                .ToListAsync();
-
-            if (notas.Count == 0 && estatisticas.Count == 0) return medias;
-
-            var criteriosBanco = CriteriosNotaHelper.MergeCriterios(
-                await _context.CriteriosNota.Where(c => c.UsuarioId == null).ToListAsync(),
-                await _context.CriteriosNota.Where(c => c.UsuarioId == usuarioId).ToListAsync());
-
-            var lados = await LadoJogadorHelper.CarregarAsync(_context, jogoIds, usuarioId);
-            var contextos = await ContextoNotaHelper.CarregarAsync(_context, jogoIds, usuarioId, lados);
-            var calculadora = await NotaAutomaticaHelper.CarregarAsync(
-                _context, jogoIds, usuarioId, criteriosBanco, lados, contextos);
-
-            var notasPorJogador = notas.GroupBy(n => n.JogadorId).ToDictionary(g => g.Key, g => g.ToList());
-            var estatsPorJogador = estatisticas.GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.ToList());
-
-            foreach (var jogadorId in jogadorIds)
-            {
-                var notasDoJogador = notasPorJogador.GetValueOrDefault(jogadorId) ?? new List<Nota>();
-                var estatsDoJogador = estatsPorJogador.GetValueOrDefault(jogadorId) ?? new List<EstatisticaJogador>();
-                if (notasDoJogador.Count == 0 && estatsDoJogador.Count == 0) continue;
-
-                // Uma nota por jogo: mais de uma linha do mesmo jogo (importação em
-                // partes, avaliação regravada) não pode pesar duas vezes na média.
-                var notasPorJogo = notasDoJogador
-                    .GroupBy(n => n.JogoId)
-                    .ToDictionary(g => g.Key, g => (
-                        valor: g.Average(n => n.Valor),
-                        manual: g.Any(n => n.NotaManual.HasValue)
-                            ? (double?)g.Where(n => n.NotaManual.HasValue).Average(n => n.NotaManual!.Value)
-                            : null,
-                        detalhes: g.SelectMany(n => n.Detalhes).ToList()));
-                var estatsPorJogo = estatsDoJogador
-                    .GroupBy(e => e.JogoId)
-                    .ToDictionary(g => g.Key, g => g.ToList());
-
-                double soma = 0;
-                int computados = 0;
-                foreach (var jogoId in notasPorJogo.Keys.Union(estatsPorJogo.Keys))
-                {
-                    double nota;
-                    if (notasPorJogo.TryGetValue(jogoId, out var n))
-                        nota = n.manual.HasValue
-                            ? Math.Round(Math.Max(0, Math.Min(10, n.manual.Value)), 2)
-                            : CriteriosNotaHelper.NotaFinal(n.valor, criteriosBanco,
-                                ContextoNotaHelper.De(contextos, jogadorId, jogoId) with
-                                {
-                                    Acoes = CriteriosNotaHelper.ContarAcoes(n.detalhes)
-                                });
-                    else if (estatsPorJogo.TryGetValue(jogoId, out var es))
-                        nota = calculadora.De(es, jogadorId, jogoId).Nota;
-                    else continue;
-
-                    soma += nota;
-                    computados++;
-                }
-
-                if (computados > 0)
-                    medias[jogadorId] = Math.Round(soma / computados, 2);
-            }
-
-            return medias;
         }
 
         // Retrato do elenco em números únicos para o cabeçalho do painel de estatísticas.

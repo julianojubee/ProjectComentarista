@@ -1,7 +1,10 @@
+using System.Globalization;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
+using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,8 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ControleFutebolWeb.Controllers
 {
     // Contratos acabando: quem está ou vai ficar livre e quem já pode assinar
-    // pré-contrato. Só lê o que o Transfermarkt trouxe (Jogador.ContratoAte e
-    // Jogador.ValorMercado); jogador sem data de contrato não aparece.
+    // pré-contrato. Contrato e valor são os do Transfermarkt (Jogador.ContratoAte e
+    // Jogador.ValorMercado); o desempenho é a nota média do sistema na temporada.
+    // Jogador sem data de contrato não aparece.
     [Authorize]
     public class ContratosController : Controller
     {
@@ -25,15 +29,24 @@ namespace ControleFutebolWeb.Controllers
             ["mais1ano"] = "Mais de 1 ano",
         };
 
-        private readonly FutebolContext _context;
+        private static readonly double[] NotasMinimas = { 8, 7.5, 7, 6.5, 6 };
+        private static readonly int[] JogosMinimos = { 5, 10, 20, 30 };
 
-        public ContratosController(FutebolContext context)
+        private readonly FutebolContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly DesempenhoTemporadaService _desempenho;
+
+        public ContratosController(FutebolContext context, UserManager<ApplicationUser> userManager,
+            DesempenhoTemporadaService desempenho)
         {
             _context = context;
+            _userManager = userManager;
+            _desempenho = desempenho;
         }
 
-        // GET: /Contratos?ligaId=1&timeId=2&prazo=6meses&ordem=valor_desc&pagina=1
-        public async Task<IActionResult> Index(int? ligaId, int? timeId, string? prazo, string? ordem, int pagina = 1)
+        // GET: /Contratos?ligaId=1&timeId=2&prazo=6meses&notaMin=7&jogosMin=10&ordem=desempenho_desc&pagina=1
+        public async Task<IActionResult> Index(int? ligaId, int? timeId, string? prazo,
+            double? notaMin, int? jogosMin, string? ordem, int pagina = 1)
         {
             var fusoBrasil = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
             var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, fusoBrasil));
@@ -42,6 +55,8 @@ namespace ControleFutebolWeb.Controllers
             var em1Ano = hoje.AddYears(1);
 
             if (prazo == null || !Prazos.ContainsKey(prazo)) prazo = null;
+            if (notaMin.HasValue && !NotasMinimas.Contains(notaMin.Value)) notaMin = null;
+            if (jogosMin.HasValue && !JogosMinimos.Contains(jogosMin.Value)) jogosMin = null;
 
             var query = _context.Jogadores.AsNoTracking()
                 .Where(j => j.ContratoAte != null && !j.Aposentado);
@@ -74,6 +89,16 @@ namespace ControleFutebolWeb.Controllers
             if (timeId.HasValue)
                 query = query.Where(j => j.TimeId == timeId);
 
+            var desempenhos = await _desempenho.CarregarAsync(_userManager.GetUserId(User));
+            if (notaMin.HasValue || jogosMin.HasValue)
+            {
+                var aprovados = desempenhos
+                    .Where(d => d.Value.NotaMedia >= (notaMin ?? 0) && d.Value.Jogos >= (jogosMin ?? 0))
+                    .Select(d => d.Key)
+                    .ToList();
+                query = query.Where(j => aprovados.Contains(j.Id));
+            }
+
             var vermelhos = await query.CountAsync(j => j.ContratoAte <= em1Mes);
             var ate6Meses = await query.CountAsync(j => j.ContratoAte <= em6Meses);
             var todos = await query.CountAsync();
@@ -87,6 +112,9 @@ namespace ControleFutebolWeb.Controllers
                 "mais1ano" => query.Where(j => j.ContratoAte > em1Ano),
                 _ => query
             };
+
+            if (ordem is not ("contrato_desc" or "valor_desc" or "valor" or "acabando_valor"
+                or "desempenho_desc" or "desempenho")) ordem = "contrato";
 
             // Sem valor de mercado vai sempre para o fim, nas duas direções.
             var ordenada = ordem switch
@@ -105,26 +133,56 @@ namespace ControleFutebolWeb.Controllers
                 _ => query.OrderBy(j => j.ContratoAte)
                     .ThenBy(j => j.ValorMercado == null).ThenByDescending(j => j.ValorMercado)
             };
-            if (ordem is not ("contrato_desc" or "valor_desc" or "valor" or "acabando_valor")) ordem = "contrato";
 
             var total = await query.CountAsync();
             var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)PorPagina));
             pagina = Math.Clamp(pagina, 1, totalPaginas);
 
+            ordenada = ordenada.ThenBy(j => j.Nome).ThenBy(j => j.Id);
+            List<Jogador> itens;
+            if (ordem is "desempenho" or "desempenho_desc")
+            {
+                // A nota não está no banco: ordena os ids aqui e busca só os da página.
+                // Sem nota vai sempre para o fim; empate segue a ordem por contrato.
+                var ids = await ordenada.Select(j => j.Id).ToListAsync();
+                var comNota = ids.Where(desempenhos.ContainsKey);
+                comNota = ordem == "desempenho"
+                    ? comNota.OrderBy(id => desempenhos[id].NotaMedia)
+                    : comNota.OrderByDescending(id => desempenhos[id].NotaMedia);
+                var daPagina = comNota.Concat(ids.Where(id => !desempenhos.ContainsKey(id)))
+                    .Skip((pagina - 1) * PorPagina).Take(PorPagina)
+                    .ToList();
+                itens = (await query.Where(j => daPagina.Contains(j.Id)).Include(j => j.Time).ToListAsync())
+                    .OrderBy(j => daPagina.IndexOf(j.Id))
+                    .ToList();
+            }
+            else
+            {
+                itens = await ordenada.Include(j => j.Time)
+                    .Skip((pagina - 1) * PorPagina).Take(PorPagina)
+                    .ToListAsync();
+            }
+
+            var ptBR = new CultureInfo("pt-BR");
             return View(new ContratosViewModel
             {
-                Itens = await ordenada.ThenBy(j => j.Nome).ThenBy(j => j.Id)
-                    .Include(j => j.Time)
-                    .Skip((pagina - 1) * PorPagina).Take(PorPagina)
-                    .ToListAsync(),
+                Itens = itens,
+                Desempenhos = desempenhos,
                 Hoje = hoje,
                 LigaId = ligaId,
                 TimeId = timeId,
                 Prazo = prazo,
+                NotaMin = notaMin,
+                JogosMin = jogosMin,
                 Ordem = ordem,
                 Ligas = new SelectList(ligas, "Id", "Nome", ligaId),
                 Times = new SelectList(times, "Id", "Nome", timeId),
                 Prazos = new SelectList(Prazos, "Key", "Value", prazo),
+                // Valor com ponto: é assim que o filtro volta na URL.
+                NotasMinimas = NotasMinimas.Select(n => new SelectListItem(
+                    $"{n.ToString("0.0", ptBR)} ou mais", n.ToString(CultureInfo.InvariantCulture), n == notaMin)).ToList(),
+                JogosMinimos = JogosMinimos.Select(n => new SelectListItem(
+                    $"{n} ou mais", n.ToString(), n == jogosMin)).ToList(),
                 QtdVermelho = vermelhos,
                 QtdAmarelo = ate6Meses - vermelhos,
                 QtdNormal = todos - ate6Meses,

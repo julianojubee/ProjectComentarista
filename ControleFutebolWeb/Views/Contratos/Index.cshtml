@@ -13,6 +13,8 @@
         if (Model.LigaId.HasValue) d["ligaId"] = Model.LigaId.Value.ToString();
         if (Model.TimeId.HasValue) d["timeId"] = Model.TimeId.Value.ToString();
         if (Model.Prazo != null) d["prazo"] = Model.Prazo;
+        if (Model.NotaMin.HasValue) d["notaMin"] = Model.NotaMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (Model.JogosMin.HasValue) d["jogosMin"] = Model.JogosMin.Value.ToString();
         if (pagina > 1) d["pagina"] = pagina.ToString();
         return d;
     }
@@ -23,6 +25,8 @@
     {
         ("contrato", "Contrato que acaba primeiro"),
         ("acabando_valor", "Acabando, do mais valioso ao menos"),
+        ("desempenho_desc", "Melhor desempenho na temporada"),
+        ("desempenho", "Pior desempenho na temporada"),
         ("valor_desc", "Maior valor de mercado"),
         ("valor", "Menor valor de mercado"),
         ("contrato_desc", "Contrato mais longo"),
@@ -37,7 +41,7 @@
 <div class="ct">
     <div class="ct-cab theme-dark-zone">
         <h1>Contratos acabando</h1>
-        <p>Quem está sem contrato, quem já pode assinar pré-contrato e quanto vale cada jogador.</p>
+        <p>Quem está sem contrato, quem já pode assinar pré-contrato, quanto vale e como está jogando cada um.</p>
     </div>
 
     <form asp-action="Index" method="get" class="ct-filtros" role="search">
@@ -53,6 +57,14 @@
         <div class="ct-campo">
             <label for="prazo">Tempo para o término</label>
             @Html.DropDownList("prazo", Model.Prazos, "Qualquer", new { @class = "ct-select" })
+        </div>
+        <div class="ct-campo">
+            <label for="notaMin">Desempenho (nota média)</label>
+            @Html.DropDownList("notaMin", Model.NotasMinimas, "Qualquer", new { @class = "ct-select" })
+        </div>
+        <div class="ct-campo">
+            <label for="jogosMin">Jogos na temporada</label>
+            @Html.DropDownList("jogosMin", Model.JogosMinimos, "Qualquer", new { @class = "ct-select" })
         </div>
         <button type="submit" class="ct-btn ct-btn-ouro">Filtrar</button>
         @if (Model.TemFiltro)
@@ -120,6 +132,7 @@
                             <th scope="col">Time</th>
                             <th scope="col" aria-sort="@AriaSort("contrato")"><a asp-action="Index" asp-all-route-data="@Rota(Model.Ordem == "contrato" ? "contrato_desc" : "contrato")">Contrato até<span class="seta">@Seta("contrato")</span></a></th>
                             <th scope="col">Falta</th>
+                            <th scope="col" class="num" aria-sort="@AriaSort("desempenho")"><a asp-action="Index" asp-all-route-data="@Rota(Model.Ordem == "desempenho_desc" ? "desempenho" : "desempenho_desc")" title="Nota média do jogador na temporada">Desempenho<span class="seta">@Seta("desempenho")</span></a></th>
                             <th scope="col" class="num" aria-sort="@AriaSort("valor")"><a asp-action="Index" asp-all-route-data="@Rota(Model.Ordem == "valor_desc" ? "valor" : "valor_desc")">Valor de mercado<span class="seta">@Seta("valor")</span></a></th>
                         </tr>
                     </thead>
@@ -159,6 +172,16 @@
                                 </td>
                                 <td class="c-data data" title="@conferido">@fim.ToString("dd/MM/yyyy")</td>
                                 <td class="c-prazo ct-prazo">@ContratoJogadorHelper.TempoRestante(fim, Model.Hoje)</td>
+                                <td class="c-nota num">
+                                    @if (Model.Desempenhos.TryGetValue(jogador.Id, out var desempenho))
+                                    {
+                                        <span title="Nota média na temporada @desempenho.Temporada"><span class="ct-valor">@desempenho.NotaMedia.ToString("0.00", ptBR)</span> <span class="ct-jogos">@desempenho.Jogos @(desempenho.Jogos == 1 ? "jogo" : "jogos")</span></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="ct-sem" title="Sem jogos com nota na temporada">—</span>
+                                    }
+                                </td>
                                 <td class="c-valor num">
                                     @if (jogador.ValorMercado is long valorMercado)
                                     {
@@ -191,6 +214,6 @@
             </nav>
         }
 
-        <p class="ct-fonte">Contratos e valores do Transfermarkt. Renovações recentes só aparecem depois da próxima atualização dos jogadores.</p>
+        <p class="ct-fonte">Contratos e valores do Transfermarkt. Renovações recentes só aparecem depois da próxima atualização dos jogadores. Desempenho é a nota média nos jogos da temporada mais recente de cada jogador, pelos seus critérios de nota.</p>
     </div>
 </div>
