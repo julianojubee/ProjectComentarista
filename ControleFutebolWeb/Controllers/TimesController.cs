@@ -955,8 +955,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AtualizarDadosJogadores(int id,
-            [FromServices] ControleFutebolWeb.Services.TransfermarktContratosService contratos)
+        public async Task<IActionResult> AtualizarDadosJogadores(int id)
         {
             var time = await _context.Times.FindAsync(id);
             if (time == null) return NotFound();
@@ -966,7 +965,7 @@ namespace ControleFutebolWeb.Controllers
                 .Where(j => j.TimeId == id || j.SelecaoId == id)
                 .ToListAsync();
 
-            // 1) api-football: idade, altura e peso de quem ainda não tem.
+            // api-football: idade, altura e peso de quem ainda não tem.
             var pendentes = elenco
                 .Where(j => j.IdApi != null && j.IdApi > 0 &&
                             (j.DataNascimento == null || j.Altura == null || j.Peso == null))
@@ -1017,26 +1016,6 @@ namespace ControleFutebolWeb.Controllers
             var mensagem = pendentes.Count == 0
                 ? "Idade, altura e peso: todos já estavam cadastrados."
                 : $"Idade, altura e peso: {atualizados} jogador(es) atualizado(s)" + (falhas > 0 ? $", {falhas} falha(s)." : ".");
-
-            // 2) Transfermarkt: período de contrato do elenco inteiro (muda a cada
-            //    renovação, então é sempre relido). Seleção não tem contrato.
-            if (!time.EhSelecao && elenco.Count > 0)
-            {
-                try
-                {
-                    var clubeDoElenco = elenco.Where(j => j.TimeId == id).ToList();
-                    var r = await contratos.AtualizarContratosAsync(_context, time, clubeDoElenco);
-                    mensagem += r.Ok
-                        ? $" Contratos (Transfermarkt): {r.Atualizados} atualizado(s) de {r.NoElencoTm} no elenco de lá" +
-                          (r.SemCorrespondencia > 0 ? $", {r.SemCorrespondencia} sem correspondência no nosso cadastro." : ".")
-                        : $" Contratos: {r.Mensagem}";
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "[AtualizarDadosJogadores] Falha ao buscar contratos no Transfermarkt (time {Id})", id);
-                    mensagem += " Contratos: falha ao consultar o Transfermarkt.";
-                }
-            }
 
             await _context.SaveChangesAsync();
 

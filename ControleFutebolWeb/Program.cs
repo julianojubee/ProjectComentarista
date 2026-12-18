@@ -153,7 +153,6 @@ internal class Program
         builder.Services.AddHttpClient<ApiFootballDataService>();
         builder.Services.AddHttpClient<ApiFootballService>();
         builder.Services.AddHttpClient<FutnatvService>();
-        builder.Services.AddHttpClient<TransfermarktContratosService>();
         builder.Services.AddHttpClient<EspnEstatisticasService>();
         builder.Services.AddHttpClient<EspnNbaService>();
         builder.Services.AddScoped<TransmissaoNbaService>();

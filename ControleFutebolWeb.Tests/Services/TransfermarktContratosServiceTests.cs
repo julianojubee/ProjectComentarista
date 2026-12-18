@@ -51,9 +51,9 @@ namespace ControleFutebolWeb.Tests.Services
         }
 
         [Fact]
-        public void LerBuscaClubes_devolve_id_nome_e_slug_na_ordem()
+        public void LerClubes_devolve_id_nome_e_slug_na_ordem()
         {
-            var clubes = TransfermarktContratosService.LerBuscaClubes(BuscaHtml);
+            var clubes = TransfermarktContratosService.LerClubes(BuscaHtml, "//div[@id='club-grid']");
 
             Assert.Equal(2, clubes.Count);
             Assert.Equal(new TransfermarktContratosService.ClubeTM(5, "AC Milan", "ac-mailand"), clubes[0]);

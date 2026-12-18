@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
-using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using HtmlAgilityPack;
@@ -17,17 +16,12 @@ namespace ControleFutebolWeb.Services
     /// de todo o plantel numa requisição só — bem mais barato e menos agressivo com o
     /// site do que abrir o perfil de cada jogador.
     ///
-    /// O clube é identificado pelo "Link do Transfermarkt" do cadastro do time. Sem
-    /// link, busca pelo nome e só aceita o resultado cujo elenco de fato bate com o
-    /// nosso (jogadores com mesmo nascimento); aí grava o link no time, para a
-    /// próxima vez ir direto e para dar como corrigir na edição se precisar.
+    /// Usado só pela ferramenta AtualizadorTransfermarkt: o site não consulta o
+    /// Transfermarkt, que bloqueia o servidor com verificação humana.
     /// </summary>
     public class TransfermarktContratosService
     {
         public const string Base = "https://www.transfermarkt.com.br/";
-
-        // Quantos clubes da busca por nome chegam a ter o elenco baixado para conferir.
-        private const int CandidatosConferidos = 3;
 
         /// <summary>Tempo mínimo entre duas consultas ao site.</summary>
         public TimeSpan Intervalo { get; init; } = TimeSpan.FromMilliseconds(1500);
@@ -44,7 +38,7 @@ namespace ControleFutebolWeb.Services
         private readonly ILogger<TransfermarktContratosService> _log;
 
         // Por que a última página não serviu (status HTTP, tempo esgotado, página sem
-        // elenco). Vai para a mensagem e para /TransfermarktLogs: sem isso, "o site
+        // elenco). Vai para o relatório da ferramenta: sem isso, "o site
         // recusou o servidor" e "o link está errado" ficam iguais na tela.
         public string? UltimaFalha { get; private set; }
 
@@ -62,117 +56,6 @@ namespace ControleFutebolWeb.Services
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8");
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR,pt;q=0.9");
         }
-
-        // ── Fluxo do botão ────────────────────────────────────────────────────
-
-        public record Resultado(bool Ok, string Mensagem, int Atualizados = 0, int NoElencoTm = 0, int SemCorrespondencia = 0);
-
-        /// <summary>
-        /// Atualiza contrato (e, de carona, nascimento/altura que estiverem faltando)
-        /// dos jogadores do time. Não chama SaveChanges: quem chama decide, junto com o
-        /// que mais tiver alterado.
-        /// </summary>
-        public async Task<Resultado> AtualizarContratosAsync(
-            FutebolContext context, Time time, List<Jogador> elenco, CancellationToken ct = default)
-        {
-            if (time.EhSelecao)
-                return new Resultado(false, "Seleção não tem contrato: o período de contrato é buscado só para clubes.");
-
-            List<JogadorTM>? plantel = null;
-            int? idClube = ExtrairIdClube(time.LinkTransfermarket);
-            var origem = "link do cadastro";
-
-            if (idClube != null)
-            {
-                plantel = await BuscarElencoAsync(idClube.Value, ct);
-            }
-            else
-            {
-                origem = "busca por nome";
-                foreach (var candidato in (await BuscarClubesAsync(time.Nome, ct))
-                             .OrderByDescending(c => TimeNomeMatcher.SaoMesmoTime(time.Nome, c.Nome))
-                             .Take(CandidatosConferidos))
-                {
-                    var elencoTm = await BuscarElencoAsync(candidato.Id, ct);
-                    if (elencoTm == null || elencoTm.Count == 0) continue;
-
-                    // O nome sozinho engana ("Milan" x "Milan Futuro", "Internacional"
-                    // de Porto Alegre x de Limeira). Confirma pelo elenco.
-                    var casados = Casar(elenco, elencoTm).Count;
-                    if (casados >= Math.Max(3, elencoTm.Count / 4))
-                    {
-                        idClube = candidato.Id;
-                        plantel = elencoTm;
-                        if (string.IsNullOrWhiteSpace(time.LinkTransfermarket))
-                            time.LinkTransfermarket = $"{Base}{candidato.Slug}/startseite/verein/{candidato.Id}";
-                        break;
-                    }
-                }
-
-                if (idClube == null)
-                {
-                    var msg = $"Clube \"{time.Nome}\" não encontrado no Transfermarkt pelo nome. " +
-                              (UltimaFalha == null ? "" : $"Motivo: {UltimaFalha}. ") +
-                              "Informe o link do clube em Editar time (campo Link do Transfermarkt).";
-                    await RegistrarAsync(context, false, time, msg, ct);
-                    return new Resultado(false, msg);
-                }
-            }
-
-            if (plantel == null || plantel.Count == 0)
-            {
-                var msg = $"Não foi possível ler o elenco do clube {idClube} no Transfermarkt ({origem})." +
-                          (UltimaFalha == null ? "" : $" Motivo: {UltimaFalha}.");
-                await RegistrarAsync(context, false, time, msg, ct);
-                return new Resultado(false, msg);
-            }
-
-            var pares = Casar(elenco, plantel);
-            var agora = DateTime.UtcNow;
-            var atualizados = 0;
-
-            foreach (var (jogador, tm) in pares)
-            {
-                var alterado = false;
-
-                if (jogador.IdTransfermarkt != tm.Id) { jogador.IdTransfermarkt = tm.Id; alterado = true; }
-                if (jogador.ContratoAte != tm.ContratoAte) { jogador.ContratoAte = tm.ContratoAte; alterado = true; }
-                if (jogador.NoClubeDesde != tm.NoClubeDesde) { jogador.NoClubeDesde = tm.NoClubeDesde; alterado = true; }
-                if (jogador.ValorMercado != tm.ValorMercado) { jogador.ValorMercado = tm.ValorMercado; alterado = true; }
-                if (jogador.EmprestadoPor != tm.EmprestadoPor) { jogador.EmprestadoPor = tm.EmprestadoPor; alterado = true; }
-                if (jogador.EmprestadoPorId != tm.EmprestadoPorId) { jogador.EmprestadoPorId = tm.EmprestadoPorId; alterado = true; }
-
-                if (jogador.DataNascimento == null && tm.Nascimento is DateOnly nasc)
-                {
-                    jogador.DataNascimento = nasc.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-                    alterado = true;
-                }
-
-                if (jogador.Altura == null && tm.Altura != null)
-                {
-                    jogador.Altura = tm.Altura;
-                    alterado = true;
-                }
-
-                jogador.ContratoAtualizadoEm = agora;
-                if (alterado)
-                {
-                    jogador.DtAlt = agora;
-                    atualizados++;
-                }
-            }
-
-            var semPar = plantel.Count - pares.Count;
-            var detalhe = $"Clube {idClube} ({origem}): {plantel.Count} no elenco do Transfermarkt, " +
-                          $"{pares.Count} casados com o nosso cadastro, {atualizados} com dado novo.";
-            await RegistrarAsync(context, true, time, detalhe, ct);
-
-            return new Resultado(true, detalhe, atualizados, plantel.Count, semPar);
-        }
-
-        private static Task RegistrarAsync(FutebolContext context, bool ok, Time time, string detalhes, CancellationToken ct) =>
-            LogFonteExterna.RegistrarAsync(context, LogFonteExterna.TipoTransfermarkt,
-                $"Contratos do elenco ({time.Nome})", ok, null, detalhes, ct);
 
         // ── Casamento ─────────────────────────────────────────────────────────
 
@@ -276,12 +159,6 @@ namespace ControleFutebolWeb.Services
             return m.Success && int.TryParse(m.Groups[1].Value, out var id) ? id : null;
         }
 
-        public async Task<List<ClubeTM>> BuscarClubesAsync(string nome, CancellationToken ct = default)
-        {
-            var html = await BaixarAsync("schnellsuche/ergebnis/schnellsuche?query=" + Uri.EscapeDataString(nome), ct);
-            return html == null ? new List<ClubeTM>() : LerBuscaClubes(html);
-        }
-
         /// <summary>
         /// Clubes de uma competição. O caminho é o da página no site, ex.:
         /// "startseite/wettbewerb/GB1" (liga) ou "teilnehmer/pokalwettbewerb/CL" (copa).
@@ -307,8 +184,6 @@ namespace ControleFutebolWeb.Services
 
         public Task<string?> BaixarPaginaElencoAsync(int idClube, CancellationToken ct = default) =>
             BaixarAsync(EnderecoElenco(idClube), ct);
-
-        public static List<ClubeTM> LerBuscaClubes(string html) => LerClubes(html, "//div[@id='club-grid']");
 
         public static List<ClubeTM> LerClubes(string html, string onde)
         {
