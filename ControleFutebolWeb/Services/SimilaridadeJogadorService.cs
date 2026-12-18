@@ -27,9 +27,33 @@ namespace ControleFutebolWeb.Services
         /// <summary>Minutos mínimos para alguém entrar no grupo de comparação (5 jogos).</summary>
         public const int MinMinutosPadrao = 450;
 
+        /// <summary>
+        /// Filtros que só recortam quem aparece no resultado (nunca o grupo de
+        /// referência dos percentis). Contrato e valor vêm do Transfermarkt
+        /// (Jogador.ContratoAte / ValorMercado): com o filtro ligado, quem não tem o
+        /// dado fica de fora, porque "não sei" não é "contrato no fim" nem "barato".
+        /// </summary>
+        /// <param name="Foco">Grupo de métricas com peso maior (ver SimilaridadeJogadorHelper.Focos).</param>
+        /// <param name="ContratoAte">Só quem tem contrato (ou empréstimo) terminando até esta data.</param>
+        /// <param name="ValorMax">Valor de mercado máximo, em euros.</param>
+        /// <param name="SemEmprestados">Esconde quem está emprestado (o clube atual não é o dono).</param>
+        public sealed record Filtros(
+            int? IdadeMax = null, string? Foco = null, DateOnly? ContratoAte = null,
+            long? ValorMax = null, bool SemEmprestados = false);
+
+        /// <summary>O jogador passa nos filtros de candidato (idade, contrato, valor, empréstimo)?</summary>
+        public static bool PassaFiltros(Jogador j, Filtros f)
+        {
+            if (f.IdadeMax is > 0 && !(j.Idade > 0 && j.Idade <= f.IdadeMax)) return false;
+            if (f.ContratoAte is { } ate && !(j.ContratoAte is { } fim && fim <= ate)) return false;
+            if (f.ValorMax is > 0 && !(j.ValorMercado is { } v && v <= f.ValorMax)) return false;
+            if (f.SemEmprestados && !string.IsNullOrWhiteSpace(j.EmprestadoPor)) return false;
+            return true;
+        }
+
         /// <param name="temporada">Null = a temporada mais recente do jogador; 0 = todas.</param>
         public async Task<object?> SimilaresAsync(
-            int jogadorId, int? temporada, int? competicaoId, int? idadeMax, int? minMinutos,
+            int jogadorId, int? temporada, int? competicaoId, int? minMinutos, Filtros filtros,
             Func<string, string?> imagemUrl, CancellationToken ct = default)
         {
             var alvo = await _context.Jogadores.AsNoTracking()
@@ -78,14 +102,13 @@ namespace ControleFutebolWeb.Services
                 kv => kv.Key, kv => SimilaridadeJogadorHelper.Perfil(kv.Value, metricas));
             var percentis = SimilaridadeJogadorHelper.Percentis(perfis, metricas);
 
-            // Filtro de idade depois dos percentis: o grupo de referência não muda
+            // Filtros de candidato depois dos percentis: o grupo de referência não muda
             // conforme quem o usuário quer ver no resultado.
-            var candidatos = idadeMax is > 0
-                ? percentis.Where(kv => kv.Key == jogadorId
-                        || (cadastros[kv.Key].Idade > 0 && cadastros[kv.Key].Idade <= idadeMax))
-                    .ToDictionary(kv => kv.Key, kv => kv.Value)
-                : percentis;
-            var similares = SimilaridadeJogadorHelper.Ranquear(jogadorId, candidatos);
+            var candidatos = percentis
+                .Where(kv => kv.Key == jogadorId || PassaFiltros(cadastros[kv.Key], filtros))
+                .ToDictionary(kv => kv.Key, kv => kv.Value);
+            var pesos = SimilaridadeJogadorHelper.Pesos(filtros.Foco, metricas);
+            var similares = SimilaridadeJogadorHelper.Ranquear(jogadorId, candidatos, pesos: pesos);
 
             var ptBr = CultureInfo.GetCultureInfo("pt-BR");
             var rotulos = metricas.ToDictionary(m => m.Id, m => m.Rotulo);
@@ -107,6 +130,9 @@ namespace ControleFutebolWeb.Services
                 clube = j.Time?.Nome,
                 escudo = string.IsNullOrEmpty(j.Time?.EscudoUrl) ? null : imagemUrl(j.Time.EscudoUrl),
                 minutos,
+                contratoAte = j.ContratoAte?.ToString("dd/MM/yyyy", ptBr),
+                emprestadoPor = string.IsNullOrWhiteSpace(j.EmprestadoPor) ? null : j.EmprestadoPor,
+                valor = j.ValorMercado is long v ? ValorEuros.Formatar(v) : null,
             };
 
             string? aviso = null;
@@ -117,7 +143,9 @@ namespace ControleFutebolWeb.Services
             else if (minutosAlvo < piso)
                 aviso = $"Amostra curta: {minutosAlvo} minutos. O perfil pode mudar bastante com mais jogos.";
             else if (similares.Count == 0)
-                aviso = "Ninguém no grupo divide métricas suficientes com o jogador. Tente outra temporada ou tire o filtro de competição.";
+                aviso = filtros.ContratoAte != null || filtros.ValorMax is > 0 || filtros.SemEmprestados || filtros.IdadeMax is > 0
+                    ? "Ninguém do grupo passa nos filtros de idade, contrato ou valor. Contrato e valor só existem para quem foi atualizado pelo Transfermarkt."
+                    : "Ninguém no grupo divide métricas suficientes com o jogador. Tente outra temporada ou tire o filtro de competição.";
 
             return new
             {
@@ -126,6 +154,8 @@ namespace ControleFutebolWeb.Services
                 temporada = todas ? null : temporada,
                 grupo = percentis.Count - (percentis.ContainsKey(jogadorId) ? 1 : 0),
                 minMinutos = piso,
+                foco = pesos == null ? null
+                    : SimilaridadeJogadorHelper.Focos.First(f => f.Id == filtros.Foco).Rotulo,
                 aviso,
                 metricas = metricas
                     .Where(m => perfilAlvo.ContainsKey(m.Id))

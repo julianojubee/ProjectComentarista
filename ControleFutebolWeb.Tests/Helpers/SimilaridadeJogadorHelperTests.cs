@@ -101,5 +101,48 @@ namespace ControleFutebolWeb.Tests.Helpers
 
             Assert.Equal(new[] { 3 }, r.Select(s => s.JogadorId));
         }
+
+        // Centroavante goleador: sem foco, quem não marca mas também passa pouco
+        // vence; com foco em finalização, o goleador parecido sobe.
+        [Fact]
+        public void Ranquear_ComFoco_PesaMaisAsMetricasDoGrupo()
+        {
+            var metricas = SimilaridadeJogadorHelper.MetricasLinha;
+            var percentis = new Dictionary<int, Dictionary<string, double>>
+            {
+                [1] = new() { ["gols"] = 80, ["passes"] = 5, ["desarmes"] = 5, ["interceptacoes"] = 10, ["passes_chave"] = 5 },
+                [2] = new() { ["gols"] = 30, ["passes"] = 5, ["desarmes"] = 5, ["interceptacoes"] = 10, ["passes_chave"] = 5 },
+                [3] = new() { ["gols"] = 80, ["passes"] = 40, ["desarmes"] = 30, ["interceptacoes"] = 30, ["passes_chave"] = 30 },
+            };
+
+            var semFoco = SimilaridadeJogadorHelper.Ranquear(1, percentis);
+            var pesos = SimilaridadeJogadorHelper.Pesos("finalizacao", metricas);
+            var comFoco = SimilaridadeJogadorHelper.Ranquear(1, percentis, pesos: pesos);
+
+            Assert.Equal(2, semFoco[0].JogadorId);
+            Assert.Equal(3, comFoco[0].JogadorId);
+            Assert.Equal(SimilaridadeJogadorHelper.PesoFoco, pesos!["gols"]);
+            Assert.Equal(1.0, pesos["passes"]);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("inexistente")]
+        public void Pesos_FocoVazioOuDesconhecido_DevolveNull(string? foco) =>
+            Assert.Null(SimilaridadeJogadorHelper.Pesos(foco, SimilaridadeJogadorHelper.MetricasLinha));
+
+        // Goleiro não tem métrica de drible: foco que não existe na função vira equilibrado.
+        [Fact]
+        public void Pesos_FocoSemMetricaNaFuncao_DevolveNull() =>
+            Assert.Null(SimilaridadeJogadorHelper.Pesos("drible", SimilaridadeJogadorHelper.MetricasGoleiro));
+
+        [Fact]
+        public void TodaMetricaTemGrupoDeFoco()
+        {
+            var focos = SimilaridadeJogadorHelper.Focos.Select(f => f.Id).ToHashSet();
+            foreach (var m in SimilaridadeJogadorHelper.MetricasLinha.Concat(SimilaridadeJogadorHelper.MetricasGoleiro))
+                Assert.Contains(m.Grupo, focos);
+        }
     }
 }

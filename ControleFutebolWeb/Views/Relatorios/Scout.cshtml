@@ -323,6 +323,8 @@
 
     /* ── Aba Similares ── */
     .sim-filtros { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)); gap: 12px; align-items: end; }
+    .sim-filtros-2 { grid-template-columns: repeat(3, minmax(160px, 1fr)) minmax(160px, auto); margin-top: 12px; }
+    .sim-check { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--text-2); padding-bottom: .55rem; cursor: pointer; }
     .sim-alvo-grid { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); gap: 12px; margin-bottom: 1rem; align-items: start; }
     .sim-alvo-grid .sc-panel { margin-bottom: 0; }
     .sim-perfil { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 22px; }
@@ -920,6 +922,47 @@
                     </select>
                 </div>
             </div>
+            @{
+                var anoSim = DateTime.Today.Year;
+                var fimContratoOpcoes = new[]
+                {
+                    new DateOnly(anoSim, 12, 31), new DateOnly(anoSim + 1, 6, 30), new DateOnly(anoSim + 1, 12, 31),
+                };
+            }
+            <div class="sim-filtros sim-filtros-2">
+                <div class="sc-field">
+                    <label for="simFoco">Parecido em</label>
+                    <select id="simFoco" title="O foco pesa três vezes mais as métricas do aspecto escolhido">
+                        @foreach (var (id, rotulo) in ControleFutebolWeb.Helpers.SimilaridadeJogadorHelper.Focos)
+                        {
+                            <option value="@id">@rotulo</option>
+                        }
+                    </select>
+                </div>
+                <div class="sc-field">
+                    <label for="simContrato">Contrato termina até</label>
+                    <select id="simContrato" title="Fim do contrato (ou do empréstimo) no Transfermarkt. Quem não tem o dado fica de fora.">
+                        <option value="">Qualquer</option>
+                        @foreach (var d in fimContratoOpcoes)
+                        {
+                            <option value="@d.ToString("yyyy-MM-dd")">@d.ToString("dd/MM/yyyy")</option>
+                        }
+                    </select>
+                </div>
+                <div class="sc-field">
+                    <label for="simValor">Valor de mercado até</label>
+                    <select id="simValor" title="Valor no Transfermarkt. Quem não tem o dado fica de fora.">
+                        <option value="">Qualquer</option>
+                        <option value="500000">€ 500 mil</option>
+                        <option value="1000000">€ 1 mi</option>
+                        <option value="2000000">€ 2 mi</option>
+                        <option value="5000000">€ 5 mi</option>
+                        <option value="10000000">€ 10 mi</option>
+                        <option value="20000000">€ 20 mi</option>
+                    </select>
+                </div>
+                <label class="sim-check"><input type="checkbox" id="simSemEmprestados" /> Esconder emprestados</label>
+            </div>
         </div>
 
         <div id="simVazio" class="sc-empty"><b>Escolha um jogador.</b>Busque pelo nome acima ou clique em "Similares" ao lado de um nome na aba Buscar.</div>
@@ -1493,6 +1536,15 @@
             .filter(Boolean).map(escapeHtml).join(', ');
     }
 
+    // Contrato e valor do Transfermarkt, quando o jogador já foi atualizado.
+    function simContrato(j) {
+        var partes = [];
+        if (j.contratoAte) partes.push((j.emprestadoPor ? 'Empréstimo até ' : 'Contrato até ') + j.contratoAte);
+        if (j.emprestadoPor) partes.push('do ' + j.emprestadoPor);
+        if (j.valor) partes.push(j.valor);
+        return partes.length ? '<div class="sim-linha"><strong>Mercado:</strong> ' + partes.map(escapeHtml).join(' · ') + '</div>' : '';
+    }
+
     function simGuardar(j) {
         simInfo[j.id] = { id: j.id, nome: j.nome, posicao: j.posicao, clube: j.clube, idade: j.idade };
     }
@@ -1507,6 +1559,13 @@
         if (liga) qs += '&competicaoId=' + encodeURIComponent(liga);
         if (idade) qs += '&idadeMax=' + encodeURIComponent(idade);
         qs += '&minMinutos=' + encodeURIComponent(document.getElementById('simMinutos').value);
+        var foco = document.getElementById('simFoco').value;
+        var contrato = document.getElementById('simContrato').value;
+        var valor = document.getElementById('simValor').value;
+        if (foco) qs += '&foco=' + encodeURIComponent(foco);
+        if (contrato) qs += '&contratoAte=' + encodeURIComponent(contrato);
+        if (valor) qs += '&valorMax=' + encodeURIComponent(valor);
+        if (document.getElementById('simSemEmprestados').checked) qs += '&semEmprestados=true';
 
         var seq = ++simSeq;
         var carregando = document.getElementById('simCarregando');
@@ -1546,8 +1605,10 @@
                     '<a class="cmp-card-nome" href="' + estatisticasBase + '?id=' + a.id + '">' + escapeHtml(a.nome) + '</a>' +
                     '<div class="cmp-card-meta">' + simMeta(a) + '</div>' +
                     '<div class="cmp-card-clube">' + escapeHtml(a.clube || '') + '</div>' +
+                    simContrato(a) +
                     '<div class="cmp-card-meta" style="margin-top:.5rem;">Grupo: ' + d.grupo + ' ' + (d.grupo === 1 ? 'jogador' : 'jogadores') +
-                        ' da função de ' + escapeHtml(d.funcao) + ' ' + recorte + ', com ' + d.minMinutos + ' minutos ou mais.</div>' +
+                        ' da função de ' + escapeHtml(d.funcao) + ' ' + recorte + ', com ' + d.minMinutos + ' minutos ou mais.' +
+                        (d.foco ? ' Foco: ' + escapeHtml(d.foco) + ' (peso 3).' : '') + '</div>' +
                 '</div>' +
             '</div>';
 
@@ -1579,13 +1640,14 @@
                     '<div class="sim-pct" title="Comparados em ' + s.comparadas + ' métricas"><div class="sim-pct-v">' + escapeHtml(s.similaridadeFmt) + '</div><div class="sim-pct-l">parecido</div></div>' +
                 '</div>' +
                 '<div class="sim-linha"><strong>Parecido em:</strong> ' + s.parecidos.map(escapeHtml).join(', ') + '</div>' +
+                simContrato(j) +
                 (dif.length ? '<div class="sim-linha"><strong>Diferenças:</strong> ' + dif.join(', ') + '</div>' : '') +
                 '<div class="sim-acoes">' +
                     '<button type="button" class="sc-btn-sec" data-sim-comparar="' + j.id + '">Comparar</button>' +
                     '<button type="button" class="sc-btn-sec" data-sim-id="' + j.id + '">Similares a ele</button>' +
                 '</div>' +
             '</div>';
-        }).join('') : '<div class="sc-empty" style="grid-column:1/-1;"><b>Nenhum jogador parecido no recorte.</b>Afrouxe o filtro de idade ou de minutos, ou troque a temporada.</div>';
+        }).join('') : '<div class="sc-empty" style="grid-column:1/-1;"><b>Nenhum jogador parecido no recorte.</b>Afrouxe os filtros de idade, minutos, contrato ou valor, ou troque a temporada.</div>';
     }
 
     function abrirSimilares(id) {
@@ -1613,7 +1675,7 @@
         }
     });
 
-    ['simTemporada', 'simLiga', 'simMinutos'].forEach(function (id) {
+    ['simTemporada', 'simLiga', 'simMinutos', 'simFoco', 'simContrato', 'simValor', 'simSemEmprestados'].forEach(function (id) {
         document.getElementById(id).addEventListener('change', carregarSimilares);
     });
     var simIdadeTimer = null;

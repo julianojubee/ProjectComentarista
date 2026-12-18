@@ -23,12 +23,14 @@ namespace ControleFutebolWeb.Helpers
         /// <param name="Denominador">Null = por 90 minutos; senão, taxa de acerto (numerador / denominador).</param>
         /// <param name="MinimoDenominador">Para taxa: abaixo disso a amostra é ruído.</param>
         /// <param name="LinhaValida">Filtro extra por linha (ex.: import antigo sem passes certos).</param>
+        /// <param name="Grupo">Aspecto do jogo (ver <see cref="Focos"/>): o foco da busca pesa mais as métricas do grupo escolhido.</param>
         public sealed record Metrica(
             string Id, string Rotulo, string Cobertura,
             Func<EstatisticaJogador, int> Numerador,
             Func<EstatisticaJogador, int>? Denominador = null,
             int MinimoDenominador = 0,
-            Func<EstatisticaJogador, bool>? LinhaValida = null)
+            Func<EstatisticaJogador, bool>? LinhaValida = null,
+            string Grupo = "")
         {
             public bool EhTaxa => Denominador != null;
         }
@@ -45,30 +47,59 @@ namespace ControleFutebolWeb.Helpers
 
         public static readonly IReadOnlyList<Metrica> MetricasLinha = new Metrica[]
         {
-            new("gols",              "Gols /90",               "evento_gol",         e => e.Gols),
-            new("assistencias",      "Assistências /90",       "evento_assistencia", e => e.Assistencias),
-            new("finalizacoes",      "Finalizações /90",       "finalizacoes",       e => e.FinalizacoesTotal),
-            new("finalizacoes_alvo", "Finalizações no alvo /90", "finalizacoes_alvo", e => e.FinalizacoesNoGol),
-            new("passes",            "Passes /90",             "passes",             e => e.PassesTotal),
-            new("passes_precisao",   "% de passes certos",     "passes_precisao",    e => e.PassesCertos, e => e.PassesTotal, 50, TemPassesCertos),
-            new("passes_chave",      "Passes-chave /90",       "passes_chave",       e => e.PassesChave),
-            new("dribles",           "Dribles certos /90",     "dribles",            e => e.DriblesCertos),
-            new("desarmes",          "Desarmes /90",           "desarmes",           e => e.Desarmes),
-            new("interceptacoes",    "Interceptações /90",     "interceptacoes",     e => e.Interceptacoes),
-            new("bloqueios",         "Bloqueios /90",          "bloqueios",          e => e.Bloqueios),
-            new("duelos",            "Duelos ganhos /90",      "duelos",             e => e.DuelosVencidos),
-            new("duelos_precisao",   "% de duelos ganhos",     "duelos_precisao",    e => e.DuelosVencidos, e => e.DuelosTotal, 30),
-            new("faltas_sofridas",   "Faltas sofridas /90",    "faltas_sofridas",    e => e.FaltasSofridas),
+            new("gols",              "Gols /90",               "evento_gol",         e => e.Gols, Grupo: "finalizacao"),
+            new("assistencias",      "Assistências /90",       "evento_assistencia", e => e.Assistencias, Grupo: "criacao"),
+            new("finalizacoes",      "Finalizações /90",       "finalizacoes",       e => e.FinalizacoesTotal, Grupo: "finalizacao"),
+            new("finalizacoes_alvo", "Finalizações no alvo /90", "finalizacoes_alvo", e => e.FinalizacoesNoGol, Grupo: "finalizacao"),
+            new("passes",            "Passes /90",             "passes",             e => e.PassesTotal, Grupo: "criacao"),
+            new("passes_precisao",   "% de passes certos",     "passes_precisao",    e => e.PassesCertos, e => e.PassesTotal, 50, TemPassesCertos, Grupo: "criacao"),
+            new("passes_chave",      "Passes-chave /90",       "passes_chave",       e => e.PassesChave, Grupo: "criacao"),
+            new("dribles",           "Dribles certos /90",     "dribles",            e => e.DriblesCertos, Grupo: "drible"),
+            new("desarmes",          "Desarmes /90",           "desarmes",           e => e.Desarmes, Grupo: "defesa"),
+            new("interceptacoes",    "Interceptações /90",     "interceptacoes",     e => e.Interceptacoes, Grupo: "defesa"),
+            new("bloqueios",         "Bloqueios /90",          "bloqueios",          e => e.Bloqueios, Grupo: "defesa"),
+            new("duelos",            "Duelos ganhos /90",      "duelos",             e => e.DuelosVencidos, Grupo: "defesa"),
+            new("duelos_precisao",   "% de duelos ganhos",     "duelos_precisao",    e => e.DuelosVencidos, e => e.DuelosTotal, 30, Grupo: "defesa"),
+            new("faltas_sofridas",   "Faltas sofridas /90",    "faltas_sofridas",    e => e.FaltasSofridas, Grupo: "drible"),
         };
 
         public static readonly IReadOnlyList<Metrica> MetricasGoleiro = new Metrica[]
         {
-            new("defesas",           "Defesas /90",            "defesas",            e => e.Defesas),
-            new("gols_sofridos",     "Gols sofridos /90",      "gols_sofridos",      e => e.GolsSofridos),
-            new("defesas_precisao",  "% de chutes defendidos", "defesas",            e => e.Defesas, e => e.Defesas + e.GolsSofridos, 15),
-            new("passes",            "Passes /90",             "passes",             e => e.PassesTotal),
-            new("passes_precisao",   "% de passes certos",     "passes_precisao",    e => e.PassesCertos, e => e.PassesTotal, 50, TemPassesCertos),
+            new("defesas",           "Defesas /90",            "defesas",            e => e.Defesas, Grupo: "goleiro"),
+            new("gols_sofridos",     "Gols sofridos /90",      "gols_sofridos",      e => e.GolsSofridos, Grupo: "goleiro"),
+            new("defesas_precisao",  "% de chutes defendidos", "defesas",            e => e.Defesas, e => e.Defesas + e.GolsSofridos, 15, Grupo: "goleiro"),
+            new("passes",            "Passes /90",             "passes",             e => e.PassesTotal, Grupo: "criacao"),
+            new("passes_precisao",   "% de passes certos",     "passes_precisao",    e => e.PassesCertos, e => e.PassesTotal, 50, TemPassesCertos, Grupo: "criacao"),
         };
+
+        /// <summary>
+        /// Focos da busca: "parecido em quê". Equilibrado (vazio) pesa tudo igual; os
+        /// outros pesam <see cref="PesoFoco"/> vezes as métricas do grupo. Sem foco,
+        /// um centroavante goleador sai parecido com um que não marca só porque os dois
+        /// passam e desarmam pouco: são dez métricas de construção e defesa contra três
+        /// de finalização.
+        /// </summary>
+        public static readonly IReadOnlyList<(string Id, string Rotulo)> Focos = new[]
+        {
+            ("", "Equilibrado"),
+            ("finalizacao", "Finalização"),
+            ("criacao", "Criação e passe"),
+            ("drible", "Drible"),
+            ("defesa", "Defesa e duelos"),
+            ("goleiro", "Defesas (goleiro)"),
+        };
+
+        public const double PesoFoco = 3.0;
+
+        /// <summary>
+        /// Peso de cada métrica para o foco escolhido; null quando o foco é vazio,
+        /// desconhecido ou não tem métrica nesta função (ex.: drible para goleiro).
+        /// </summary>
+        public static Dictionary<string, double>? Pesos(string? foco, IReadOnlyList<Metrica> metricas)
+        {
+            if (string.IsNullOrEmpty(foco) || !metricas.Any(m => m.Grupo == foco)) return null;
+            return metricas.ToDictionary(m => m.Id, m => m.Grupo == foco ? PesoFoco : 1.0);
+        }
 
         public static IReadOnlyList<Metrica> MetricasDaFuncao(string funcao) =>
             funcao == "GOL" ? MetricasGoleiro : MetricasLinha;
@@ -150,11 +181,14 @@ namespace ControleFutebolWeb.Helpers
         /// quem divide com ele pelo menos <paramref name="minimoMetricas"/> métricas
         /// (ou todas as do alvo, se ele tiver menos) — semelhança medida em duas
         /// métricas diz pouco e venceria por acaso de quem foi medido em dez.
+        /// Com <paramref name="pesos"/> (ver <see cref="Pesos"/>) a distância é a média
+        /// quadrática ponderada; métrica fora do dicionário pesa 1.
         /// </summary>
         public static List<Similar> Ranquear(
             int alvoId,
             IReadOnlyDictionary<int, Dictionary<string, double>> percentis,
-            int top = 12, int minimoMetricas = 5)
+            int top = 12, int minimoMetricas = 5,
+            IReadOnlyDictionary<string, double>? pesos = null)
         {
             if (!percentis.TryGetValue(alvoId, out var alvo) || alvo.Count == 0) return new();
             var exigidas = Math.Min(minimoMetricas, alvo.Count);
@@ -169,7 +203,8 @@ namespace ControleFutebolWeb.Helpers
                     .ToList();
                 if (deltas.Count < exigidas) continue;
 
-                var rms = Math.Sqrt(deltas.Average(d => d.Delta * d.Delta));
+                double Peso(string id) => pesos != null && pesos.TryGetValue(id, out var w) ? w : 1.0;
+                var rms = Math.Sqrt(deltas.Sum(d => Peso(d.Id) * d.Delta * d.Delta) / deltas.Sum(d => Peso(d.Id)));
                 lista.Add(new Similar(id, Math.Round(100 - rms, 1),
                     deltas.OrderBy(d => Math.Abs(d.Delta)).ToList()));
             }

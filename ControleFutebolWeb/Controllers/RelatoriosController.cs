@@ -723,11 +723,14 @@ namespace ControleFutebolWeb.Controllers
         // ─────────────────────────────────────────────────────────────────
 
         // GET: /Relatorios/ScoutSimilaresDados?id=5&temporada=2026&competicaoId=3&idadeMax=23
+        //      &foco=finalizacao&contratoAte=2026-12-31&valorMax=2000000&semEmprestados=true
         // temporada vazia = a mais recente do jogador; 0 = todas.
         [HttpGet]
-        public async Task<IActionResult> ScoutSimilaresDados(int id, int? temporada, int? competicaoId, int? idadeMax, int? minMinutos, CancellationToken ct)
+        public async Task<IActionResult> ScoutSimilaresDados(int id, int? temporada, int? competicaoId, int? idadeMax, int? minMinutos,
+            string? foco, DateOnly? contratoAte, long? valorMax, bool semEmprestados, CancellationToken ct)
         {
-            var dados = await _similaridade.SimilaresAsync(id, temporada, competicaoId, idadeMax, minMinutos,
+            var filtros = new SimilaridadeJogadorService.Filtros(idadeMax, foco, contratoAte, valorMax, semEmprestados);
+            var dados = await _similaridade.SimilaresAsync(id, temporada, competicaoId, minMinutos, filtros,
                 url => Url.Action("Imagem", "MediaProxy", new { url }), ct);
             return dados == null ? Json(new { error = "Jogador não encontrado." }) : Json(dados);
         }
