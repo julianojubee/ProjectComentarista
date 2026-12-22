@@ -100,6 +100,10 @@
                 {
                     <text>Nenhum contrato</text>
                 }
+                else if (Model.Encontrados > Model.Total)
+                {
+                    <text>Mostrando <strong>@Milhar(primeiro)–@Milhar(ultimo)</strong> dos <strong>@Milhar(Model.Total)</strong> primeiros, de @Milhar(Model.Encontrados) jogadores. Use os filtros para ver os demais.</text>
+                }
                 else
                 {
                     <text>Mostrando <strong>@Milhar(primeiro)–@Milhar(ultimo)</strong> de <strong>@Milhar(Model.Total)</strong> jogadores</text>

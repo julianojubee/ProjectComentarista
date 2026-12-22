@@ -44,6 +44,8 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int Pagina { get; set; }
         public int TotalPaginas { get; set; }
         public int Total { get; set; }
+        /// <summary>Maior que Total quando a lista sem filtro foi limitada aos primeiros.</summary>
+        public int Encontrados { get; set; }
         public int PorPagina { get; set; }
 
         public bool TemFiltro => Regiao != null || LigaId.HasValue || TimeId.HasValue || Prazo != null || Vinculo != null

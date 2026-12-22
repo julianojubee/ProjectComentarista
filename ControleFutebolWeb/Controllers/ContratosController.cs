@@ -21,6 +21,8 @@ namespace ControleFutebolWeb.Controllers
     public class ContratosController : Controller
     {
         private const int PorPagina = 50;
+        // Sem filtro a lista para nos primeiros da ordem escolhida.
+        private const int MaximoSemFiltro = 100;
 
         private static readonly Dictionary<string, string> Prazos = new()
         {
@@ -112,7 +114,15 @@ namespace ControleFutebolWeb.Controllers
             if (timeId.HasValue)
                 query = query.Where(j => j.TimeId == timeId);
 
-            var desempenhos = await _desempenho.CarregarAsync(_userManager.GetUserId(User));
+            if (ordem is not ("contrato_desc" or "valor_desc" or "valor" or "acabando_valor"
+                or "desempenho_desc" or "desempenho")) ordem = "contrato";
+
+            // As notas de todos só são necessárias para filtrar ou ordenar por elas;
+            // senão bastam as dos jogadores da página, carregadas no fim.
+            var usuarioId = _userManager.GetUserId(User);
+            IReadOnlyDictionary<int, DesempenhoTemporada> desempenhos = new Dictionary<int, DesempenhoTemporada>();
+            var precisaDeTodos = notaMin.HasValue || jogosMin.HasValue || ordem is "desempenho" or "desempenho_desc";
+            if (precisaDeTodos) desempenhos = await _desempenho.CarregarAsync(usuarioId);
             if (notaMin.HasValue || jogosMin.HasValue)
             {
                 var aprovados = desempenhos
@@ -140,9 +150,6 @@ namespace ControleFutebolWeb.Controllers
                 _ => query
             };
 
-            if (ordem is not ("contrato_desc" or "valor_desc" or "valor" or "acabando_valor"
-                or "desempenho_desc" or "desempenho")) ordem = "contrato";
-
             // Sem valor de mercado vai sempre para o fim, nas duas direções.
             var ordenada = ordem switch
             {
@@ -161,7 +168,10 @@ namespace ControleFutebolWeb.Controllers
                     .ThenBy(j => j.ValorMercado == null).ThenByDescending(j => j.ValorMercado)
             };
 
-            var total = await query.CountAsync();
+            var encontrados = await query.CountAsync();
+            var temFiltro = regiao != null || ligaId.HasValue || timeId.HasValue || prazo != null || vinculo != null
+                || notaMin.HasValue || jogosMin.HasValue;
+            var total = temFiltro ? encontrados : Math.Min(encontrados, MaximoSemFiltro);
             var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)PorPagina));
             pagina = Math.Clamp(pagina, 1, totalPaginas);
 
@@ -189,6 +199,9 @@ namespace ControleFutebolWeb.Controllers
                     .Skip((pagina - 1) * PorPagina).Take(PorPagina)
                     .ToListAsync();
             }
+
+            if (!precisaDeTodos)
+                desempenhos = await _desempenho.CarregarParaAsync(usuarioId, itens.Select(j => j.Id).ToList());
 
             var ptBR = new CultureInfo("pt-BR");
             return View(new ContratosViewModel
@@ -221,6 +234,7 @@ namespace ControleFutebolWeb.Controllers
                 Pagina = pagina,
                 TotalPaginas = totalPaginas,
                 Total = total,
+                Encontrados = encontrados,
                 PorPagina = PorPagina,
             });
         }
