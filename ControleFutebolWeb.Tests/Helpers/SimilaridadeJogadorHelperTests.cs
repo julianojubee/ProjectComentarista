@@ -144,5 +144,36 @@ namespace ControleFutebolWeb.Tests.Helpers
             foreach (var m in SimilaridadeJogadorHelper.MetricasLinha.Concat(SimilaridadeJogadorHelper.MetricasGoleiro))
                 Assert.Contains(m.Grupo, focos);
         }
+
+        private static Dictionary<int, Dictionary<string, double>> Grupo(string metrica, int tamanho) =>
+            Enumerable.Range(1, tamanho).ToDictionary(i => i, i => new Dictionary<string, double> { [metrica] = i });
+
+        // Aba Comparar: o percentil vem do grupo inteiro, não dos jogadores escolhidos.
+        [Fact]
+        public void Posicionar_UsaOGrupoInteiro()
+        {
+            var perfis = Grupo("gols", 20);
+
+            Assert.Equal(97.5, SimilaridadeJogadorHelper.Posicionar(20, perfis, SimilaridadeJogadorHelper.MetricasLinha)["gols"].Percentil!.Value, 6);
+            Assert.Equal(2.5, SimilaridadeJogadorHelper.Posicionar(1, perfis, SimilaridadeJogadorHelper.MetricasLinha)["gols"].Percentil!.Value, 6);
+        }
+
+        [Fact]
+        public void Posicionar_MenosEhMelhor_InverteOPercentil()
+        {
+            var melhor = SimilaridadeJogadorHelper.Posicionar(1, Grupo("gols_sofridos", 20), SimilaridadeJogadorHelper.MetricasGoleiro);
+
+            Assert.Equal(97.5, melhor["gols_sofridos"].Percentil!.Value, 6);
+        }
+
+        [Fact]
+        public void Posicionar_GrupoPequeno_MostraValorSemPercentil()
+        {
+            var posicao = SimilaridadeJogadorHelper.Posicionar(
+                3, Grupo("gols", SimilaridadeJogadorHelper.MinGrupoPercentil - 1), SimilaridadeJogadorHelper.MetricasLinha)["gols"];
+
+            Assert.Equal(3, posicao.Valor);
+            Assert.Null(posicao.Percentil);
+        }
     }
 }

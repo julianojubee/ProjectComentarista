@@ -23,6 +23,7 @@ namespace ControleFutebolWeb.Helpers
         /// <param name="Denominador">Null = por 90 minutos; senão, taxa de acerto (numerador / denominador).</param>
         /// <param name="MinimoDenominador">Para taxa: abaixo disso a amostra é ruído.</param>
         /// <param name="LinhaValida">Filtro extra por linha (ex.: import antigo sem passes certos).</param>
+        /// <param name="MenosEhMelhor">Número baixo é bom (gols sofridos): <see cref="Posicionar"/> inverte o percentil.</param>
         /// <param name="Grupo">Aspecto do jogo (ver <see cref="Focos"/>): o foco da busca pesa mais as métricas do grupo escolhido.</param>
         public sealed record Metrica(
             string Id, string Rotulo, string Cobertura,
@@ -30,7 +31,8 @@ namespace ControleFutebolWeb.Helpers
             Func<EstatisticaJogador, int>? Denominador = null,
             int MinimoDenominador = 0,
             Func<EstatisticaJogador, bool>? LinhaValida = null,
-            string Grupo = "")
+            string Grupo = "",
+            bool MenosEhMelhor = false)
         {
             public bool EhTaxa => Denominador != null;
         }
@@ -66,7 +68,7 @@ namespace ControleFutebolWeb.Helpers
         public static readonly IReadOnlyList<Metrica> MetricasGoleiro = new Metrica[]
         {
             new("defesas",           "Defesas /90",            "defesas",            e => e.Defesas, Grupo: "goleiro"),
-            new("gols_sofridos",     "Gols sofridos /90",      "gols_sofridos",      e => e.GolsSofridos, Grupo: "goleiro"),
+            new("gols_sofridos",     "Gols sofridos /90",      "gols_sofridos",      e => e.GolsSofridos, Grupo: "goleiro", MenosEhMelhor: true),
             new("defesas_precisao",  "% de chutes defendidos", "defesas",            e => e.Defesas, e => e.Defesas + e.GolsSofridos, 15, Grupo: "goleiro"),
             new("passes",            "Passes /90",             "passes",             e => e.PassesTotal, Grupo: "criacao"),
             new("passes_precisao",   "% de passes certos",     "passes_precisao",    e => e.PassesCertos, e => e.PassesTotal, 50, TemPassesCertos, Grupo: "criacao"),
@@ -138,7 +140,7 @@ namespace ControleFutebolWeb.Helpers
         }
 
         /// <summary>
-        /// Percentil (0–100) de <paramref name="valor"/> numa amostra já ordenada:
+        /// Percentil (0–100) de <paramref name="valor"/> dentro de uma amostra:
         /// fração abaixo dele mais metade dos empates. Empate no meio é o que faz uma
         /// métrica em que metade do grupo tem zero não jogar todos para o percentil 0.
         /// </summary>
@@ -169,6 +171,37 @@ namespace ControleFutebolWeb.Helpers
                 foreach (var (id, p) in perfis)
                     if (p.TryGetValue(m.Id, out var v))
                         resultado[id][m.Id] = Percentil(v, ordenados);
+            }
+            return resultado;
+        }
+
+        /// <summary>Jogadores com a métrica que o grupo precisa ter para o percentil dizer algo.</summary>
+        public const int MinGrupoPercentil = 15;
+
+        /// <param name="Percentil">Null quando o grupo tem menos de <see cref="MinGrupoPercentil"/> jogadores com a métrica.</param>
+        public sealed record Posicao(double Valor, double? Percentil);
+
+        /// <summary>
+        /// Valor e percentil do jogador em cada métrica do perfil dele, para a aba
+        /// Comparar. Diferente de <see cref="Percentis"/>, aqui percentil alto é sempre
+        /// bom (ver Metrica.MenosEhMelhor), porque a tela o lê como "supera X% do grupo".
+        /// </summary>
+        public static Dictionary<string, Posicao> Posicionar(
+            int jogadorId, IReadOnlyDictionary<int, Dictionary<string, double>> perfis, IReadOnlyList<Metrica> metricas)
+        {
+            var resultado = new Dictionary<string, Posicao>();
+            if (!perfis.TryGetValue(jogadorId, out var perfil)) return resultado;
+            foreach (var m in metricas)
+            {
+                if (!perfil.TryGetValue(m.Id, out var valor)) continue;
+                var amostra = perfis.Values.Where(p => p.ContainsKey(m.Id)).Select(p => p[m.Id]).ToList();
+                double? percentil = null;
+                if (amostra.Count >= MinGrupoPercentil)
+                {
+                    percentil = Percentil(valor, amostra);
+                    if (m.MenosEhMelhor) percentil = 100 - percentil;
+                }
+                resultado[m.Id] = new Posicao(valor, percentil);
             }
             return resultado;
         }

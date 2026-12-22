@@ -124,6 +124,11 @@ namespace ControleFutebolWeb.Controllers
             return View(anotacoes);
         }
 
+        // GET: /AnotacoesTime/Elenco?timeId=1 — jogadores do "@" na tela /Infos, onde
+        // o time só é escolhido no formulário.
+        [HttpGet]
+        public async Task<IActionResult> Elenco(int timeId) => Json(await JogadoresMencaoAsync(timeId));
+
         // GET: /AnotacoesTime/Nova?timeId=1
         [HttpGet]
         public async Task<IActionResult> Nova(int timeId)
@@ -141,6 +146,11 @@ namespace ControleFutebolWeb.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Nova(AnotacaoTime model)
         {
+            // A tela /Infos salva por fetch e continua onde está.
+            var porFetch = Request.Headers.XRequestedWith == "XMLHttpRequest";
+            if (porFetch && (!ModelState.IsValid || !await _context.Times.AnyAsync(t => t.Id == model.TimeId)))
+                return BadRequest();
+
             if (!ModelState.IsValid)
             {
                 ViewBag.Time = await _context.Times.FindAsync(model.TimeId);
@@ -154,6 +164,8 @@ namespace ControleFutebolWeb.Controllers
             await _context.SaveChangesAsync();
 
             await SincronizarMencoesAsync(model);
+
+            if (porFetch) return NoContent();
 
             TempData["Sucesso"] = "Anotação salva.";
             return RedirectToAction(nameof(Index), new { timeId = model.TimeId });

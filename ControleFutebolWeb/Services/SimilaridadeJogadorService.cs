@@ -51,6 +51,115 @@ namespace ControleFutebolWeb.Services
             return true;
         }
 
+        /// <summary>
+        /// Cadastros e linhas de estatística do grupo de comparação: quem é da função e
+        /// tem o piso de minutos no recorte, mais o alvo.
+        /// </summary>
+        private async Task<(Dictionary<int, Jogador> Cadastros, Dictionary<int, List<EstatisticaJogador>> Linhas)> CarregarGrupoAsync(
+            IQueryable<EstatisticaJogador> query, string funcao, int piso, int alvoId, CancellationToken ct)
+        {
+            // Corte de minutos no banco: quem não chega ao piso nem é carregado. O
+            // alvo entra de qualquer jeito — o aviso de amostra curta é dele.
+            var elegiveis = await query
+                .GroupBy(e => e.JogadorId)
+                .Where(g => g.Sum(e => e.Minutos!.Value) >= piso || g.Key == alvoId)
+                .Select(g => g.Key)
+                .ToListAsync(ct);
+
+            var cadastros = await _context.Jogadores.AsNoTracking()
+                .Include(j => j.Time)
+                .Where(j => elegiveis.Contains(j.Id))
+                .ToDictionaryAsync(j => j.Id, ct);
+
+            // Mesmo grupo de função do alvo ("Lateral Direito/Zagueiro" serve para LAT
+            // e para ZAG). Idade só filtra candidatos, nunca o alvo.
+            var grupo = cadastros.Values
+                .Where(j => j.Id == alvoId || PerfilJogadorService.RolesJogador(j.Posicao).Contains(funcao))
+                .Select(j => j.Id)
+                .ToHashSet();
+
+            var linhas = await query.Where(e => grupo.Contains(e.JogadorId)).ToListAsync(ct);
+            return (cadastros, linhas.GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.ToList()));
+        }
+
+        /// <summary>
+        /// Percentis da aba Comparar: cada jogador contra os da mesma função dele, na
+        /// competição em que mais jogou ou em todas as da base.
+        /// </summary>
+        /// <param name="temporada">Null = todas as temporadas, como no resto da aba.</param>
+        public async Task<object?> PercentisComparacaoAsync(
+            int[] ids, int? temporada, bool todasCompeticoes, CancellationToken ct = default)
+        {
+            var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+            var alvos = await _context.Jogadores.AsNoTracking()
+                .Where(j => ids.Contains(j.Id)).ToDictionaryAsync(j => j.Id, ct);
+            if (alvos.Count != ids.Length) return null;
+
+            var jogadores = new List<object>();
+            var usadas = new List<SimilaridadeJogadorHelper.Metrica>();
+            foreach (var id in ids)
+            {
+                var funcao = PerfilJogadorService.RolesJogador(alvos[id].Posicao)[0];
+                var metricas = SimilaridadeJogadorHelper.MetricasDaFuncao(funcao);
+                var query = _context.EstatisticasJogador.AsNoTracking()
+                    .Where(e => e.Minutos > 0 && (temporada == null || e.Jogo.Temporada == temporada));
+
+                string? competicao = null;
+                if (!todasCompeticoes)
+                {
+                    var principal = await query.Where(e => e.JogadorId == id)
+                        .GroupBy(e => new { e.Jogo.CompeticaoId, e.Jogo.Competicao!.Nome })
+                        .Select(g => new { g.Key.CompeticaoId, g.Key.Nome, Minutos = g.Sum(e => e.Minutos!.Value) })
+                        .OrderByDescending(g => g.Minutos).ThenBy(g => g.CompeticaoId)
+                        .FirstOrDefaultAsync(ct);
+                    if (principal != null)
+                    {
+                        competicao = principal.Nome;
+                        query = query.Where(e => e.Jogo.CompeticaoId == principal.CompeticaoId);
+                    }
+                }
+
+                var (_, porJogador) = await CarregarGrupoAsync(query, funcao, MinMinutosPadrao, id, ct);
+                var perfis = porJogador.ToDictionary(
+                    kv => kv.Key, kv => SimilaridadeJogadorHelper.Perfil(kv.Value, metricas));
+                var posicoes = SimilaridadeJogadorHelper.Posicionar(id, perfis, metricas);
+                var minutos = porJogador.TryGetValue(id, out var linhas) ? linhas.Sum(e => e.Minutos!.Value) : 0;
+
+                usadas.AddRange(metricas.Where(m => posicoes.ContainsKey(m.Id) && usadas.All(u => u.Id != m.Id)));
+
+                string? aviso = null;
+                if (minutos == 0) aviso = "sem estatística importada no recorte";
+                else if (posicoes.Count == 0) aviso = $"só {minutos} minutos no recorte, pouco para calcular";
+                else if (posicoes.Values.All(p => p.Percentil == null))
+                    aviso = $"grupo com menos de {SimilaridadeJogadorHelper.MinGrupoPercentil} jogadores, sem percentil";
+                else if (minutos < MinMinutosPadrao) aviso = $"amostra curta, {minutos} minutos";
+
+                jogadores.Add(new
+                {
+                    id,
+                    nome = alvos[id].Nome,
+                    funcao = PerfilJogadorService.RoleInfo(funcao).Nome,
+                    competicao,
+                    grupo = perfis.Count(p => p.Key != id),
+                    minutos,
+                    aviso,
+                    metricas = posicoes.ToDictionary(p => p.Key, p => new
+                    {
+                        valor = metricas.First(m => m.Id == p.Key).EhTaxa
+                            ? p.Value.Valor.ToString("0", ptBr) + "%" : p.Value.Valor.ToString("0.00", ptBr),
+                        percentil = p.Value.Percentil is { } v ? (int?)Math.Round(v) : null,
+                    }),
+                });
+            }
+
+            return new
+            {
+                minMinutos = MinMinutosPadrao,
+                metricas = usadas.Select(m => new { id = m.Id, rotulo = m.Rotulo, menosEhMelhor = m.MenosEhMelhor }).ToList(),
+                jogadores,
+            };
+        }
+
         /// <param name="temporada">Null = a temporada mais recente do jogador; 0 = todas.</param>
         public async Task<object?> SimilaresAsync(
             int jogadorId, int? temporada, int? competicaoId, int? minMinutos, Filtros filtros,
@@ -75,28 +184,7 @@ namespace ControleFutebolWeb.Services
             if (!todas) query = query.Where(e => e.Jogo.Temporada == temporada);
             if (competicaoId is > 0) query = query.Where(e => e.Jogo.CompeticaoId == competicaoId);
 
-            // Corte de minutos no banco: quem não chega ao piso nem é carregado. O
-            // alvo entra de qualquer jeito — o aviso de amostra curta é dele.
-            var elegiveis = await query
-                .GroupBy(e => e.JogadorId)
-                .Where(g => g.Sum(e => e.Minutos!.Value) >= piso || g.Key == jogadorId)
-                .Select(g => g.Key)
-                .ToListAsync(ct);
-
-            var cadastros = await _context.Jogadores.AsNoTracking()
-                .Include(j => j.Time)
-                .Where(j => elegiveis.Contains(j.Id))
-                .ToDictionaryAsync(j => j.Id, ct);
-
-            // Mesmo grupo de função do alvo ("Lateral Direito/Zagueiro" serve para LAT
-            // e para ZAG). Idade só filtra candidatos, nunca o alvo.
-            var grupo = cadastros.Values
-                .Where(j => j.Id == jogadorId || PerfilJogadorService.RolesJogador(j.Posicao).Contains(funcao))
-                .Select(j => j.Id)
-                .ToHashSet();
-
-            var linhas = await query.Where(e => grupo.Contains(e.JogadorId)).ToListAsync(ct);
-            var porJogador = linhas.GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.ToList());
+            var (cadastros, porJogador) = await CarregarGrupoAsync(query, funcao, piso, jogadorId, ct);
 
             var perfis = porJogador.ToDictionary(
                 kv => kv.Key, kv => SimilaridadeJogadorHelper.Perfil(kv.Value, metricas));

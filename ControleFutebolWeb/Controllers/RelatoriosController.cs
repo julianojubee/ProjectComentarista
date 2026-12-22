@@ -397,7 +397,7 @@ namespace ControleFutebolWeb.Controllers
 
         // ─────────────────────────────────────────────────────────────────
         // Aba "Comparar" do Scout: até 3 jogadores lado a lado com radar,
-        // percentil na liga, divisão de métricas prioritárias, grupos de
+        // divisão de métricas prioritárias, grupos de
         // métricas detalhadas e (com exatamente 2) confrontos diretos.
         // Reaproveita PerfilJogadorService, extraído da mesma lógica usada
         // pela comparação de /Jogadores/Estatisticas.
@@ -448,7 +448,7 @@ namespace ControleFutebolWeb.Controllers
                 cor = cores[i],
             }).ToList();
 
-            // ── Eixos (radar/percentil/divisão): defensivos ou ofensivos,
+            // ── Eixos (radar/divisão): defensivos ou ofensivos,
             // conforme as funções que o grupo selecionado cobre ──────────
             var rolesGrupo = PerfilJogadorService.OrdemRoles.Where(r => perfis.Any(p => p.Roles.Contains(r))).ToList();
             bool defensivo = rolesGrupo.Count > 0 && rolesGrupo.All(r => r is "GOL" or "ZAG" or "LAT" or "VOL");
@@ -487,22 +487,6 @@ namespace ControleFutebolWeb.Controllers
                         var max = (vals.Max() * 1.12);
                         if (max <= 0) max = 1;
                         return (int)Math.Round(vals[i] / max * 100);
-                    }).ToArray(),
-                }).ToList(),
-            };
-
-            var percentil = new
-            {
-                labels = eixos.Select(e => e.Label).ToArray(),
-                datasets = perfis.Select((p, i) => new
-                {
-                    label = p.J.Nome,
-                    cor = cores[i],
-                    data = valoresPorEixo.Select(vals =>
-                    {
-                        var refv = vals.Max() * 0.72;
-                        if (refv <= 0) refv = 1;
-                        return Math.Min(99, (int)Math.Round(vals[i] / refv * 50));
                     }).ToArray(),
                 }).ToList(),
             };
@@ -710,11 +694,23 @@ namespace ControleFutebolWeb.Controllers
                 textoFuncoes,
                 prioridades,
                 radar,
-                percentil,
                 divisao,
                 grupos = gruposJson,
                 confrontos,
             });
+        }
+
+        // GET: /Relatorios/ScoutCompararPercentis?ids=1,2&temporada=2026&escopo=todas
+        // Separado de ScoutCompararDados porque lê o grupo inteiro de cada jogador e a
+        // tela troca de escopo sem refazer o resto.
+        [HttpGet]
+        public async Task<IActionResult> ScoutCompararPercentis(int[] ids, int? temporada, string? escopo, CancellationToken ct)
+        {
+            ids = (ids ?? Array.Empty<int>()).Distinct().Take(3).ToArray();
+            if (ids.Length < 2)
+                return Json(new { error = "Escolha ao menos 2 jogadores para comparar." });
+            var dados = await _similaridade.PercentisComparacaoAsync(ids, temporada, escopo == "todas", ct);
+            return dados == null ? Json(new { error = "Jogador não encontrado." }) : Json(dados);
         }
 
         // ─────────────────────────────────────────────────────────────────

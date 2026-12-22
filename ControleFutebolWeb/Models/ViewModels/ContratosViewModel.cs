@@ -15,6 +15,8 @@ namespace ControleFutebolWeb.Models.ViewModels
         /// <summary>Data de hoje no Brasil, base das cores e do tempo restante.</summary>
         public DateOnly Hoje { get; set; }
 
+        /// <summary>Bloco de ligas da tela de Competições ("Europa", "América do Sul"...).</summary>
+        public string? Regiao { get; set; }
         public int? LigaId { get; set; }
         public int? TimeId { get; set; }
         public string? Prazo { get; set; }
@@ -24,6 +26,7 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int? JogosMin { get; set; }
         public string Ordem { get; set; } = "contrato";
 
+        public SelectList Regioes { get; set; } = null!;
         public SelectList Ligas { get; set; } = null!;
         public SelectList Times { get; set; } = null!;
         public SelectList Prazos { get; set; } = null!;
@@ -43,7 +46,7 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int Total { get; set; }
         public int PorPagina { get; set; }
 
-        public bool TemFiltro => LigaId.HasValue || TimeId.HasValue || Prazo != null || Vinculo != null
+        public bool TemFiltro => Regiao != null || LigaId.HasValue || TimeId.HasValue || Prazo != null || Vinculo != null
             || NotaMin.HasValue || JogosMin.HasValue;
     }
 }
