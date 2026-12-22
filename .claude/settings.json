@@ -1,4 +1,26 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "PowerShell(git reset --hard*)",
+      "PowerShell(git clean *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git checkout -- *)",
+      "PowerShell(git checkout .)",
+      "PowerShell(git stash drop*)",
+      "PowerShell(git stash clear*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -6,9 +28,10 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "bash",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-comandos.js\"",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-comandos.js"],
             "timeout": 15,
+            "onFailure": "block",
             "statusMessage": "Conferindo regras do projeto"
           }
         ]

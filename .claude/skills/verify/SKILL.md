@@ -13,12 +13,16 @@ dotnet run --project ControleFutebolWeb --urls https://localhost:5057 --no-build
 ```
 
 - Rodar `dotnet run` em background; o site está no ar quando o log mostra `Now listening on: https://localhost:5057`.
-- **Não** usar `--launch-profile https` (o perfil não existe): sem o perfil padrão o ambiente não vira Development e o app tenta o Postgres de **produção** (5432) e morre com falha de senha. O perfil padrão (`ControleFutebolWeb`) já seta `ASPNETCORE_ENVIRONMENT=Development` (Postgres dev 5433, user-secrets).
-- Migrações pendentes são aplicadas no start (`Database.Migrate()` no Program.cs).
+- Não passar `--launch-profile https` (o perfil não existe): o perfil padrão (`ControleFutebolWeb`) é que seta `ASPNETCORE_ENVIRONMENT=Development` e, com ele, os user-secrets do Postgres dev (5433). Sem ele o app tenta a configuração de produção (5432) e morre com falha de senha.
+- Migrações pendentes são aplicadas no banco dev ao subir.
+
+## O que verificar
+
+Exercitar a parte que mudou e também um caso que deve falhar (deslogado, id inexistente, campo inválido). No relato, mostrar a saída obtida (status HTTP, trecho do HTML ou JSON) e dizer o que não deu para conferir.
 
 ## Dirigir a web autenticada (sem navegador)
 
-`Invoke-WebRequest` do PowerShell 5.1 falha no TLS do dev cert — usar `curl.exe -sk` com cookie jar:
+Usar `curl.exe -sk` com cookie jar (o certificado de dev não é confiável para o `Invoke-WebRequest`). Variáveis do shell não passam de uma chamada de ferramenta para outra: rodar o bloco inteiro de uma vez; o arquivo de cookies continua valendo.
 
 ```powershell
 $jar = "$env:TEMP\cfw_cookies.txt"
@@ -29,7 +33,7 @@ curl.exe -sk -b $jar -c $jar -o NUL -w '%{http_code}' 'https://localhost:5057/Ac
   --data-urlencode 'RememberMe=false' --data-urlencode "__RequestVerificationToken=$tok"   # espera 302
 ```
 
-- Login é `/Account/Login` (campos `UserName`/`Password`), **não** `/Identity/Account/Login` (404).
+- Login é `/Account/Login` (campos `UserName`/`Password`), não `/Identity/Account/Login` (404).
 - POSTs de forms precisam do `__RequestVerificationToken` da página que contém o form (pegar do HTML via regex).
 - Usar `-o NUL` (não `-o $null`) e evitar `$home` como variável (read-only no PowerShell).
 

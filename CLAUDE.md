@@ -1,18 +1,15 @@
 # ProjectComentarista / Análise de Craque
 
-Plataforma de análise de futebol (analisedecraque.cloud). Responder sempre em **português do Brasil**.
+Plataforma de análise de futebol (analisedecraque.cloud). Responder sempre em português do Brasil.
 
-## Estrutura
+## O que não dá para ver só lendo o código
 
-- `ControleFutebolWeb/`: ASP.NET Core 9 (MVC + Razor), EF Core + Npgsql (Postgres), Identity, API JWT (`/api/v1/...`) usada pelo app Android, SDK `Anthropic`, Playwright.
-  - `Services/`: integrações com fontes externas (FotMob, ESPN, Ogol, Flashscore, FIFA, API-Football, Futnatv, Transfermarkt, CBF). Falhas de fonte vão para `LogFonteExterna`. Nomes de time entre fontes passam pelo `TimeNomeMatcher`.
-  - `Migrations/`: migrações do EF. **São aplicadas sozinhas no start** (`Database.Migrate()` no `Program.cs`), inclusive em produção no deploy.
-  - Hosted services em `Program.cs`: jogos ao vivo, transmissões, cartões oficiais etc.
-- `ControleFutebolWeb.Tests/`: xUnit. Parsers de fontes externas são testados com fixtures (ex.: `FotMobEventosServiceTests`, `OgolParsersTests`).
-- `AndroidApp/`: app Kotlin que consome a API JWT.
-- `scripts/`: SQL de carga de competições, sync agendado (Python) e `backup-postgres.sh`.
-- `marketing/`: material das redes e vídeos. **Fica fora do git** (está no `.gitignore`), assim como `*.mp4`.
-- `REFATORACAO.md`: plano de refatoração em fases (controllers inchados, ViewBag → ViewModels).
+- As migrações do EF são aplicadas sozinhas no start (`Database.Migrate()` no `Program.cs`), inclusive em produção no deploy. Por isso, antes do commit de uma migração, revisar o risco de perda de dados (drop/rename, `NOT NULL` sem default).
+- O banco dev é o `ProjectComentarista` na porta 5433, configurado em user-secrets. A 5432 do `appsettings.json` é a configuração de produção, e o app cai nela quando roda sem o perfil padrão (`ControleFutebolWeb`), porque é ele que liga o ambiente Development. Não passar `--launch-profile https`: esse perfil não existe.
+- `AndroidApp/` (Kotlin) consome a API JWT em `/api/v1`. Mudar rota ou formato de resposta ali quebra o app já instalado.
+- `AtualizadorTransfermarkt/` é um programa local separado: lê o banco de produção por túnel SSH e gera o SQL de atualização. Roda nesta máquina porque a busca a partir do servidor falha. Uso no `LEIA-ME.md` dele.
+- Falhas de fonte externa (FotMob, ESPN, Ogol etc.) vão para `LogFonteExterna`, e nomes de time entre fontes passam pelo `TimeNomeMatcher`, para não criar times duplicados.
+- `marketing/` guarda o material das redes e fica fora do git.
 
 ## Comandos
 
@@ -22,20 +19,22 @@ dotnet test ControleFutebolWeb.Tests
 dotnet run --project ControleFutebolWeb --urls https://localhost:5057 --no-build
 ```
 
-- Para verificar de ponta a ponta (login web, API JWT), siga a skill `verify` (`.claude/skills/verify/SKILL.md`).
-- O deploy é **só** pelo `deploy.ps1`, e só quando o dono pedir. Ele faz publish limpo, para o serviço, copia por scp, sobe o serviço e checa o `/health`.
+Para testar um pedaço: `dotnet test ControleFutebolWeb.Tests --filter FullyQualifiedName~NomeDaClasse`. Para verificar de ponta a ponta (login web, API JWT), usar a skill `verify`.
+
+## Testes e escopo
+
+- Rodar uma vez os testes do que mudou e, no fim, a suíte completa uma vez. Não repetir teste que já passou nem fazer comparação de desempenho sem pedido.
+- Em migração, importação de fonte externa ou bug difícil de reproduzir, conferir o quanto for preciso: o erro ali grava dado errado em produção.
+- Fazer o que foi pedido e listar no final o que mais valeria a pena, sem mexer.
 
 ## Regras
 
-- **Banco dev na porta 5433** (banco `ProjectComentarista`), não na 5432 do `appsettings.json`. Rodar sem o perfil padrão (ex.: `--launch-profile https`) cai no Postgres de **produção**.
-- **Nunca buildar o app Android** (gradle, gradlew, emulador). Editar o Kotlin pode.
-- **Nunca versionar `marketing/` nem vídeos `.mp4`**, nem com LFS.
-- Nome de jogador na tela: sempre `Jogador.Nome`, igual ao campinho da tela Analisar.
-- Números de temporada/carreira de jogador vêm do `playerData` do FotMob, não só da base local.
-- Migração nova: revisar risco de perda de dados (drop/rename, `NOT NULL` sem default) antes do commit, porque ela roda em produção no deploy.
-- Segredos ficam em user-secrets e variáveis de ambiente. Nunca em `appsettings*.json` versionado.
-- Processos travados (ex.: `dotnet run` antigo segurando a DLL) podem ser derrubados sem perguntar.
+- O deploy é só pelo `deploy.ps1` da raiz, que valida o publish e o `/health`, e só quando o dono pedir.
+- Não buildar o app Android (gradle, emulador): o dono não quer e a máquina não tem JDK. Editar o Kotlin pode; ao entregar, dizer que essa parte não foi compilada.
+- Não versionar `marketing/` nem vídeos `.mp4`, nem com LFS: os arquivos passam do limite do GitHub.
+- Nome de jogador na tela é sempre `Jogador.Nome`, igual ao campinho da tela Analisar.
+- Números de temporada e carreira de jogador vêm do `playerData` do FotMob, porque a base local só tem parte dos jogos.
+- Segredos ficam em user-secrets e variáveis de ambiente, nunca em arquivo versionado: o repositório é público.
+- Processo travado que atrapalhe o build (ex.: `dotnet run` antigo segurando a DLL) pode ser derrubado sem perguntar.
 
-## Hooks
-
-`.claude/hooks/guard-comandos.js` (PreToolUse em Bash/PowerShell) bloqueia gradle, `git add` de `marketing/` ou `.mp4`, e scp/rsync/systemctl contra o servidor de produção fora do `deploy.ps1`.
+O hook `.claude/hooks/guard-comandos.js` barra gradle, `git add` de `marketing/` ou `.mp4` e cópia ou reinício do serviço em produção fora do `deploy.ps1`. Se ele barrar algo legítimo, avisar o dono em vez de contornar. Ao mudar o hook, rodar `node .claude/hooks/guard-comandos.test.js`.
