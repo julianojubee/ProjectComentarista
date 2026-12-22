@@ -175,5 +175,22 @@ namespace ControleFutebolWeb.Tests.Helpers
             Assert.Equal(3, posicao.Valor);
             Assert.Null(posicao.Percentil);
         }
+
+        [Theory]
+        [InlineData("ZAG", "VOL", "desarmes")]
+        [InlineData("ZAG", "ATA", "gols")]
+        [InlineData("MEI", "PON", "gols")]
+        [InlineData("GOL", "GOL", "defesas")]
+        [InlineData("GOL", "ZAG", null)]
+        public void EixosRadar_SeguemAsFuncoes(string a, string b, string? primeiro) =>
+            Assert.Equal(primeiro, SimilaridadeJogadorHelper.EixosRadar(new[] { new[] { a }, new[] { b } }).FirstOrDefault());
+
+        [Fact]
+        public void EixosRadar_ExistemNasMetricas()
+        {
+            var linha = SimilaridadeJogadorHelper.MetricasLinha.Select(m => m.Id).ToHashSet();
+            foreach (var funcao in new[] { "ZAG", "ATA" })
+                Assert.All(SimilaridadeJogadorHelper.EixosRadar(new[] { new[] { funcao } }), id => Assert.Contains(id, linha));
+        }
     }
 }

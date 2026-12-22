@@ -849,8 +849,9 @@
 
             <div class="cmp-graficos-grid">
                 <div class="sc-panel">
-                    <h2 class="sc-panel-title">Atributos-chave da posição</h2>
-                    <div class="cmp-chart-wrap"><canvas id="cmpRadarCanvas"></canvas></div>
+                    <h2 class="sc-panel-title">Atributos-chave da posição <span class="cmp-panel-subtitle">percentil na função</span></h2>
+                    <div id="cmpRadarAviso" class="cmp-hint"></div>
+                    <div id="cmpRadarWrap" class="cmp-chart-wrap"><canvas id="cmpRadarCanvas"></canvas></div>
                 </div>
                 <div class="sc-panel">
                     <div class="cmp-panel-head">
@@ -1144,8 +1145,8 @@
 
 <script>
 // ── Aba Comparar: seleção liga → time → jogador (ou busca por nome),
-// até 3 jogadores, com radar/divisão/grupos/confrontos vindos
-// de /Relatorios/ScoutCompararDados. ──────────────────────────────────
+// até 3 jogadores, com divisão/grupos/confrontos vindos
+// de /Relatorios/ScoutCompararDados (radar e percentis: ScoutCompararPercentis). ──────────────────────────────────
 (function () {
     var mediaProxyBase = '@Url.Action("Imagem", "MediaProxy")';
     var estatisticasBase = '@Url.Action("Estatisticas", "Jogadores")';
@@ -1161,7 +1162,7 @@
     var compararPercentisUrl = '@Url.Action("ScoutCompararPercentis", "Relatorios")';
     var percentisPedido = 0;
     var radarChart = null;
-    var lastRadarData = null;
+    var ultimosPercentis = null; // para redesenhar o radar na troca de tema
 
     function escapeHtml(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -1465,30 +1466,53 @@
         var escuro = document.documentElement.getAttribute('data-theme') === 'dark';
         return {
             grid: escuro ? '#333' : '#e5e7eb',
-            gridFina: escuro ? '#2a2a2a' : '#f0f0f0',
             rotulo: escuro ? '#cbd5e1' : '#374151',
-            tick: '#9ca3af',
         };
     }
 
-    function renderCharts(radar) {
-        lastRadarData = radar;
-        if (typeof Chart === 'undefined') return;
-        var c = temaAtual();
+    // Radar com os mesmos percentis da tabela. Entra só o eixo em que todos os
+    // jogadores com dados têm percentil, para ninguém parecer zero por falta de amostra.
+    function renderRadar(d) {
+        ultimosPercentis = d;
         if (radarChart) { radarChart.destroy(); radarChart = null; }
+        var aviso = document.getElementById('cmpRadarAviso');
+        var wrap = document.getElementById('cmpRadarWrap');
+        var jogadores = d.jogadores.map(function (j, i) { return { j: j, cor: CORES[i] }; })
+            .filter(function (x) { return Object.keys(x.j.metricas).length > 0; });
+        var eixos = jogadores.length ? d.eixosRadar.filter(function (id) {
+            return jogadores.every(function (x) { return x.j.metricas[id] && x.j.metricas[id].percentil != null; });
+        }) : [];
+        if (eixos.length < 3 || typeof Chart === 'undefined') {
+            wrap.style.display = 'none';
+            aviso.textContent = d.eixosRadar.length
+                ? 'Sem percentis suficientes neste recorte para desenhar o radar.'
+                : 'Goleiro e jogador de linha têm métricas diferentes. Veja a tabela abaixo.';
+            return;
+        }
+        wrap.style.display = '';
+        aviso.textContent = '';
+        var c = temaAtual();
+        var rotulos = {};
+        d.metricas.forEach(function (m) { rotulos[m.id] = m.rotulo; });
 
         radarChart = new Chart(document.getElementById('cmpRadarCanvas'), {
             type: 'radar',
             data: {
-                labels: radar.labels,
-                datasets: radar.datasets.map(function (d) {
-                    return { label: d.label, data: d.data, borderColor: d.cor, backgroundColor: d.cor + '26', pointBackgroundColor: d.cor, borderWidth: 2, pointRadius: 3 };
+                labels: eixos.map(function (id) { return rotulos[id]; }),
+                datasets: jogadores.map(function (x) {
+                    return { label: x.j.nome, data: eixos.map(function (id) { return x.j.metricas[id].percentil; }), borderColor: x.cor, backgroundColor: x.cor + '26', pointBackgroundColor: x.cor, borderWidth: 2, pointRadius: 3 };
                 }),
             },
             options: {
                 responsive: true, maintainAspectRatio: false, animation: false,
                 scales: { r: { min: 0, max: 100, ticks: { display: false, stepSize: 25 }, grid: { color: c.grid }, angleLines: { color: c.grid }, pointLabels: { color: c.rotulo, font: { size: 11, family: 'Barlow' } } } },
-                plugins: { legend: { position: 'bottom', labels: { color: c.rotulo, boxWidth: 10, font: { size: 11, family: 'Barlow' } } } },
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: c.rotulo, boxWidth: 10, font: { size: 11, family: 'Barlow' } } },
+                    tooltip: { callbacks: { label: function (t) {
+                        var x = jogadores[t.datasetIndex];
+                        return x.j.nome + ': P' + t.raw + ' (' + x.j.metricas[eixos[t.dataIndex]].valor + ')';
+                    } } },
+                },
             },
         });
     }
@@ -1506,13 +1530,17 @@
             .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(function (d) { if (pedido === percentisPedido) renderPercentis(d); })
             .catch(function () {
-                if (pedido === percentisPedido) alvo.innerHTML = '<div class="cmp-hint">Não foi possível calcular os percentis.</div>';
+                if (pedido !== percentisPedido) return;
+                alvo.innerHTML = '<div class="cmp-hint">Não foi possível calcular os percentis.</div>';
+                document.getElementById('cmpRadarWrap').style.display = 'none';
+                document.getElementById('cmpRadarAviso').textContent = 'Não foi possível calcular os percentis.';
             });
     }
 
     function renderPercentis(d) {
         var alvo = document.getElementById('cmpPercentis');
         if (d.error) { alvo.innerHTML = '<div class="cmp-hint">' + escapeHtml(d.error) + '</div>'; return; }
+        renderRadar(d);
         var cab = d.jogadores.map(function (j, i) {
             return '<th scope="col"><span class="cmp-legenda-dot" style="background:' + CORES[i] + '"></span> ' + escapeHtml(j.nome) +
                 '<small>' + escapeHtml(j.funcao) + (j.minutos ? ', ' + escapeHtml(j.competicao || 'todas as competições') : '') + '</small>' +
@@ -1558,7 +1586,6 @@
             renderDivisao(data.divisao);
             renderGrupos(data.grupos);
             renderConfrontos(data.confrontos);
-            renderCharts(data.radar);
         });
     }
 
@@ -1767,7 +1794,7 @@
     document.getElementById('cmpTemporada').addEventListener('change', function () { atualizarComparacao(); });
 
     new MutationObserver(function () {
-        if (lastRadarData) renderCharts(lastRadarData);
+        if (ultimosPercentis) renderRadar(ultimosPercentis);
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 })();
 </script>

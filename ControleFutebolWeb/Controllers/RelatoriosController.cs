@@ -396,7 +396,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // ─────────────────────────────────────────────────────────────────
-        // Aba "Comparar" do Scout: até 3 jogadores lado a lado com radar,
+        // Aba "Comparar" do Scout: até 3 jogadores lado a lado com
         // divisão de métricas prioritárias, grupos de
         // métricas detalhadas e (com exatamente 2) confrontos diretos.
         // Reaproveita PerfilJogadorService, extraído da mesma lógica usada
@@ -448,7 +448,7 @@ namespace ControleFutebolWeb.Controllers
                 cor = cores[i],
             }).ToList();
 
-            // ── Eixos (radar/divisão): defensivos ou ofensivos,
+            // ── Eixos da divisão: defensivos ou ofensivos,
             // conforme as funções que o grupo selecionado cobre ──────────
             var rolesGrupo = PerfilJogadorService.OrdemRoles.Where(r => perfis.Any(p => p.Roles.Contains(r))).ToList();
             bool defensivo = rolesGrupo.Count > 0 && rolesGrupo.All(r => r is "GOL" or "ZAG" or "LAT" or "VOL");
@@ -474,22 +474,6 @@ namespace ControleFutebolWeb.Controllers
                   };
 
             var valoresPorEixo = eixos.Select(e => perfis.Select(e.Get).ToArray()).ToArray();
-
-            var radar = new
-            {
-                labels = eixos.Select(e => e.Label).ToArray(),
-                datasets = perfis.Select((p, i) => new
-                {
-                    label = p.J.Nome,
-                    cor = cores[i],
-                    data = valoresPorEixo.Select(vals =>
-                    {
-                        var max = (vals.Max() * 1.12);
-                        if (max <= 0) max = 1;
-                        return (int)Math.Round(vals[i] / max * 100);
-                    }).ToArray(),
-                }).ToList(),
-            };
 
             var divisao = eixos.Select((e, ei) =>
             {
@@ -693,7 +677,6 @@ namespace ControleFutebolWeb.Controllers
                 jogadores = jogadoresJson,
                 textoFuncoes,
                 prioridades,
-                radar,
                 divisao,
                 grupos = gruposJson,
                 confrontos,
@@ -702,7 +685,7 @@ namespace ControleFutebolWeb.Controllers
 
         // GET: /Relatorios/ScoutCompararPercentis?ids=1,2&temporada=2026&escopo=todas
         // Separado de ScoutCompararDados porque lê o grupo inteiro de cada jogador e a
-        // tela troca de escopo sem refazer o resto.
+        // tela troca de escopo sem refazer o resto. Alimenta a tabela e o radar.
         [HttpGet]
         public async Task<IActionResult> ScoutCompararPercentis(int[] ids, int? temporada, string? escopo, CancellationToken ct)
         {

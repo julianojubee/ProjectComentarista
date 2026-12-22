@@ -155,6 +155,8 @@ namespace ControleFutebolWeb.Services
             return new
             {
                 minMinutos = MinMinutosPadrao,
+                eixosRadar = SimilaridadeJogadorHelper.EixosRadar(
+                    ids.Select(id => PerfilJogadorService.RolesJogador(alvos[id].Posicao)).ToList()),
                 metricas = usadas.Select(m => new { id = m.Id, rotulo = m.Rotulo, menosEhMelhor = m.MenosEhMelhor }).ToList(),
                 jogadores,
             };

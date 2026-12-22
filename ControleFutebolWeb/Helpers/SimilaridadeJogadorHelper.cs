@@ -206,6 +206,24 @@ namespace ControleFutebolWeb.Helpers
             return resultado;
         }
 
+        private static readonly string[] EixosAtaque =
+            { "gols", "finalizacoes", "finalizacoes_alvo", "assistencias", "passes_chave", "dribles" };
+        private static readonly string[] EixosDefesa =
+            { "desarmes", "interceptacoes", "bloqueios", "duelos", "duelos_precisao", "passes" };
+
+        /// <summary>
+        /// Métricas do radar da aba Comparar, conforme as funções de cada jogador (a
+        /// primeira é a principal). Vazio quando há goleiro com jogador de linha: os
+        /// dois quase não têm métrica em comum.
+        /// </summary>
+        public static IReadOnlyList<string> EixosRadar(IReadOnlyCollection<IReadOnlyList<string>> funcoes)
+        {
+            var goleiros = funcoes.Count(f => f[0] == "GOL");
+            if (goleiros > 0)
+                return goleiros == funcoes.Count ? MetricasGoleiro.Select(m => m.Id).ToArray() : Array.Empty<string>();
+            return funcoes.All(f => f.All(r => r is "ZAG" or "LAT" or "VOL")) ? EixosDefesa : EixosAtaque;
+        }
+
         /// <param name="Diferencas">Métricas comparadas, da mais próxima à mais distante; Delta = candidato − alvo, em pontos de percentil.</param>
         public sealed record Similar(int JogadorId, double Similaridade, IReadOnlyList<(string Id, double Delta)> Diferencas);
 
