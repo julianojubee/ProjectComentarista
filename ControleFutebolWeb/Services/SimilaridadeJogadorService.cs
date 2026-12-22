@@ -86,18 +86,19 @@ namespace ControleFutebolWeb.Services
         /// Percentis da aba Comparar: cada jogador contra os da mesma função dele, na
         /// competição em que mais jogou ou em todas as da base.
         /// </summary>
-        /// <param name="temporada">Null = todas as temporadas, como no resto da aba.</param>
+        /// <param name="selecoes">Jogador e temporada (null = todas); o mesmo jogador pode vir em duas temporadas.</param>
         public async Task<object?> PercentisComparacaoAsync(
-            int[] ids, int? temporada, bool todasCompeticoes, CancellationToken ct = default)
+            IReadOnlyList<(int Id, int? Temporada)> selecoes, bool todasCompeticoes, CancellationToken ct = default)
         {
             var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+            var ids = selecoes.Select(x => x.Id).Distinct().ToList();
             var alvos = await _context.Jogadores.AsNoTracking()
                 .Where(j => ids.Contains(j.Id)).ToDictionaryAsync(j => j.Id, ct);
-            if (alvos.Count != ids.Length) return null;
+            if (alvos.Count != ids.Count) return null;
 
             var jogadores = new List<object>();
             var usadas = new List<SimilaridadeJogadorHelper.Metrica>();
-            foreach (var id in ids)
+            foreach (var (id, temporada) in selecoes)
             {
                 var funcao = PerfilJogadorService.RolesJogador(alvos[id].Posicao)[0];
                 var metricas = SimilaridadeJogadorHelper.MetricasDaFuncao(funcao);
@@ -138,6 +139,7 @@ namespace ControleFutebolWeb.Services
                 {
                     id,
                     nome = alvos[id].Nome,
+                    temporada,
                     funcao = PerfilJogadorService.RoleInfo(funcao).Nome,
                     competicao,
                     grupo = perfis.Count(p => p.Key != id),

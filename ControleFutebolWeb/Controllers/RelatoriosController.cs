@@ -403,12 +403,19 @@ namespace ControleFutebolWeb.Controllers
         // pela comparação de /Jogadores/Estatisticas.
         // ─────────────────────────────────────────────────────────────────
 
-        // GET: /Relatorios/ScoutCompararDados?ids=1,2,3&temporada=2026
+        // Cada jogador com a sua temporada, na mesma posição das duas listas (0 ou
+        // ausente = todas). O mesmo jogador pode vir duas vezes, em temporadas diferentes.
+        private static List<(int Id, int? Temporada)> SelecoesComparar(int[]? ids, int[]? temporadas) =>
+            (ids ?? Array.Empty<int>())
+                .Select((id, i) => (id, i < (temporadas?.Length ?? 0) && temporadas![i] > 0 ? temporadas[i] : (int?)null))
+                .Take(3).ToList();
+
+        // GET: /Relatorios/ScoutCompararDados?ids=1&temporadas=2026&ids=2&temporadas=2024
         [HttpGet]
-        public async Task<IActionResult> ScoutCompararDados(int[] ids, int? temporada = null)
+        public async Task<IActionResult> ScoutCompararDados(int[] ids, int[] temporadas)
         {
-            ids = (ids ?? Array.Empty<int>()).Distinct().Take(3).ToArray();
-            if (ids.Length < 2)
+            var selecoes = SelecoesComparar(ids, temporadas);
+            if (selecoes.Count < 2)
                 return Json(new { error = "Escolha ao menos 2 jogadores para comparar." });
 
             var uid = _userManager.GetUserId(User);
@@ -417,7 +424,7 @@ namespace ControleFutebolWeb.Controllers
                 await _context.CriteriosNota.Where(c => c.UsuarioId == uid).ToListAsync());
 
             var perfis = new List<PerfilJogador>();
-            foreach (var id in ids)
+            foreach (var (id, temporada) in selecoes)
             {
                 var p = await _perfilJogador.MontarAsync(id, uid, criterios, temporada);
                 if (p == null) return Json(new { error = "Jogador não encontrado." });
@@ -566,9 +573,10 @@ namespace ControleFutebolWeb.Controllers
             // ── Prioridades da posição (texto + chips) ──────────────────
             var comuns = PerfilJogadorService.OrdemRoles.Where(r => perfis.All(p => p.Roles.Contains(r))).ToList();
             var todosRoles = PerfilJogadorService.OrdemRoles.Where(r => perfis.Any(p => p.Roles.Contains(r))).ToList();
-            var textoFuncoes = string.Join("; ", perfis.Select(p => $"{p.J.Nome} atua como {p.J.Posicao}"))
-                + (comuns.Count > 0
-                    ? $". {(perfis.Count > 2 ? "Os jogadores" : "Os dois")} podem exercer a função de {string.Join(" e ", comuns.Select(r => PerfilJogadorService.RoleInfo(r).Nome))}."
+            var distintos = perfis.DistinctBy(p => p.J.Id).ToList();
+            var textoFuncoes = string.Join("; ", distintos.Select(p => $"{p.J.Nome} atua como {p.J.Posicao}"))
+                + (distintos.Count < 2 ? "." : comuns.Count > 0
+                    ? $". {(distintos.Count > 2 ? "Os jogadores" : "Os dois")} podem exercer a função de {string.Join(" e ", comuns.Select(r => PerfilJogadorService.RoleInfo(r).Nome))}."
                     : ". As funções são diferentes, então as métricas abaixo cobrem as prioridades de cada uma.");
 
             var prioridadesRole = new Dictionary<string, string[]>
@@ -587,10 +595,13 @@ namespace ControleFutebolWeb.Controllers
                     foreach (var x in lista)
                         if (!prioridades.Contains(x)) prioridades.Add(x);
 
-            // ── Confrontos diretos (só com exatamente 2 jogadores) ──────
+            // ── Confrontos diretos (só com exatamente 2 jogadores diferentes) ──────
             object? confrontos = null;
-            if (perfis.Count == 2)
+            if (perfis.Count == 2 && distintos.Count == 2)
             {
+                // Jogos das temporadas escolhidas; se um deles está em "todas", todos.
+                var temporadasJogos = selecoes.Any(x => x.Temporada == null)
+                    ? null : selecoes.Select(x => x.Temporada!.Value).Distinct().ToList();
                 var timeA = perfis[0].J.TimeId;
                 var timeB = perfis[1].J.TimeId;
                 var jogos = await _context.Jogos
@@ -601,7 +612,7 @@ namespace ControleFutebolWeb.Controllers
                     .Where(j => j.PlacarCasa != null && j.PlacarVisitante != null
                              && ((j.TimeCasaId == timeA && j.TimeVisitanteId == timeB)
                               || (j.TimeCasaId == timeB && j.TimeVisitanteId == timeA))
-                             && (!temporada.HasValue || j.Temporada == temporada.Value))
+                             && (temporadasJogos == null || temporadasJogos.Contains(j.Temporada)))
                     .OrderByDescending(j => j.Data)
                     .Take(10)
                     .ToListAsync();
@@ -683,16 +694,16 @@ namespace ControleFutebolWeb.Controllers
             });
         }
 
-        // GET: /Relatorios/ScoutCompararPercentis?ids=1,2&temporada=2026&escopo=todas
+        // GET: /Relatorios/ScoutCompararPercentis?ids=1&temporadas=2026&ids=2&temporadas=2024&escopo=todas
         // Separado de ScoutCompararDados porque lê o grupo inteiro de cada jogador e a
         // tela troca de escopo sem refazer o resto. Alimenta a tabela e o radar.
         [HttpGet]
-        public async Task<IActionResult> ScoutCompararPercentis(int[] ids, int? temporada, string? escopo, CancellationToken ct)
+        public async Task<IActionResult> ScoutCompararPercentis(int[] ids, int[] temporadas, string? escopo, CancellationToken ct)
         {
-            ids = (ids ?? Array.Empty<int>()).Distinct().Take(3).ToArray();
-            if (ids.Length < 2)
+            var selecoes = SelecoesComparar(ids, temporadas);
+            if (selecoes.Count < 2)
                 return Json(new { error = "Escolha ao menos 2 jogadores para comparar." });
-            var dados = await _similaridade.PercentisComparacaoAsync(ids, temporada, escopo == "todas", ct);
+            var dados = await _similaridade.PercentisComparacaoAsync(selecoes, escopo == "todas", ct);
             return dados == null ? Json(new { error = "Jogador não encontrado." }) : Json(dados);
         }
 

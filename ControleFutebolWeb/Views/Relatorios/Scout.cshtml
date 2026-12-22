@@ -282,6 +282,7 @@
     .sc-root a.cmp-card-nome:hover { color: var(--gold-ink); }
     .cmp-card-meta { font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
     .cmp-card-clube { font-size: .84rem; color: var(--text-2); font-weight: 600; margin-top: 2px; }
+    .cmp-card-temporada { margin-top: .45rem; height: 30px; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 7px; font-size: .8rem; background: var(--p-2); color: var(--text); font-family: inherit; }
     .cmp-card-stats { display: flex; gap: 14px; margin-top: .55rem; }
     .cmp-card-stat-v { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.15rem; font-weight: 800; color: var(--text-strong); line-height: 1; }
     .cmp-card-stat-l { font-size: .74rem; color: var(--text-muted); }
@@ -797,10 +798,11 @@
         <div class="sc-panel">
             <div class="cmp-panel-head">
                 <h2 class="sc-panel-title">Escolher jogadores</h2>
-                <span class="cmp-hint">Até três, pela competição e pelo time ou pelo nome.</span>
+                <span class="cmp-hint">Até três. O mesmo jogador pode entrar em temporadas diferentes.</span>
                 <div class="cmp-acoes">
-                    <select id="cmpTemporada" aria-label="Temporada da comparação">
-                        <option value="">Todas as temporadas</option>
+                    <select id="cmpTemporada" aria-label="Temporada de todos os jogadores" title="Muda todos os jogadores de uma vez. Para temporadas diferentes, use a de cada cartão.">
+                        <option value="mista" hidden>Temporadas diferentes</option>
+                        <option value="" selected>Todas as temporadas</option>
                         @foreach (var t in Model.Temporadas)
                         {
                             <option value="@t">Temporada @t</option>
@@ -1156,8 +1158,13 @@
     var compararDadosUrl = '@Url.Action("ScoutCompararDados", "Relatorios")';
 
     var CORES = ['#d4a520', '#38bdf8', '#f472b6']; // as mesmas do servidor
-    var cmpIds = [];
-    var cmpInfo = {};
+    // Jogadores escolhidos, na ordem dos cartões: { id, temporada, info }. A temporada
+    // é de cada um ('' = todas), e o mesmo jogador pode entrar em duas delas.
+    var cmpSel = [];
+    var cmpPedido = 0;
+    var temporadaGeral = document.getElementById('cmpTemporada');
+    var TEMPORADAS = Array.prototype.map.call(temporadaGeral.options, function (o) { return { valor: o.value }; })
+        .filter(function (t) { return t.valor !== 'mista'; });
     var cascataInit = false;
     var compararPercentisUrl = '@Url.Action("ScoutCompararPercentis", "Relatorios")';
     var percentisPedido = 0;
@@ -1287,16 +1294,37 @@
     });
 
     // ── Estado dos selecionados (até 3, mínimo 2 para comparar) ──────
+    function temporadasMistas() {
+        return cmpSel.some(function (s) { return s.temporada !== cmpSel[0].temporada; });
+    }
+    function sincronizarTemporadaGeral() {
+        if (cmpSel.length) temporadaGeral.value = temporadasMistas() ? 'mista' : cmpSel[0].temporada;
+    }
+    // Com temporadas diferentes, o nome sozinho não diz qual cor é qual.
+    function nomeNaComparacao(nome, i) {
+        if (!cmpSel.length || !temporadasMistas() || !cmpSel[i]) return nome;
+        return nome + ' (' + (cmpSel[i].temporada || 'todas') + ')';
+    }
+    function cmpQuery() {
+        return cmpSel.map(function (s) { return 'ids=' + s.id + '&temporadas=' + (s.temporada || 0); }).join('&');
+    }
+
     function addJogador(info) {
-        if (cmpIds.indexOf(info.id) !== -1 || cmpIds.length >= 3) return;
-        cmpIds.push(info.id);
-        cmpInfo[info.id] = info;
+        if (cmpSel.length >= 3) return;
+        var temporada = temporadaGeral.value === 'mista' ? cmpSel[0].temporada : temporadaGeral.value;
+        var usadas = cmpSel.filter(function (s) { return s.id === info.id; }).map(function (s) { return s.temporada; });
+        // Jogador repetido entra na temporada mais recente que ainda não está na tela.
+        if (usadas.length && usadas.indexOf(temporada) !== -1) {
+            var livre = TEMPORADAS.filter(function (t) { return t.valor && usadas.indexOf(t.valor) === -1; })[0];
+            if (!livre) return;
+            temporada = livre.valor;
+        }
+        cmpSel.push({ id: info.id, temporada: temporada, info: info });
         atualizarComparacao();
     }
-    function removeJogador(id) {
-        if (cmpIds.length === 2) return; // mínimo de 2 para manter a comparação
-        cmpIds = cmpIds.filter(function (x) { return x !== id; });
-        delete cmpInfo[id];
+    function removeJogador(i) {
+        if (cmpSel.length === 2) return; // mínimo de 2 para manter a comparação
+        cmpSel.splice(i, 1);
         atualizarComparacao();
     }
 
@@ -1307,9 +1335,12 @@
 
     function renderCards() {
         var cards = document.getElementById('cmpCards');
+        // Refazer os cartões tiraria o foco de quem troca a temporada pelo teclado.
+        var focado = cards.contains(document.activeElement) && document.activeElement.matches('.cmp-card-temporada')
+            ? document.activeElement.dataset.i : null;
         cards.innerHTML = '';
-        cmpIds.forEach(function (id, i) {
-            var info = cmpInfo[id] || {};
+        cmpSel.forEach(function (sel, i) {
+            var id = sel.id, info = sel.info;
             var cor = CORES[i];
             var div = document.createElement('div');
             div.className = 'cmp-card';
@@ -1326,7 +1357,7 @@
                     statBlock(info.notaFmt, 'Nota', cor) +
                     '</div>';
             }
-            var removivel = cmpIds.length !== 2;
+            var removivel = cmpSel.length !== 2;
             div.innerHTML =
                 '<div class="cmp-card-photo">' + fotoHtml + '</div>' +
                 '<div style="min-width:0;flex:1;">' +
@@ -1334,25 +1365,38 @@
                     '<div class="cmp-card-meta">' + escapeHtml(info.posicao || '') +
                         (info.idade ? (', ' + info.idade + ' anos') : '') +
                         (info.pais ? (', ' + escapeHtml(info.pais)) : '') + '</div>' +
-                    '<div class="cmp-card-clube">' + escapeHtml(info.clube || '') + '</div>' +
+                    '<div class="cmp-card-clube">' + (sel.temporada && info.clube ? 'Clube atual: ' : '') + escapeHtml(info.clube || '') + '</div>' +
+                    '<select class="cmp-card-temporada" data-i="' + i + '" aria-label="Temporada de ' + escapeHtml(info.nome || '') + '">' +
+                        TEMPORADAS.map(function (t) {
+                            return '<option value="' + escapeHtml(t.valor) + '"' + (t.valor === sel.temporada ? ' selected' : '') + '>' + escapeHtml(t.valor || 'Todas') + '</option>';
+                        }).join('') + '</select>' +
                     statsHtml +
                 '</div>' +
-                (removivel ? '<button type="button" class="cmp-card-remove" data-id="' + id + '" aria-label="Tirar ' + escapeHtml(info.nome || '') + ' da comparação">Remover</button>' : '');
+                (removivel ? '<button type="button" class="cmp-card-remove" data-i="' + i + '" aria-label="Tirar ' + escapeHtml(info.nome || '') + ' da comparação">Remover</button>' : '');
             cards.appendChild(div);
         });
 
-        if (cmpIds.length < 3) {
+        if (cmpSel.length < 3) {
             var ph = document.createElement('div');
             ph.className = 'cmp-card-placeholder';
-            ph.textContent = cmpIds.length < 2
+            ph.textContent = cmpSel.length < 2
                 ? 'Escolha um jogador nos campos acima'
                 : 'Escolha mais um jogador acima para comparar os três';
             cards.appendChild(ph);
         }
 
         cards.querySelectorAll('.cmp-card-remove').forEach(function (btn) {
-            btn.addEventListener('click', function () { removeJogador(parseInt(btn.dataset.id, 10)); });
+            btn.addEventListener('click', function () { removeJogador(parseInt(btn.dataset.i, 10)); });
         });
+        cards.querySelectorAll('.cmp-card-temporada').forEach(function (campo) {
+            campo.addEventListener('change', function () {
+                var i = parseInt(campo.dataset.i, 10);
+                cmpSel[i].temporada = campo.value;
+                atualizarComparacao();
+            });
+        });
+        var alvoFoco = focado !== null && cards.querySelector('.cmp-card-temporada[data-i="' + focado + '"]');
+        if (alvoFoco) alvoFoco.focus({ preventScroll: true });
     }
 
     function renderTextoFuncoes(texto, chips) {
@@ -1368,8 +1412,8 @@
     }
 
     function renderLegenda(jogadores) {
-        document.getElementById('cmpLegenda').innerHTML = (jogadores || []).map(function (j) {
-            return '<span class="cmp-legenda-item"><span class="cmp-legenda-dot" style="background:' + j.cor + ';"></span>' + escapeHtml(j.nome) + '</span>';
+        document.getElementById('cmpLegenda').innerHTML = (jogadores || []).map(function (j, i) {
+            return '<span class="cmp-legenda-item"><span class="cmp-legenda-dot" style="background:' + j.cor + ';"></span>' + escapeHtml(nomeNaComparacao(j.nome, i)) + '</span>';
         }).join('');
     }
 
@@ -1477,7 +1521,7 @@
         if (radarChart) { radarChart.destroy(); radarChart = null; }
         var aviso = document.getElementById('cmpRadarAviso');
         var wrap = document.getElementById('cmpRadarWrap');
-        var jogadores = d.jogadores.map(function (j, i) { return { j: j, cor: CORES[i] }; })
+        var jogadores = d.jogadores.map(function (j, i) { return { j: j, cor: CORES[i], nome: nomeNaComparacao(j.nome, i) }; })
             .filter(function (x) { return Object.keys(x.j.metricas).length > 0; });
         var eixos = jogadores.length ? d.eixosRadar.filter(function (id) {
             return jogadores.every(function (x) { return x.j.metricas[id] && x.j.metricas[id].percentil != null; });
@@ -1500,7 +1544,7 @@
             data: {
                 labels: eixos.map(function (id) { return rotulos[id]; }),
                 datasets: jogadores.map(function (x) {
-                    return { label: x.j.nome, data: eixos.map(function (id) { return x.j.metricas[id].percentil; }), borderColor: x.cor, backgroundColor: x.cor + '26', pointBackgroundColor: x.cor, borderWidth: 2, pointRadius: 3 };
+                    return { label: x.nome, data: eixos.map(function (id) { return x.j.metricas[id].percentil; }), borderColor: x.cor, backgroundColor: x.cor + '26', pointBackgroundColor: x.cor, borderWidth: 2, pointRadius: 3 };
                 }),
             },
             options: {
@@ -1510,7 +1554,7 @@
                     legend: { position: 'bottom', labels: { color: c.rotulo, boxWidth: 10, font: { size: 11, family: 'Barlow' } } },
                     tooltip: { callbacks: { label: function (t) {
                         var x = jogadores[t.datasetIndex];
-                        return x.j.nome + ': P' + t.raw + ' (' + x.j.metricas[eixos[t.dataIndex]].valor + ')';
+                        return x.nome + ': P' + t.raw + ' (' + x.j.metricas[eixos[t.dataIndex]].valor + ')';
                     } } },
                 },
             },
@@ -1521,11 +1565,9 @@
     function carregarPercentis() {
         var alvo = document.getElementById('cmpPercentis');
         var pedido = ++percentisPedido; // resposta de uma seleção antiga é descartada
-        if (cmpIds.length < 2) { alvo.innerHTML = ''; return; }
+        if (cmpSel.length < 2) { alvo.innerHTML = ''; return; }
         alvo.innerHTML = '<div class="cmp-hint">Calculando os percentis…</div>';
-        var qs = cmpIds.map(function (id) { return 'ids=' + id; }).join('&') + '&escopo=' + document.getElementById('cmpEscopo').value;
-        var temporada = document.getElementById('cmpTemporada').value;
-        if (temporada) qs += '&temporada=' + encodeURIComponent(temporada);
+        var qs = cmpQuery() + '&escopo=' + document.getElementById('cmpEscopo').value;
         fetch(compararPercentisUrl + '?' + qs)
             .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(function (d) { if (pedido === percentisPedido) renderPercentis(d); })
@@ -1543,6 +1585,7 @@
         renderRadar(d);
         var cab = d.jogadores.map(function (j, i) {
             return '<th scope="col"><span class="cmp-legenda-dot" style="background:' + CORES[i] + '"></span> ' + escapeHtml(j.nome) +
+                '<small>' + (j.temporada ? 'temporada ' + j.temporada : 'todas as temporadas') + '</small>' +
                 '<small>' + escapeHtml(j.funcao) + (j.minutos ? ', ' + escapeHtml(j.competicao || 'todas as competições') : '') + '</small>' +
                 '<small>' + (j.minutos ? 'contra ' + j.grupo + (j.grupo === 1 ? ' jogador' : ' jogadores') + (j.aviso ? ' (' + escapeHtml(j.aviso) + ')' : '') : escapeHtml(j.aviso)) + '</small></th>';
         }).join('');
@@ -1563,22 +1606,20 @@
     }
 
     function atualizarComparacao() {
+        var pedido = ++cmpPedido; // resposta de uma seleção antiga é descartada
+        sincronizarTemporadaGeral();
         carregarPercentis();
         renderCards();
-        if (cmpIds.length < 2) {
+        if (cmpSel.length < 2) {
             document.getElementById('cmpVazio').style.display = '';
             document.getElementById('cmpResultado').style.display = 'none';
             return;
         }
         document.getElementById('cmpVazio').style.display = 'none';
-        var qs = cmpIds.map(function (id) { return 'ids=' + id; }).join('&');
-        var temporada = document.getElementById('cmpTemporada').value;
-        if (temporada) qs += '&temporada=' + encodeURIComponent(temporada);
-        fetch(compararDadosUrl + '?' + qs).then(function (r) { return r.json(); }).then(function (data) {
+        fetch(compararDadosUrl + '?' + cmpQuery()).then(function (r) { return r.json(); }).then(function (data) {
+            if (pedido !== cmpPedido) return;
             if (data.error) { document.getElementById('cmpResultado').style.display = 'none'; return; }
-            data.jogadores.forEach(function (j) {
-                cmpInfo[j.id] = Object.assign({}, cmpInfo[j.id] || {}, j);
-            });
+            data.jogadores.forEach(function (j, i) { cmpSel[i].info = Object.assign({}, cmpSel[i].info, j); });
             renderCards();
             document.getElementById('cmpResultado').style.display = '';
             renderTextoFuncoes(data.textoFuncoes, data.prioridades);
@@ -1734,10 +1775,12 @@
         var c = e.target.closest('[data-sim-comparar]');
         if (c) {
             var outro = parseInt(c.dataset.simComparar, 10);
-            cmpIds = [];
-            cmpInfo = {};
+            // Mesma temporada em que foram achados parecidos ("a mais recente" vira todas).
+            var daBusca = document.getElementById('simTemporada').value;
+            if (!TEMPORADAS.some(function (t) { return t.valor === daBusca; })) daBusca = '';
+            cmpSel = [];
             [simId, outro].forEach(function (id) {
-                if (simInfo[id]) { cmpIds.push(id); cmpInfo[id] = Object.assign({}, simInfo[id]); }
+                if (simInfo[id]) cmpSel.push({ id: id, temporada: daBusca, info: Object.assign({}, simInfo[id]) });
             });
             showTab('comparar');
             atualizarComparacao();
@@ -1791,7 +1834,10 @@
     document.getElementById('cmpExportar').addEventListener('click', function () { window.print(); });
 
     document.getElementById('cmpEscopo').addEventListener('change', carregarPercentis);
-    document.getElementById('cmpTemporada').addEventListener('change', function () { atualizarComparacao(); });
+    temporadaGeral.addEventListener('change', function () {
+        cmpSel.forEach(function (s) { s.temporada = temporadaGeral.value; });
+        atualizarComparacao();
+    });
 
     new MutationObserver(function () {
         if (ultimosPercentis) renderRadar(ultimosPercentis);
