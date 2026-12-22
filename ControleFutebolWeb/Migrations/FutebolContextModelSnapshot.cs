@@ -3318,6 +3318,34 @@ namespace ControleFutebolWeb.Migrations
                     b.ToTable("timeescalacaopadrao");
                 });
 
+            modelBuilder.Entity("ControleFutebolWeb.Models.TimeFavoritoUsuario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("TimeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("timeid");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuarioid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TimeId");
+
+                    b.HasIndex("UsuarioId", "TimeId")
+                        .IsUnique();
+
+                    b.ToTable("timesfavoritosusuario");
+                });
+
             modelBuilder.Entity("ControleFutebolWeb.Models.Transferencia", b =>
                 {
                     b.Property<int>("Id")
@@ -4879,6 +4907,25 @@ namespace ControleFutebolWeb.Migrations
                     b.Navigation("Jogador");
 
                     b.Navigation("Time");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.TimeFavoritoUsuario", b =>
+                {
+                    b.HasOne("ControleFutebolWeb.Models.Time", "Time")
+                        .WithMany()
+                        .HasForeignKey("TimeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ControleFutebolWeb.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Time");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.Transferencia", b =>

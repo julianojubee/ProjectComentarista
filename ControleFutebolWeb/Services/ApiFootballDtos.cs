@@ -986,13 +986,6 @@ namespace ControleFutebolWeb.Services
         public string? Photo { get; set; }
     }
 
-    // ── Wrapper para resposta única (teams/statistics, etc.) ─────────────────
-    public class ApiFootballSingleResponse<T>
-    {
-        [JsonPropertyName("response")]
-        public T? Response { get; set; }
-    }
-
     // ── DTOs para teams/statistics ────────────────────────────────────────────
     public class AfTeamSeasonStats
     {

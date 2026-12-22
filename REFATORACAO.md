@@ -1,13 +1,13 @@
 # Planejamento de Refatoração Estrutural
 
-> Documento de planejamento — nenhuma alteração de código foi aplicada ainda.
+> Documento de planejamento. A Fase 1 e o `Analisar` da Fase 2 já foram aplicados; o resto está pendente.
 > Objetivo: melhorar manutenibilidade sem alterar comportamento (sem mudança de schema do banco).
 
 ## Diagnóstico atual (medido no código)
 
 | Área | Situação | Evidência |
 |------|----------|-----------|
-| `JogosController` | Inchado: 1829 linhas, 31 actions, 69 `ViewBag` | Responsabilidades misturadas (CRUD, escalação, eventos, cronômetro, análise) |
+| `JogosController` | Inchado: cerca de 2500 linhas, 31 actions, 69 `ViewBag` | Responsabilidades misturadas (CRUD, escalação, eventos, cronômetro, análise) |
 | `ViewBag`/`ViewData` | 200+ usos em controllers; tipos perdidos em runtime | Frágil — erros só aparecem na view, sem IntelliSense |
 | Controllers de competição | ~~Lógica duplicada~~ — resolvido na Fase 1 via `TemporadaHelper` e `ClassificacaoCalculator` | Libertadores, SulAmericana, CopaDoMundo, ChampionsLeague, CopaBrasil |
 | Acesso a dados | 23 controllers acessam `FutebolContext` direto | Sem camada de repositório; queries repetidas (ex.: 5 includes de escalação no `JogosController`) |

@@ -10,6 +10,7 @@
     Dictionary<string, string> Rota(string ordem, int pagina = 1)
     {
         var d = new Dictionary<string, string> { ["ordem"] = ordem };
+        if (Model.Regiao != null) d["regiao"] = Model.Regiao;
         if (Model.LigaId.HasValue) d["ligaId"] = Model.LigaId.Value.ToString();
         if (Model.TimeId.HasValue) d["timeId"] = Model.TimeId.Value.ToString();
         if (Model.Prazo != null) d["prazo"] = Model.Prazo;
@@ -47,6 +48,10 @@
 
     <form asp-action="Index" method="get" class="ct-filtros" role="search">
         <input type="hidden" name="ordem" value="@Model.Ordem" />
+        <div class="ct-campo">
+            <label for="regiao">Região</label>
+            @Html.DropDownList("regiao", Model.Regioes, "Todas", new { @class = "ct-select" })
+        </div>
         <div class="ct-campo">
             <label for="ligaId">Liga</label>
             @Html.DropDownList("ligaId", Model.Ligas, "Todas", new { @class = "ct-select", data_buscavel = "Buscar liga…" })

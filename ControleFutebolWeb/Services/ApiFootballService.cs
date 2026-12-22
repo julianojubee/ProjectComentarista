@@ -19,7 +19,7 @@ namespace ControleFutebolWeb.Services
         private readonly HttpClient _http;
         private readonly ILogger<ApiFootballService> _logger;
         private readonly IMemoryCache _cache;
-        private readonly JsonSerializerOptions _json = new()
+        private static readonly JsonSerializerOptions _json = new()
         {
             PropertyNameCaseInsensitive = true,
             Converters = { new AfHtmlDecodeStringConverter() },
@@ -355,6 +355,15 @@ namespace ControleFutebolWeb.Services
                 return emCache.Json;
 
             var json = await _http.GetStringAsync(url, ct);
+
+            // Recusa (limite de consultas, por exemplo) vem com HTTP 200. Guardar pelo
+            // ttl inteiro manteria a tela sem dados por horas depois de a API voltar.
+            if (LerErroApi(json) is { } recusa)
+            {
+                _logger.LogWarning("[ApiFootball] {Url} recusada: {Motivo}", url, recusa);
+                if (ttl > ValidadeRecusa) ttl = ValidadeRecusa;
+            }
+
             _cache.Set(chave, new RespostaEmCache(json, DateTime.UtcNow), new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = ttl,
@@ -363,6 +372,34 @@ namespace ControleFutebolWeb.Services
                 Size = json.Length * 2L
             });
             return json;
+        }
+
+        private static readonly TimeSpan ValidadeRecusa = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Motivo da recusa no campo "errors" ("chave: texto"), ou null se a resposta é
+        /// normal. Sem erro a API manda uma lista vazia; com erro, um objeto.
+        /// </summary>
+        public static string? LerErroApi(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                    !doc.RootElement.TryGetProperty("errors", out var erros)) return null;
+
+                var itens = erros.ValueKind switch
+                {
+                    JsonValueKind.Object => erros.EnumerateObject().Select(p => $"{p.Name}: {p.Value}").ToList(),
+                    JsonValueKind.Array => erros.EnumerateArray().Select(e => e.ToString()).ToList(),
+                    _ => new List<string>()
+                };
+                return itens.Count == 0 ? null : string.Join("; ", itens);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         // ── Busca de info de jogador por IdApi ───────────────────────────────
@@ -1264,13 +1301,28 @@ namespace ControleFutebolWeb.Services
                 .ToList();
         }
 
-        public async Task<AfTeamSeasonStats?> BuscarEstatisticasTimeAsync(
+        /// <summary>Stats null com Erro null: a API respondeu, mas não tem números para o recorte.</summary>
+        public async Task<(AfTeamSeasonStats? Stats, string? Erro)> BuscarEstatisticasTimeAsync(
             int teamId, int leagueId, int season, CancellationToken ct = default)
         {
             var url = $"teams/statistics?league={leagueId}&season={season}&team={teamId}";
             var json = await GetStringCachedAsync(url, TimeSpan.FromHours(1), ct);
-            var resp = JsonSerializer.Deserialize<ApiFootballSingleResponse<AfTeamSeasonStats>>(json, _json);
-            return resp?.Response;
+            return LerEstatisticasTime(json);
+        }
+
+        public static (AfTeamSeasonStats? Stats, string? Erro) LerEstatisticasTime(string json)
+        {
+            if (LerErroApi(json) is { } erro) return (null, erro);
+
+            // Sem dados, "response" vem como lista vazia ou com a liga toda nula, e não
+            // como o objeto de estatísticas.
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("response", out var r) || r.ValueKind != JsonValueKind.Object ||
+                !r.TryGetProperty("league", out var liga) || liga.ValueKind != JsonValueKind.Object ||
+                !liga.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number)
+                return (null, null);
+
+            return (r.Deserialize<AfTeamSeasonStats>(_json), null);
         }
 
         // Transferências de um clube (/transfers?team=X). A API ignora qualquer

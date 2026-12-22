@@ -109,7 +109,7 @@
                         var _naHoje = _em("Jogos") && _acao.Equals("Hoje", StringComparison.OrdinalIgnoreCase);
                         var _naCompeticao = _em("Competicoes", "ChampionsLeague", "Libertadores", "SulAmericana", "CopaBrasil", "CopaDoMundo", "TabelaBrasileirao", "Tabela", "Nba");
                         var _noCadastro = !_naHoje && _em("Times", "Jogadores", "Treinadores", "Jogos", "Formacoes", "CriteriosNota");
-                        var _naFerramenta = _em("Simulador", "Transferencias", "Contratos", "MarcacaoVideo");
+                        var _naFerramenta = _em("Simulador", "Transferencias", "Contratos", "Infos", "MarcacaoVideo");
                         var _noAdmin = _em("Servicos", "TransfermarktLogs");
                     }
                     @* Só texto no nível de cima, e só o que se usa todo dia: o resto mora
@@ -206,6 +206,9 @@
                                 </a>
                                 <a class="dropdown-item" asp-controller="Contratos" asp-action="Index">
                                     <span class="gold-ico">📝</span> Contratos acabando
+                                </a>
+                                <a class="dropdown-item" asp-controller="Infos" asp-action="Index">
+                                    <span class="gold-ico">📌</span> Infos
                                 </a>
                                 @if (_layoutIsAdmin)
                                 {

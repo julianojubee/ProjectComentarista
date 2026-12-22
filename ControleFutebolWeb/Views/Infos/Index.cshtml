@@ -1,0 +1,249 @@
+@model ControleFutebolWeb.Models.ViewModels.InfosViewModel
+@using System.Text.RegularExpressions
+@using System.Web
+@using ControleFutebolWeb.Helpers
+@using ControleFutebolWeb.Models.ViewModels
+@using ControleFutebolWeb.Services
+@{
+    ViewData["Title"] = "Infos";
+
+    string Cor(string tipo) => tipo switch
+    {
+        "Sondagem" => "var(--purple)",
+        "Informação" => "var(--ok)",
+        "Curiosidade" => "var(--warn)",
+        "Demissão" => "var(--bad)",
+        InfosHelper.DoJogo => "var(--info)",
+        _ => "var(--text-dim)"
+    };
+
+    string Plural(int n, string s) => $"{n} {s}{(n == 1 ? "" : "s")}";
+
+    // "@Nome" vira link para o perfil: numa passada só e com os nomes mais longos
+    // primeiro, para "@João Silva" não ser cortado no meio por um "@João".
+    string Formatar(string texto, List<JogadorMencaoViewModel> mencoes)
+    {
+        var html = HttpUtility.HtmlEncode(texto);
+        if (mencoes.Count == 0) return html;
+        var ids = mencoes.GroupBy(m => HttpUtility.HtmlEncode(m.Nome)).ToDictionary(g => g.Key, g => g.First().Id);
+        var nomes = string.Join("|", ids.Keys.OrderByDescending(n => n.Length).Select(Regex.Escape));
+        return Regex.Replace(html, $"@({nomes})", m =>
+            $"<a class=\"obs-mencao\" href=\"/Jogadores/Estatisticas/{ids[m.Groups[1].Value]}\">{m.Value}</a>");
+    }
+
+    // Com muitas competições, só as principais e as marcadas viram botão; o resto fica na lista.
+    var ligasEmBotao = Model.OpcoesLiga.Count <= 20
+        ? Model.OpcoesLiga
+        : Model.OpcoesLiga.Where(l => l.Destaque || Model.Ligas.Contains(l.Id)).ToList();
+    var outrasLigas = Model.OpcoesLiga.Except(ligasEmBotao).ToList();
+
+    var resumo = string.Join(", ", new[]
+    {
+        Model.QtdFavoritos > 0 ? Plural(Model.QtdFavoritos, "favorito") + " na frente" : "",
+        Model.QtdFiltro > 0 ? Plural(Model.QtdFiltro, "time") + " do filtro" : ""
+    }.Where(s => s != ""));
+}
+
+<link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/mencao-jogador.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/infos.css" asp-append-version="true" />
+
+<script>
+    // Sem filtro na URL, volta para o último que a pessoa usou.
+    (function () {
+        try {
+            if (location.search) localStorage.setItem('infos-filtro', location.search);
+            else {
+                var ultimo = localStorage.getItem('infos-filtro');
+                if (ultimo) location.replace(location.pathname + ultimo);
+            }
+        } catch (e) { }
+    })();
+</script>
+
+<div class="inf">
+    <div class="inf-cab theme-dark-zone">
+        <div>
+            <h1>Infos</h1>
+            <p>As @InfosService.PorTime observações mais recentes de cada clube, de dentro e de fora dos jogos</p>
+        </div>
+        <button type="button" class="inf-ouro" data-nova="">Nova observação</button>
+    </div>
+
+    <form asp-action="Index" method="get" class="inf-filtros" id="inf-filtros" role="search">
+        <input type="hidden" name="ordem" value="@Model.Ordem" />
+        <div class="inf-linha" role="group" aria-label="Região">
+            <b>Região</b>
+            <div class="inf-chips">
+                <label class="inf-chip"><input type="radio" name="regiao" value="" checked="@(Model.Regiao == null)" /><span>Todas</span></label>
+                @foreach (var r in Model.OpcoesRegiao)
+                {
+                    <label class="inf-chip"><input type="radio" name="regiao" value="@r" checked="@(Model.Regiao == r)" /><span>@r</span></label>
+                }
+            </div>
+        </div>
+        <div class="inf-linha" role="group" aria-label="Competições">
+            <b>Competições</b>
+            <div class="inf-chips">
+                @foreach (var l in ligasEmBotao)
+                {
+                    <label class="inf-chip"><input type="checkbox" name="ligas" value="@l.Id" checked="@Model.Ligas.Contains(l.Id)" /><span>@l.Nome</span></label>
+                }
+                @if (outrasLigas.Count > 0)
+                {
+                    <select class="inf-select" data-buscavel="Buscar competição…" data-adiciona="ligas" aria-label="Incluir competição">
+                        <option value="">@(ligasEmBotao.Count > 0 ? "Outra competição" : "Escolher competição")</option>
+                        @foreach (var l in outrasLigas)
+                        {
+                            <option value="@l.Id">@l.Nome</option>
+                        }
+                    </select>
+                }
+            </div>
+        </div>
+        <div class="inf-linha" role="group" aria-label="Times">
+            <b>Times</b>
+            <div class="inf-chips">
+                @foreach (var t in Model.TimesEscolhidos)
+                {
+                    <label class="inf-chip" title="Tirar do filtro"><input type="checkbox" name="times" value="@t.Id" checked /><span>@t.Nome ×</span></label>
+                }
+                <select class="inf-select" data-buscavel="Buscar time…" data-adiciona="times" aria-label="Incluir time">
+                    <option value="">@(Model.TimesEscolhidos.Count > 0 ? "Mais um time" : "Escolher time")</option>
+                    @foreach (var t in Model.OpcoesTime)
+                    {
+                        <option value="@t.Id">@t.Nome</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="inf-linha" role="group" aria-label="Tipos de observação">
+            <b>Mostrar</b>
+            <div class="inf-chips">
+                @foreach (var tipo in InfosHelper.Tipos)
+                {
+                    <label class="inf-chip inf-tipo" style="--c:@Cor(tipo)"><input type="checkbox" name="tipos" value="@tipo" checked="@Model.Tipos.Contains(tipo)" /><span>@tipo</span></label>
+                }
+                <button type="button" class="inf-link" id="inf-limpar">Limpar filtros</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="inf-corpo">
+        <div class="inf-barra">
+            <h2>Times</h2>
+            <span>@resumo</span>
+            <label>
+                Ordem
+                <select class="inf-select" id="inf-ordem">
+                    <option value="recentes" selected="@(Model.Ordem == "recentes")">Mais recentes</option>
+                    <option value="nome" selected="@(Model.Ordem == "nome")">Nome do time</option>
+                </select>
+            </label>
+            <div class="inf-seg" role="group" aria-label="Disposição">
+                <button type="button" data-modo="grade" aria-pressed="true">Grade</button>
+                <button type="button" data-modo="linha" aria-pressed="false">Uma linha</button>
+            </div>
+        </div>
+
+        @if (Model.Times.Count > 0)
+        {
+            <div class="inf-times" id="inf-times">
+                @foreach (var t in Model.Times)
+                {
+                    <article class="inf-time @(t.Favorito ? "favorito" : "")">
+                        <header>
+                            @if (!string.IsNullOrEmpty(t.EscudoUrl))
+                            {
+                                <img src="@Url.FotoSrc(t.EscudoUrl)" alt="" loading="lazy" width="32" height="32" />
+                            }
+                            <div>
+                                <h3><a asp-controller="Times" asp-action="Details" asp-route-id="@t.Id">@t.Nome</a></h3>
+                                <small title="@t.Ligas">@t.Ligas</small>
+                            </div>
+                            <button type="button" class="inf-estrela" data-favorito="@t.Id" aria-pressed="@(t.Favorito ? "true" : "false")"
+                                    aria-label="Favorito: @t.Nome" title="@(t.Favorito ? "Tirar dos favoritos" : "Marcar como favorito (aparece sempre na frente)")">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+                            </button>
+                        </header>
+                        @if (t.Observacoes.Count == 0)
+                        {
+                            <p class="inf-vazio">@(t.Total == 0 ? "Nenhuma observação ainda." : "Nenhuma observação dos tipos marcados.")</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var o in t.Observacoes)
+                                {
+                                    <li style="--c:@Cor(o.Tipo)">
+                                        <div class="inf-meta"><b>@o.Tipo</b><span>@(o.Data == DateTime.MinValue ? "" : DateHelper.FormatarData(o.Data))</span></div>
+                                        @if (o.JogoId.HasValue)
+                                        {
+                                            <a class="inf-titulo" asp-controller="Jogos" asp-action="Analisar" asp-route-id="@o.JogoId" title="Ver análise do jogo">@o.Titulo</a>
+                                        }
+                                        else
+                                        {
+                                            <div class="inf-titulo">@Html.Raw(Formatar(o.Titulo, o.Mencoes))</div>
+                                        }
+                                        <div class="inf-texto">@Html.Raw(Formatar(o.Texto, o.Mencoes))</div>
+                                        <button type="button" class="inf-link inf-mais" aria-expanded="false" hidden>Ler tudo</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <footer>
+                            <button type="button" class="inf-link" data-nova="@t.Id">Incluir observação</button>
+                            <a class="inf-link" asp-controller="AnotacoesTime" asp-action="Index" asp-route-timeId="@t.Id">Ver todas (@t.Total)</a>
+                        </footer>
+                    </article>
+                }
+            </div>
+        }
+        @if (Model.QtdFiltro > InfosService.MaximoTimes)
+        {
+            <p class="inf-aviso">Mostrando @InfosService.MaximoTimes dos @Model.QtdFiltro times do filtro. Escolha uma competição ou os times para ver os outros.</p>
+        }
+        else if (!Model.TemFiltro)
+        {
+            <p class="inf-aviso">Escolha uma região, uma competição ou um time para ver mais clubes. Os marcados com a estrela aparecem sempre.</p>
+        }
+    </div>
+</div>
+
+<div class="offcanvas offcanvas-end inf-painel" tabindex="-1" id="inf-painel" aria-labelledby="inf-painel-titulo">
+    <div class="offcanvas-header">
+        <h2 id="inf-painel-titulo">Nova observação</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+    </div>
+    <form class="offcanvas-body" id="inf-form" novalidate>
+        <label for="inf-time">Time</label>
+        <select id="inf-time" name="TimeId" class="inf-select" data-buscavel="Buscar time…">
+            <option value="">Escolher time</option>
+            @foreach (var t in Model.TodosTimes)
+            {
+                <option value="@t.Id">@t.Nome</option>
+            }
+        </select>
+        <label for="inf-titulo">Título</label>
+        <input type="text" id="inf-titulo" name="Titulo" placeholder="Interesse em atacante" autocomplete="off" />
+        <label for="inf-categoria">Categoria</label>
+        <select id="inf-categoria" name="Categoria" class="inf-select">
+            <option value="">Sem categoria</option>
+            <option>Sondagem</option>
+            <option>Informação</option>
+            <option>Curiosidade</option>
+            <option>Demissão</option>
+        </select>
+        <label for="inf-conteudo">Conteúdo</label>
+        <textarea id="inf-conteudo" name="Conteudo" placeholder="Escreva a observação"></textarea>
+        <p class="inf-dica">Digite <kbd>@@</kbd> para mencionar um jogador do elenco. A observação também aparece no perfil dele.</p>
+        <p class="inf-msg" id="inf-msg" role="status"></p>
+        <button type="submit" class="inf-ouro">Salvar observação</button>
+        <button type="submit" class="inf-sec" data-outra>Salvar e incluir outra</button>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/mencao-jogador.js" asp-append-version="true"></script>
+    <script src="~/js/infos.js" asp-append-version="true"></script>
+}

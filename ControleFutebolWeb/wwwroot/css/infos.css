@@ -1,0 +1,110 @@
+/* Tela /Infos: clubes lado a lado com as últimas observações. */
+
+.inf, .inf-painel { font-family: 'Barlow', Arial, sans-serif; color: var(--text); }
+.inf { margin: 0 -12px; background: var(--p-0); border-radius: 14px; }
+.inf *, .inf-painel * { box-sizing: border-box; }
+.inf :is(h1, h2, h3), .inf-painel h2 { font-family: 'Barlow Condensed', Arial, sans-serif; margin: 0; line-height: 1.1; color: var(--text-strong); }
+.inf :is(a, button, select):focus-visible, .inf-painel :is(input, button, select, textarea):focus-visible,
+.inf-chip input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.inf-cab {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px;
+    padding: 1.6rem 2rem; border-left: 4px solid var(--gold); border-radius: 14px 14px 0 0;
+    background: linear-gradient(135deg, #0a0f1a 0%, #111827 55%, #0a0f1a 100%);
+}
+.inf-cab h1 { font-size: 2.1rem; font-weight: 800; }
+.inf-cab p { margin: 5px 0 0; color: rgba(255,255,255,.76); font-size: .95rem; }
+
+.inf-ouro { background: var(--gold); color: #141414; border: 0; border-radius: 8px; font-weight: 700; min-height: 42px; padding: 0 18px; font-family: inherit; }
+.inf-ouro:hover { background: #e2b532; }
+.inf-sec { background: var(--p-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600; min-height: 42px; }
+.inf-sec:hover { background: var(--p-4); }
+:is(.inf-ouro, .inf-sec):disabled { opacity: .6; }
+.inf .inf-link { background: none; border: 0; padding: 4px 6px; color: var(--gold-ink); font-weight: 600; font-size: .86rem; text-decoration: none; font-family: inherit; }
+.inf .inf-link:hover { text-decoration: underline; }
+
+/* ── Filtros ─────────────────────────────────── */
+.inf-filtros { display: grid; gap: 12px; padding: 16px 2rem; background: var(--p-1); border-bottom: 1px solid var(--line); }
+.inf-linha { display: flex; align-items: flex-start; gap: 8px 12px; }
+.inf-linha > b { flex: 0 0 92px; font-size: .86rem; font-weight: 600; color: var(--text-muted); line-height: 34px; }
+.inf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.inf-chip { position: relative; margin: 0; cursor: pointer; }
+.inf-chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.inf-chip span {
+    display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 99px;
+    border: 1px solid var(--line-strong); background: var(--p-2); color: var(--text-muted); font-size: .86rem; font-weight: 600;
+}
+.inf-chip:hover span { border-color: var(--text-dim); color: var(--text); }
+.inf-chip input:checked + span { background: var(--text-strong); border-color: var(--text-strong); color: var(--p-0); }
+.inf-tipo span::before, .inf-meta b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 7px; flex: none; }
+.inf-tipo input:not(:checked) + span { text-decoration: line-through; }
+.inf-select {
+    min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+    background: var(--p-2); color: var(--text); font-size: .88rem; font-family: inherit; max-width: 100%;
+}
+
+/* ── Times ───────────────────────────────────── */
+.inf-corpo { padding: 20px 2rem 2.5rem; }
+.inf-barra { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
+.inf-barra h2 { font-size: 1.5rem; font-weight: 800; }
+.inf-barra > span { flex: 1 1 190px; color: var(--text-dim); font-size: .92rem; }
+.inf-barra label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .86rem; color: var(--text-muted); }
+.inf-seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.inf-seg button { border: 0; background: var(--p-2); color: var(--text-muted); font-size: .86rem; font-weight: 600; min-height: 34px; padding: 0 14px; font-family: inherit; }
+.inf-seg button[aria-pressed=true] { background: var(--text-strong); color: var(--p-0); }
+
+.inf-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px; align-items: start; }
+.inf-times.linha { display: flex; overflow-x: auto; padding-bottom: 14px; scroll-snap-type: x proximity; }
+.inf-times.linha .inf-time { flex: 0 0 min(300px, 84vw); scroll-snap-align: start; }
+.inf-time { min-width: 0; background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.inf-time.favorito { border-color: var(--gold); }
+.inf-time header { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; background: var(--p-2); border-bottom: 1px solid var(--line); }
+.inf-time header img { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.inf-time header div { flex: 1; min-width: 0; }
+.inf-time h3 { font-size: 1.25rem; font-weight: 700; }
+.inf-time h3 a { color: inherit; text-decoration: none; }
+.inf-time h3 a:hover { color: var(--gold-ink); }
+.inf-time small { display: block; color: var(--text-dim); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inf-estrela { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-dim); }
+.inf-estrela:hover { background: var(--p-4); }
+.inf-estrela[aria-pressed=true] { color: var(--gold); }
+.inf-estrela[aria-pressed=true] svg { fill: currentColor; }
+
+.inf-time ul { list-style: none; margin: 0; padding: 0; }
+.inf-time li { padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.inf-meta { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; color: var(--text-dim); }
+.inf-meta b { display: flex; align-items: center; color: var(--c); font-weight: 600; }
+.inf .inf-titulo { display: block; margin-top: 2px; font-weight: 600; line-height: 1.35; color: var(--text-strong); text-decoration: none; overflow-wrap: anywhere; }
+.inf a.inf-titulo:hover { color: var(--gold-ink); }
+.inf-texto { font-size: .92rem; line-height: 1.45; color: var(--text-muted); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.inf-texto.aberto { display: block; }
+.inf .inf-mais { padding: 2px 0 0; font-size: .82rem; }
+.inf-time footer { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; }
+.inf-vazio { margin: 0; padding: 18px 14px; color: var(--text-dim); font-size: .92rem; border-bottom: 1px solid var(--line); }
+.inf-aviso { margin: 16px 0 0; padding: 22px 18px; text-align: center; color: var(--text-muted); border: 1px dashed var(--line-strong); border-radius: 12px; }
+
+/* ── Painel de nova observação ───────────────── */
+.inf-painel { background: var(--p-1); }
+.inf-painel .offcanvas-header { background: var(--p-0); border-bottom: 1px solid var(--line); }
+.inf-painel h2 { font-size: 1.45rem; font-weight: 700; }
+.inf-painel form { display: flex; flex-direction: column; }
+.inf-painel label { font-size: .86rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.inf-painel :is(input[type=text]:not(.sb-busca), textarea, .inf-select) {
+    width: 100%; min-height: 42px; margin-bottom: 14px; padding: 8px 12px; border: 1px solid var(--line-strong);
+    border-radius: 8px; background: var(--p-0); color: var(--text-strong); font-size: 1rem; font-family: inherit;
+}
+/* !important: o select-buscavel trava a largura inline, e ela passava da tela no celular. */
+.inf-painel .sb-wrap { min-width: 0 !important; }
+.inf-painel .sb-panel { top: calc(100% - 10px); max-width: none; }
+.inf-painel #inf-conteudo { min-height: 140px; flex: none; resize: vertical; }
+.inf-dica { font-size: .84rem; color: var(--text-dim); margin: 0 0 10px; }
+.inf-dica kbd { background: var(--p-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--text-strong); }
+.inf-msg { min-height: 1.4em; margin: 0 0 8px; font-size: .9rem; font-weight: 600; color: var(--ok); }
+.inf-msg.erro { color: var(--bad); }
+.inf-painel form > button { flex: none; margin-bottom: 10px; }
+
+@media (max-width: 640px) {
+    .inf-cab, .inf-filtros, .inf-corpo { padding-left: 1.1rem; padding-right: 1.1rem; }
+    .inf-linha { flex-direction: column; gap: 4px; }
+    .inf-linha > b { flex: none; line-height: 1.4; }
+}

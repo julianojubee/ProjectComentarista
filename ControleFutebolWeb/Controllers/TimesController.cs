@@ -1561,7 +1561,25 @@ namespace ControleFutebolWeb.Controllers
                 return Json(new { erro = "Time não encontrado ou sem IdApi configurado." });
 
             var service = HttpContext.RequestServices.GetRequiredService<ControleFutebolWeb.Services.ApiFootballService>();
-            var stats = await service.BuscarEstatisticasTimeAsync(time.IdApi, leagueId, season);
+            ControleFutebolWeb.Services.AfTeamSeasonStats? stats;
+            string? recusa;
+            try
+            {
+                (stats, recusa) = await service.BuscarEstatisticasTimeAsync(time.IdApi, leagueId, season, HttpContext.RequestAborted);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                _logger.LogWarning(ex, "[EstatisticasApi] Falha na api-football (time {Time}, liga {Liga}, {Temporada})", timeId, leagueId, season);
+                return Json(new { erro = "A API-Football não respondeu agora. Tente de novo em alguns instantes." });
+            }
+
+            if (recusa != null)
+                return Json(new
+                {
+                    erro = recusa.Contains("limit", StringComparison.OrdinalIgnoreCase)
+                        ? "O limite de consultas da API-Football foi atingido. Tente de novo mais tarde."
+                        : "A API-Football recusou a consulta. Confira a competição e a temporada e tente de novo."
+                });
             if (stats == null)
                 return Json(new { erro = "Nenhuma estatística encontrada para este time/liga/temporada." });
 

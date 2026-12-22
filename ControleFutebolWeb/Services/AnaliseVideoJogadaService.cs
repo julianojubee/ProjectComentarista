@@ -41,7 +41,7 @@ namespace ControleFutebolWeb.Services
     {
         public const int MaxFrames = 24;
         private const int MaxPassos = 16;
-        private const string Modelo = "claude-opus-5-5";
+        private const string Modelo = "claude-opus-5-6";
 
         private readonly IConfiguration _config;
         private readonly ILogger<AnaliseVideoJogadaService> _log;
@@ -188,13 +188,16 @@ namespace ControleFutebolWeb.Services
                 if (ev.TryPickContentBlockDelta(out var delta) && delta.Delta.TryPickText(out var t))
                     texto.Append(t.Text);
                 else if (ev.TryPickDelta(out var md) && md.Delta.StopReason is { } sr)
-                    parada = sr.ToString();
+                    parada = sr.Raw();
             }
 
             if (parada != null && parada.Contains("refusal", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("A IA se recusou a analisar este vídeo.");
             if (parada != null && parada.Contains("max_tokens", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("A análise ficou longa demais; tente um trecho menor do vídeo.");
+            // O Opus 5.6 pode encerrar com HTTP 200 sem cumprir o esquema: o JSON vem cortado.
+            if (parada != null && parada.Contains("schema_enforcement_failed", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("A IA não conseguiu montar a jogada neste formato; tente de novo.");
 
             return Interpretar(texto.ToString(), jogadores);
         }

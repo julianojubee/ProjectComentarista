@@ -1,5 +1,6 @@
 using System.Globalization;
 using ControleFutebolWeb.Data;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
@@ -51,8 +52,8 @@ namespace ControleFutebolWeb.Controllers
             _desempenho = desempenho;
         }
 
-        // GET: /Contratos?ligaId=1&timeId=2&prazo=6meses&vinculo=contrato&notaMin=7&jogosMin=10&ordem=desempenho_desc&pagina=1
-        public async Task<IActionResult> Index(int? ligaId, int? timeId, string? prazo, string? vinculo,
+        // GET: /Contratos?regiao=Europa&ligaId=1&timeId=2&prazo=6meses&vinculo=contrato&notaMin=7&jogosMin=10&ordem=desempenho_desc&pagina=1
+        public async Task<IActionResult> Index(string? regiao, int? ligaId, int? timeId, string? prazo, string? vinculo,
             double? notaMin, int? jogosMin, string? ordem, int pagina = 1)
         {
             var fusoBrasil = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
@@ -69,7 +70,7 @@ namespace ControleFutebolWeb.Controllers
             var query = _context.Jogadores.AsNoTracking()
                 .Where(j => j.ContratoAte != null && !j.Aposentado);
 
-            // Combos: só ligas e times que têm algum contrato conhecido.
+            // Combos: só regiões, ligas e times que têm algum contrato conhecido.
             var times = await _context.Times.AsNoTracking()
                 .Where(t => query.Any(j => j.TimeId == t.Id))
                 .OrderBy(t => t.Nome)
@@ -81,10 +82,24 @@ namespace ControleFutebolWeb.Controllers
             var ligas = await _context.Competicoes.AsNoTracking()
                 .Where(c => idsLigas.Contains(c.Id))
                 .OrderByDescending(c => c.TopTier).ThenBy(c => c.Nome)
-                .Select(c => new { c.Id, c.Nome })
+                .Select(c => new { c.Id, c.Nome, c.Regiao })
                 .ToListAsync();
 
-            if (ligaId.HasValue && !idsLigas.Contains(ligaId.Value)) ligaId = null;
+            // Mesmos blocos da tela de Competições (Brasil, América do Sul, Europa...).
+            var regioes = ligas.Select(l => RegiaoCompeticaoHelper.Bloco(l.Regiao)).Distinct()
+                .OrderBy(RegiaoCompeticaoHelper.OrdemBloco).ThenBy(r => r)
+                .ToList();
+            if (regiao == null || !regioes.Contains(regiao)) regiao = null;
+            if (regiao != null)
+            {
+                ligas = ligas.Where(l => RegiaoCompeticaoHelper.Bloco(l.Regiao) == regiao).ToList();
+                var daRegiao = ligas.SelectMany(l => timesPorLiga[l.Id]).ToHashSet();
+                times = times.Where(t => daRegiao.Contains(t.Id)).ToList();
+                query = query.Where(j => daRegiao.Contains(j.TimeId));
+            }
+
+            // Trocou de região com uma liga de outra escolhida: vale a região.
+            if (ligaId.HasValue && ligas.All(l => l.Id != ligaId)) ligaId = null;
             if (ligaId.HasValue)
             {
                 var daLiga = timesPorLiga[ligaId.Value];
@@ -181,6 +196,7 @@ namespace ControleFutebolWeb.Controllers
                 Itens = itens,
                 Desempenhos = desempenhos,
                 Hoje = hoje,
+                Regiao = regiao,
                 LigaId = ligaId,
                 TimeId = timeId,
                 Prazo = prazo,
@@ -188,6 +204,7 @@ namespace ControleFutebolWeb.Controllers
                 NotaMin = notaMin,
                 JogosMin = jogosMin,
                 Ordem = ordem,
+                Regioes = new SelectList(regioes, regiao),
                 Ligas = new SelectList(ligas, "Id", "Nome", ligaId),
                 Times = new SelectList(times, "Id", "Nome", timeId),
                 Prazos = new SelectList(Prazos, "Key", "Value", prazo),
