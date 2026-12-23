@@ -73,7 +73,8 @@ def ler_elenco(id_equipe):
     for secao, conteudo in zip(partes[1::2], partes[2::2]):
         secao = texto(secao)
         if secao not in POSICOES:
-            raise SystemExit(f"Seção de elenco desconhecida no ogol: {secao!r} (equipe {id_equipe})")
+            print(f"   aviso: seção de elenco desconhecida no ogol: {secao!r} (equipe {id_equipe}); entra sem posição",
+                  file=sys.stderr)
         for staff in re.split(r'<div class="staff">', conteudo)[1:]:
             m = re.search(r'href="/jogador/[^/"]+/(\d+)[^"]*">(.*?)</a>', staff, re.S)
             if not m or m.group(1) in vistas:
@@ -88,7 +89,7 @@ def ler_elenco(id_equipe):
             jogadoras.append({
                 "id": m.group(1),
                 "nome": texto(m.group(2)),
-                "posicao": POSICOES[secao],
+                "posicao": POSICOES.get(secao, ""),
                 "numero": int(num.group(1)) if num else None,
                 "foto": foto_url,
                 "pais": html.unescape(pais.group(1)) if pais else None,
@@ -100,8 +101,9 @@ def s(v):
     return "null" if v is None else "'" + str(v).replace("'", "''") + "'"
 
 
-def main():
-    linhas = []
+def ler_elencos():
+    """[(nome do time na base, jogadoras)] de todos os times."""
+    elencos = []
     for n, (id_equipe, time_nome) in enumerate(sorted(sync.TIMES.items(), key=lambda kv: kv[1])):
         if n:
             time.sleep(1.5)
@@ -109,13 +111,24 @@ def main():
         print(f"-- {time_nome}: {len(elenco)} jogadoras", file=sys.stderr)
         if not elenco:
             raise SystemExit(f"{time_nome}: o ogol não trouxe elenco (bloqueio ou mudança de formato).")
+        elencos.append((time_nome, elenco))
+    return elencos
+
+
+def gravar(elencos):
+    """Escreve o SQL. Também usado por copinha-masculina-jogadores-ogol.py."""
+    linhas = []
+    for time_nome, elenco in elencos:
         for j in elenco:
             linhas.append(
                 f"    ({s(time_nome)}, {s(j['nome'])}, {s(j['posicao'])}, "
                 f"{'null::int' if j['numero'] is None else j['numero']}, {s(j['pais'])}, {s(j['foto'])}, "
-                f"{s('Importada do ogol (id ' + j['id'] + ')')})")
+                f"{s(sync.OBS + j['id'] + ')')})")
 
-    print(f"-- ogol: elencos 2026 dos {len(sync.TIMES)} times da Copinha Feminina, {len(linhas)} jogadoras")
+    if not linhas:
+        raise SystemExit("O ogol não trouxe elenco nenhum (bloqueio ou mudança de formato).")
+
+    print(f"-- ogol: elencos dos {len(sync.TIMES)} times da {sync.COMPETICAO}, {len(linhas)} atletas")
     print("begin;")
     print("create temp table og_jog on commit drop as select * from (values")
     print(",\n".join(linhas))
@@ -158,12 +171,12 @@ select t.nome as time, count(*) as jogadoras,
        count(*) filter (where j.fotourl is not null) as com_foto,
        count(*) filter (where j.nacionalidadeid is null) as sem_nacionalidade
 from jogadores j join times t on t.id = j.timeid
-where j.observacoes like 'Importada do ogol (id %'
+where j.observacoes like '__OBS__%'
 group by t.nome order by t.nome;
 
-commit;""")
+commit;""".replace("__OBS__", sync.OBS))
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    main()
+    gravar(ler_elencos())

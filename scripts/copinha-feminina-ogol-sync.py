@@ -47,6 +47,8 @@ import urllib.request
 EDICAO = "225399"
 COMPETICAO = "Copinha Feminina"
 TEMPORADA = 2026
+# Chave da jogadora na base (jogadores.observacoes): este prefixo + id no ogol + ")"
+OBS = "Importada do ogol (id "
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 FUSO = dt.timezone(dt.timedelta(hours=-3))  # o ogol publica em horário de Brasília
@@ -452,14 +454,14 @@ where j.linkdetalhes = o.link and o.pc is not null
         print("\n-- 4. Lances (gols, cartões, assistências) dos jogos lidos agora")
         print("create temp table og_lance on commit drop as select * from (values")
         print(",\n".join(
-            f"    ({s(link)}, {'true' if lado else 'false'}, {s('Importada do ogol (id ' + og + ')')}, "
+            f"    ({s(link)}, {'true' if lado else 'false'}, {s(OBS + og + ')')}, "
             f"{s(nome)}, {s(tipo)}, {minuto})"
             for link, lado, og, nome, tipo, minuto in lances) if lances else
             "    (null::text, null::boolean, null::text, null::text, null::text, null::int)")
         print(") as v(link, lado_casa, obs, nome, tipo, minuto)" + (";" if lances else " where false;"))
         print("create temp table og_esc on commit drop as select * from (values")
         print(",\n".join(
-            f"    ({s(link)}, {'true' if lado else 'false'}, {s('Importada do ogol (id ' + og + ')')}, "
+            f"    ({s(link)}, {'true' if lado else 'false'}, {s(OBS + og + ')')}, "
             f"{s(nome)}, {n(camisa)}, {'true' if titular else 'false'}, {s(pos)})"
             for link, lado, og, nome, camisa, titular, pos in escalacoes) if escalacoes else
             "    (null::text, null::boolean, null::text, null::text, null::int, null::boolean, null::text)")
