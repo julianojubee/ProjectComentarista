@@ -32,6 +32,7 @@ namespace ControleFutebolWeb.Helpers
             ["espanha"] = "Espanha",
             ["inglaterra"] = "Inglaterra",
             ["asia"] = "Ásia",
+            ["eua"] = "Estados Unidos",
         };
 
         // Nome normalizado → bloco onde a competição aparece na lista
@@ -78,7 +79,8 @@ namespace ControleFutebolWeb.Helpers
             if (string.IsNullOrWhiteSpace(regiao)) return "";
             var limpo = regiao.Trim();
             if (_nomes.TryGetValue(SemAcento(limpo).ToLowerInvariant(), out var nome)) return nome;
-            return CountryHelper.TraduzirOuNull(limpo) ?? limpo;
+            // A api-football escreve país composto com hífen ("South-Africa").
+            return CountryHelper.TraduzirOuNull(limpo) ?? CountryHelper.TraduzirOuNull(limpo.Replace('-', ' ')) ?? limpo;
         }
 
         /// <summary>Bloco da lista para a região; sem mapeamento, a própria região (ou "Outras").</summary>

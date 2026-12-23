@@ -1,0 +1,86 @@
+@model ControleFutebolWeb.Models.ViewModels.FutebolPeloMundoViewModel
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versao
+@{
+    ViewData["Title"] = "Futebol pelo mundo";
+
+    var comCompeticao = Model.Paises.Count(p => p.Value.Competicoes > 0);
+    // c = competições na base, j = jogadores, h = sede ou título de seleção
+    var paises = Model.Paises.ToDictionary(p => p.Key,
+        p => new { c = p.Value.Competicoes, j = p.Value.Jogadores, h = p.Value.Historico });
+}
+@section Styles {
+    <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/futebol-pelo-mundo.css" asp-append-version="true" />
+}
+
+<div class="fpm" id="fpm"
+     data-mapa="@Versao.AddFileVersionToPath(Context.Request.PathBase, "/data/mapa-mundi.json")"
+     data-pais="@Url.Action("Pais", "FutebolPeloMundo", new { id = "" })"
+     data-imagem="@Url.Action("Imagem", "MediaProxy")">
+    <header class="fpm-cab">
+        <h1>Futebol pelo mundo</h1>
+        <p>Passe o mouse ou toque em um país para ver competições, sedes, títulos e os melhores jogadores.</p>
+    </header>
+
+    <div class="fpm-barra">
+        <div class="fpm-vistas" role="group" aria-label="Aproximar uma região">
+            <button type="button" data-vista="mundo" aria-pressed="true">Mundo</button>
+            <button type="button" data-vista="sul" aria-pressed="false">América do Sul</button>
+            <button type="button" data-vista="norte" aria-pressed="false">América do Norte</button>
+            <button type="button" data-vista="europa" aria-pressed="false">Europa</button>
+            <button type="button" data-vista="africa" aria-pressed="false">África</button>
+            <button type="button" data-vista="asia" aria-pressed="false">Ásia</button>
+            <button type="button" data-vista="oceania" aria-pressed="false">Oceania</button>
+        </div>
+        <label class="fpm-ir">
+            <span>Ir para</span>
+            <select id="fpm-ir"><option value="">Escolha um país</option></select>
+        </label>
+    </div>
+
+    <div class="fpm-mapa" id="fpm-mapa">
+        <p class="fpm-espera" id="fpm-espera">Carregando o mapa…</p>
+        <div class="fpm-zoom">
+            <button type="button" data-zoom="0.6" aria-label="Aproximar">+</button>
+            <button type="button" data-zoom="1.6667" aria-label="Afastar">−</button>
+        </div>
+    </div>
+
+    <div class="fpm-pe">
+        <ul class="fpm-legenda" aria-label="Legenda">
+            <li><i class="fpm-n2"></i>Com competição na base (@comCompeticao)</li>
+            <li><i class="fpm-n1"></i>Só jogadores ou história</li>
+            <li><i class="fpm-n0"></i>Sem dados</li>
+        </ul>
+        @if (Model.Internacionais.Count > 0)
+        {
+            <div class="fpm-inter">
+                <h2>Torneios entre países</h2>
+                <p>
+                    @foreach (var c in Model.Internacionais)
+                    {
+                        <a href="@CompeticaoRotaHelper.Url(Url, c.Id)">@c.Nome</a>
+                    }
+                </p>
+            </div>
+        }
+        <p class="fpm-fonte">Mapa: Natural Earth. Sedes e títulos de seleções: lista conferida em dezembro de 2026.</p>
+    </div>
+</div>
+
+<div class="fpm-popup" id="fpm-popup" role="dialog" aria-labelledby="fpm-nome" tabindex="-1" hidden>
+    <header>
+        <img id="fpm-bandeira" alt="" width="32" height="24" />
+        <div>
+            <h2 id="fpm-nome"></h2>
+            <small id="fpm-resumo"></small>
+        </div>
+        <button type="button" id="fpm-fechar" aria-label="Fechar">×</button>
+    </header>
+    <div id="fpm-corpo" aria-live="polite"></div>
+</div>
+
+@section Scripts {
+    <script type="application/json" id="fpm-dados">@Json.Serialize(paises)</script>
+    <script src="~/js/futebol-pelo-mundo.js" asp-append-version="true"></script>
+}

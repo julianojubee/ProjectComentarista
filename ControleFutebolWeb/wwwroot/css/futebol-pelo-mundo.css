@@ -1,0 +1,119 @@
+/* Tela /FutebolPeloMundo: mapa-múndi com um popup por país. */
+
+.fpm, .fpm-popup {
+    font-family: 'Barlow', Arial, sans-serif; color: var(--text);
+    --n0: var(--p-4);
+    --n1: color-mix(in srgb, var(--gold) 34%, var(--p-4));
+    --n2: var(--gold);
+}
+.fpm { margin: 0 -12px; background: var(--p-0); border-radius: 14px; }
+.fpm :is(h1, h2), .fpm-popup :is(h2, h3) { font-family: 'Barlow Condensed', Arial, sans-serif; margin: 0; line-height: 1.1; color: var(--text-strong); }
+.fpm :is(a, button, select):focus-visible, .fpm-popup :is(a, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.fpm-cab {
+    padding: 1.6rem 2rem; border-left: 4px solid var(--gold); border-radius: 14px 14px 0 0;
+    background: linear-gradient(135deg, #0a0f1a 0%, #111827 55%, #0a0f1a 100%);
+}
+.fpm .fpm-cab h1 { font-size: 2.1rem; font-weight: 800; color: #fff; }
+.fpm-cab p { margin: 5px 0 0; color: rgba(255,255,255,.76); font-size: .95rem; }
+
+/* ── Regiões e busca ─────────────────────────── */
+.fpm-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; padding: 14px 2rem; background: var(--p-1); border-bottom: 1px solid var(--line); }
+.fpm-vistas { display: flex; gap: 8px; flex-wrap: wrap; }
+.fpm-vistas button {
+    min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line-strong); white-space: nowrap;
+    background: var(--p-2); color: var(--text-muted); font: 600 .86rem 'Barlow', Arial, sans-serif;
+}
+.fpm-vistas button:hover { border-color: var(--text-dim); color: var(--text); }
+.fpm-vistas button[aria-pressed=true] { background: var(--text-strong); border-color: var(--text-strong); color: var(--p-0); }
+.fpm-ir { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .86rem; color: var(--text-muted); }
+.fpm-ir select { min-height: 36px; max-width: 220px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--p-2); color: var(--text); font: inherit; }
+
+/* ── Mapa ────────────────────────────────────── */
+.fpm-mapa { position: relative; aspect-ratio: 1000 / 450; max-height: 74vh; width: 100%; overflow: hidden; background: var(--p-alt-2); }
+[data-theme="dark"] .fpm-mapa { background: #0b1220; }
+.fpm-mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; user-select: none; }
+.fpm-mapa.perto svg { touch-action: none; cursor: grab; }
+.fpm-mapa.arrastando svg { cursor: grabbing; }
+.fpm-espera { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--text-muted); }
+
+.fpm-pais { cursor: pointer; outline: none; }
+.fpm-pais :is(path, .ponto) { fill: var(--n0); stroke: var(--p-0); stroke-width: .7px; vector-effect: non-scaling-stroke; transition: fill .18s; }
+.fpm-pais .alvo { fill: transparent; }
+.fpm-pais.n1 :is(path, .ponto) { fill: var(--n1); }
+.fpm-pais.n2 :is(path, .ponto) { fill: var(--n2); }
+.fpm-pais:is(:hover, .aberto) :is(path, .ponto) { fill: color-mix(in srgb, var(--n2) 55%, var(--text-strong)); }
+.fpm-pais:is(.aberto, :focus-visible) :is(path, .ponto) { stroke: var(--text-strong); stroke-width: 1.8px; }
+
+/* Pulso só nos países com competição: é onde o popup tem mais a mostrar. */
+.fpm-pulso { fill: none; stroke: var(--text-strong); stroke-width: 1.4px; vector-effect: non-scaling-stroke; pointer-events: none; transform-box: fill-box; transform-origin: center; opacity: 0; animation: fpm-pulso 3.2s ease-out infinite; }
+@keyframes fpm-pulso { 0% { transform: scale(.2); opacity: .75; } 60%, 100% { transform: scale(1); opacity: 0; } }
+
+/* Entrada: o mapa acende de oeste para leste. */
+.fpm-mapa.entrando .fpm-pais { animation: fpm-entra .5s ease-out backwards; }
+@keyframes fpm-entra { from { opacity: 0; } }
+
+.fpm-zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; z-index: 1; }
+.fpm-zoom button { width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--p-2); color: var(--text-strong); font-size: 1.3rem; line-height: 1; }
+.fpm-zoom button:hover { background: var(--p-4); }
+
+.fpm-pe { padding: 16px 2rem 1.6rem; display: grid; gap: 14px; }
+.fpm-legenda { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0; padding: 0; font-size: .88rem; color: var(--text-muted); }
+.fpm-legenda li { display: flex; align-items: center; gap: 8px; }
+.fpm-legenda i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line-strong); }
+.fpm-legenda .fpm-n0 { background: var(--n0); } .fpm-legenda .fpm-n1 { background: var(--n1); } .fpm-legenda .fpm-n2 { background: var(--n2); }
+.fpm-inter h2 { font-size: 1.25rem; font-weight: 700; }
+.fpm-inter p { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; }
+.fpm-inter a, .fpm-popup a { color: var(--gold-ink); font-weight: 600; text-decoration: none; }
+.fpm-inter a { padding: 4px 0; }
+.fpm-inter a:hover, .fpm-popup a:hover { text-decoration: underline; }
+.fpm-fonte { margin: 0; font-size: .8rem; color: var(--text-dim); }
+
+/* ── Popup ───────────────────────────────────── */
+.fpm-popup {
+    position: fixed; z-index: 1040; width: 350px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - 16px));
+    display: flex; flex-direction: column; overflow: hidden; background: var(--p-2); border: 1px solid var(--line-strong);
+    border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.28); animation: fpm-abre .16s ease-out;
+}
+.fpm-popup[hidden] { display: none; }
+.fpm-popup:focus { outline: none; }
+@keyframes fpm-abre { from { opacity: 0; transform: translateY(6px); } }
+.fpm-popup > header { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; background: var(--p-1); border-bottom: 1px solid var(--line); }
+.fpm-popup > header img { width: 32px; height: auto; border-radius: 3px; flex: none; }
+.fpm-popup > header div { flex: 1; min-width: 0; }
+.fpm-popup h2 { font-size: 1.4rem; font-weight: 700; }
+.fpm-popup small { color: var(--text-muted); font-size: .82rem; }
+#fpm-fechar { width: 40px; height: 40px; flex: none; border: 0; border-radius: 8px; background: none; color: var(--text-muted); font-size: 1.5rem; line-height: 1; }
+#fpm-fechar:hover { background: var(--p-4); }
+#fpm-corpo { overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 16px; display: grid; gap: 16px; font-size: .92rem; }
+.fpm-popup h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.fpm-popup :is(ul, ol) { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fpm-torneios span, .fpm-comps span { display: block; color: var(--text-muted); font-size: .88rem; }
+.fpm-torneios .fpm-titulo { color: var(--text); }
+.fpm-comps li, .fpm-jogadores li { display: flex; align-items: center; gap: 10px; }
+.fpm-comps li { align-items: flex-start; }
+.fpm-comps img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.fpm-jogadores img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; background: var(--p-3); }
+.fpm-jogadores div { flex: 1; min-width: 0; }
+.fpm-jogadores :is(a, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpm-jogadores li > b { font-size: 1.05rem; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.fpm-nota, .fpm-vazio { margin: 0; color: var(--text-muted); font-size: .84rem; }
+.fpm-comps + .fpm-nota { margin-top: 10px; }
+.fpm-vazio { font-size: .92rem; }
+
+@media (max-width: 700px) {
+    .fpm-cab, .fpm-pe { padding-left: 1.1rem; padding-right: 1.1rem; }
+    .fpm-barra { padding: 12px 1.1rem; }
+    .fpm-vistas { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1.1rem; padding: 2px 1.1rem; max-width: 100vw; scrollbar-width: none; }
+    .fpm-vistas button { min-height: 40px; flex: none; }
+    .fpm-ir { width: 100%; } .fpm-ir select { flex: 1; max-width: none; min-height: 42px; }
+    .fpm-mapa { aspect-ratio: 1 / 1; max-height: 62vh; scroll-margin-top: 8px; }
+    /* Folha presa embaixo: o país tocado continua visível em cima. */
+    .fpm-popup { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 54vh; border-radius: 16px 16px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fpm-pulso { animation: none; opacity: .5; transform: scale(.55); }
+    .fpm-mapa.entrando .fpm-pais, .fpm-popup { animation: none; }
+    .fpm-pais :is(path, .ponto) { transition: none; }
+}

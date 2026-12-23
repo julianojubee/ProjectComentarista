@@ -1,0 +1,96 @@
+@model ControleFutebolWeb.Models.ViewModels.PaisDetalheViewModel
+@{
+    Layout = null;
+    string Anos(int[] anos) => string.Join(", ", anos);
+}
+@if (Model.SemDados)
+{
+    <p class="fpm-vazio">Ainda não temos competições, jogadores nem sedes de grandes torneios deste país.</p>
+    return;
+}
+
+@if (Model.Torneios.Count > 0)
+{
+    <section>
+        <h3>Grandes torneios de seleções</h3>
+        <ul class="fpm-torneios">
+            @foreach (var t in Model.Torneios)
+            {
+                <li>
+                    <b>@t.Nome</b>
+                    @if (t.Titulos.Length > 0)
+                    {
+                        <span class="fpm-titulo">🏆 @t.Titulos.Length @(t.Titulos.Length == 1 ? "título" : "títulos"): @Anos(t.Titulos)</span>
+                    }
+                    @if (t.Sedes.Length > 0)
+                    {
+                        <span>Sediou em @Anos(t.Sedes)</span>
+                    }
+                    @if (t.Futuras.Length > 0)
+                    {
+                        <span>Vai sediar em @Anos(t.Futuras)</span>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Model.Competicoes.Count > 0)
+{
+    <section>
+        <h3>Competições</h3>
+        <ul class="fpm-comps">
+            @foreach (var c in Model.Competicoes)
+            {
+                <li>
+                    <img src="@(Url.FotoSrc(c.LogoUrl) ?? "/favicon.svg")" alt="" width="28" height="28" loading="lazy" onerror="this.style.visibility='hidden'" />
+                    <div>
+                        <a href="@CompeticaoRotaHelper.Url(Url, c.Id, temporada: c.TemporadaAtual)">@c.Nome</a> <small>@c.Temporada</small>
+                        @if (c.Campeao != null)
+                        {
+                            <span>🏆 @c.Campeao</span>
+                        }
+                        @if (c.ArtilheiroId != null && c.GolsArtilheiro > 1)
+                        {
+                            <span>Artilheiro: <a href="@Url.Action("Estatisticas", "Jogadores", new { id = c.ArtilheiroId })">@c.Artilheiro</a>, @c.GolsArtilheiro gols</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (Model.OutrasCompeticoes > 0)
+        {
+            <p class="fpm-nota"><a asp-controller="Competicoes" asp-action="Index">Mais @Model.OutrasCompeticoes na lista de competições</a></p>
+        }
+    </section>
+}
+
+@if (Model.Jogadores.Count > 0)
+{
+    <section>
+        <h3>Melhores jogadores</h3>
+        <ol class="fpm-jogadores">
+            @foreach (var j in Model.Jogadores)
+            {
+                <li>
+                    <img src="@(Url.FotoSrc(j.FotoUrl) ?? "/Images/placeholder-jogador.png")" alt="" width="36" height="36" loading="lazy"
+                         onerror="this.onerror=null;this.src='/Images/placeholder-jogador.png'" />
+                    <div>
+                        <a href="@Url.Action("Estatisticas", "Jogadores", new { id = j.Id })">@j.Nome</a>
+                        <small>@j.Time, @j.Jogos jogos@(j.Gols > 0 ? $", {j.Gols} {(j.Gols == 1 ? "gol" : "gols")}" : "")</small>
+                    </div>
+                    <b>@j.Nota.ToString("0.0")</b>
+                </li>
+            }
+        </ol>
+    </section>
+    <p class="fpm-nota">Nota média do sistema na temporada mais recente de cada um, com pelo menos 5 jogos.</p>
+}
+else if (Model.TotalJogadores > 0)
+{
+    <section>
+        <h3>Jogadores</h3>
+        <p class="fpm-nota">Nenhum com pelo menos 5 jogos avaliados na temporada.</p>
+    </section>
+}
