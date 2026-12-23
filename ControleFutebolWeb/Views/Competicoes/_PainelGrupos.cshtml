@@ -3,18 +3,11 @@
 
 @{
     // Nomes de grupo podem vir como só a letra ("A") ou já completos da API ("Group E") —
-    // normaliza para não duplicar "Grupo Grupo E" nem estourar o selo circular.
+    // o selo circular leva só o final; o título em português sai do RodadaHelper.
     string GrupoLetra(string? nome)
     {
         var partes = (nome ?? "?").Trim().Split(' ');
         return partes.Length > 0 ? partes[^1] : (nome ?? "?");
-    }
-    string GrupoTitulo(string? nome)
-    {
-        var n = (nome ?? "").Trim();
-        return n.StartsWith("Group", StringComparison.OrdinalIgnoreCase) || n.StartsWith("Grupo", StringComparison.OrdinalIgnoreCase)
-            ? n
-            : "Grupo " + n;
     }
 }
 
@@ -30,7 +23,7 @@ else
             <div class="cd-grupo-card">
                 <div class="cd-grupo-header">
                     <div class="cd-grupo-letra">@GrupoLetra(grupo.Nome)</div>
-                    <span class="cd-grupo-nome">@GrupoTitulo(grupo.Nome)</span>
+                    <span class="cd-grupo-nome">@ControleFutebolWeb.Helpers.RodadaHelper.RotuloGrupo(grupo.Nome)</span>
                 </div>
                 <div class="cd-grupo-cols">
                     <span>#</span><span></span><span class="left" style="text-align:left;">Time</span>

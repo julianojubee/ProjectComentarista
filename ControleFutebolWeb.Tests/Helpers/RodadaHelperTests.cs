@@ -46,6 +46,7 @@ namespace ControleFutebolWeb.Tests.Helpers
         [InlineData("A", "Grupo A")]
         [InlineData("Grupo B", "Grupo B")]
         [InlineData("Quarter-finals", "Quartas de final")]
+        [InlineData("Group 01", "Grupo 01")]
         public void RotuloGrupo(string nome, string esperado)
         {
             Assert.Equal(esperado, RodadaHelper.RotuloGrupo(nome));
