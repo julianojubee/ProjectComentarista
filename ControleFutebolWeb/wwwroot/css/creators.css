@@ -86,73 +86,7 @@ body { font-family: 'Barlow', Arial, sans-serif; }
 }
 .cr-vazio b { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.35rem; font-weight: 800; color: var(--text-strong); }
 
-/* ── Seleção da competição (/creators/selecao) ───────────────────────────── */
-/* Campo e elenco lado a lado, sem o vão que sobrava entre os dois */
-.cr-selecao-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(260px, 320px); gap: 22px; align-items: start; }
 .cr-campo-curto { min-width: 130px; }
-.cr-selecao-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: .92rem; font-weight: 600; color: var(--text-2); }
-.cr-selecao-status .cr-trocar { height: 32px; font-size: .82rem; }
-@media (max-width: 900px) { .cr-selecao-grid { grid-template-columns: 1fr; } .cr-campo-wrap { margin: 0 auto; } }
-
-/* Campo vertical (ataque no topo, goleiro na base): mesmas coordenadas da
-   formação cadastrada, como no campinho da análise. */
-.cr-campo-wrap { max-width: 520px; }
-.cr-campo {
-    position: relative; width: 100%; aspect-ratio: 2 / 3;
-    background: repeating-linear-gradient(0deg, #0e2b12 0 8.33%, #0c2610 8.33% 16.66%);
-    border: 1px solid #1e3a22; border-radius: 14px; overflow: hidden;
-}
-.cr-linha-meio { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,.18); }
-.cr-circulo { position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; transform: translate(-50%,-50%); }
-.cr-area-sup, .cr-area-inf { position: absolute; left: 20%; right: 20%; height: 13%; border: 1px solid rgba(255,255,255,.16); }
-.cr-area-sup { top: -1px; border-top: none; }
-.cr-area-inf { bottom: -1px; border-bottom: none; }
-
-.cr-slot {
-    position: absolute; width: 94px; margin-left: -47px; text-align: center;
-    transform: translateY(-50%); cursor: pointer;
-}
-.cr-slot * { pointer-events: none; }
-.cr-slot:focus-visible { outline: none; }
-.cr-slot:focus-visible .cr-slot-foto { box-shadow: 0 0 0 3px #d4a520; }
-/* "×" para tirar o jogador: o clique duplo não existe no celular */
-.cr-slot .cr-slot-tirar {
-    pointer-events: auto; display: none; position: absolute; top: 14px; left: calc(50% + 14px);
-    width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255,255,255,.5);
-    background: #0b1220; color: #f2f5fa; font-size: 14px; line-height: 1; padding: 0 0 2px; cursor: pointer;
-}
-.cr-slot:not(.vazio) .cr-slot-tirar { display: inline-flex; align-items: center; justify-content: center; }
-.cr-slot .cr-slot-tirar:hover { background: #b91c1c; }
-.cr-slot-pos { display: inline-block; font-size: .58rem; font-weight: 800; letter-spacing: .04em; color: #cfe6d3; background: rgba(0,0,0,.35); border-radius: 4px; padding: 0 4px; margin-bottom: 3px; }
-.cr-slot-foto {
-    width: 46px; height: 46px; margin: 0 auto 4px; border-radius: 50%; overflow: hidden;
-    background: #0b1220; border: 2px solid rgba(255,255,255,.25);
-    display: flex; align-items: center; justify-content: center; font-size: .95rem; font-weight: 800; color: #cbd5e1;
-}
-.cr-slot-foto img { width: 100%; height: 100%; object-fit: cover; }
-.cr-slot.vazio .cr-slot-foto { border-style: dashed; opacity: .55; }
-.cr-slot.vazio .cr-slot-nome { color: #a7b6ab; font-weight: 500; }
-.cr-slot.alvo .cr-slot-foto { border-color: #d4a520; box-shadow: 0 0 0 3px rgba(212,165,32,.35); }
-.cr-slot-nome { font-size: .72rem; font-weight: 700; color: #f2f5fa; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-.cr-slot-time { font-size: .6rem; color: #a7b6ab; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.cr-lateral { background: var(--p-1); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px; }
-.cr-lateral h2 { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--text-strong); margin: 0 0 10px; }
-.cr-lista { max-height: 520px; overflow-y: auto; }
-.cr-lista-item {
-    display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px;
-    font-size: .78rem; color: var(--text-2); cursor: grab;
-}
-.cr-lista-item:hover { background: rgba(127,127,127,.12); }
-.cr-lista-item:focus-visible { outline: 2px solid #d4a520; outline-offset: -2px; }
-/* Quem já está no campo: continua clicável (troca de posição), mas marcado */
-.cr-lista-item.no-campo .cr-lista-nome { color: var(--text-dim); }
-.cr-lista-item.no-campo .cr-lista-pos::after { content: " no campo"; color: var(--gold-ink); font-weight: 700; }
-.cr-lista-item * { pointer-events: none; }
-.cr-lista-num { flex: 0 0 22px; text-align: center; font-weight: 800; color: var(--gold-ink); font-size: .7rem; }
-.cr-lista-nome { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cr-lista-pos { flex: 0 0 auto; font-size: .64rem; font-weight: 800; color: var(--text-dim); }
-.cr-dica { font-size: .72rem; color: var(--text-dim); margin-top: 10px; }
 
 /* ── Tabela (/creators/tabelas) ──────────────────────────────────────────── */
 /* max-width: numa tela larga a tabela esticada jogava a coluna de pontos longe
@@ -210,10 +144,6 @@ body { font-family: 'Barlow', Arial, sans-serif; }
     .cr-campo-form { flex: 1 1 100%; min-width: 0; }
     .cr-campo-form .sb-wrap { display: flex; }
     .cr-trocar { flex: 1 1 100%; }
-}
-@media (max-width: 600px) {
-    .cr-selecao-status .cr-trocar { flex: 0 0 auto; }
-    .cr-selecao-status span { white-space: nowrap; }
 }
 
 /* Celular: tabela mais justa para as 11 colunas caberem sem rolar */

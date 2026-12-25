@@ -1,0 +1,181 @@
+/* Seleção da competição (/creators/selecao): campo com figurinhas, elenco e a
+   janela da imagem para redes sociais. Tokens e formulário vêm de creators.css. */
+
+.cs-grid { display: grid; grid-template-columns: minmax(0, 660px) minmax(300px, 1fr); gap: 24px; align-items: start; }
+
+.cs-principal {
+    height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: #d4a520; color: #0a1628;
+    font-family: inherit; font-size: .92rem; font-weight: 700; cursor: pointer;
+}
+.cs-principal:hover:not(:disabled) { background: #e2b532; }
+.cs-principal:disabled { opacity: .45; cursor: default; }
+
+.cs-status { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cs-status span { margin-right: auto; font-size: .95rem; font-weight: 600; color: var(--text-2); }
+.cs-status .cr-trocar { flex: 0 0 auto; }
+
+/* ── Campo ───────────────────────────────────────────────────────────────── */
+/* As mesmas cores da imagem gerada (CR_TEMAS, em creators-selecao-arte.js) */
+.cs-campo { --a: #1f7040; --b: #1b663a; --linha: rgba(255,255,255,.42); --vaga: #fff; --vaga-fundo: rgba(6,30,16,.34); }
+.cs-campo[data-tema="azul"] { --a: #17356a; --b: #142f5f; --linha: rgba(233,196,92,.5); --vaga-fundo: rgba(6,16,36,.4); }
+.cs-campo[data-tema="claro"] { --a: #e3e9f0; --b: #d9e1ea; --linha: #a3b3c6; --vaga: #24354c; --vaga-fundo: rgba(255,255,255,.6); }
+.cs-campo {
+    --fig: 100px;
+    position: relative; width: 100%; aspect-ratio: 1 / 1.04; border-radius: 10px; overflow: hidden;
+    background: repeating-linear-gradient(180deg, var(--a) 0 11.11%, var(--b) 11.11% 22.22%);
+    scroll-margin-top: 12px;
+}
+.cs-linhas { position: absolute; inset: 1.8%; border: 2px solid var(--linha); }
+.cs-linhas i { position: absolute; left: 50%; transform: translateX(-50%); border: 2px solid var(--linha); }
+.cs-linhas i:nth-child(1) { width: 100%; top: calc(50% - 1px); border-width: 2px 0 0; }
+.cs-linhas i:nth-child(2) { width: 27%; aspect-ratio: 1; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; }
+.cs-linhas i:nth-child(3) { width: 56%; height: 15%; top: -2px; }
+.cs-linhas i:nth-child(4) { width: 26%; height: 5.5%; top: -2px; }
+.cs-linhas i:nth-child(5) { width: 56%; height: 15%; bottom: -2px; }
+.cs-linhas i:nth-child(6) { width: 26%; height: 5.5%; bottom: -2px; }
+
+/* ── Figurinha ───────────────────────────────────────────────────────────── */
+.cs-slot {
+    position: absolute; width: var(--fig); height: calc(var(--fig) * 1.27); transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; padding: calc(var(--fig) * .035);
+    background: #fff; border-radius: calc(var(--fig) * .06); cursor: pointer;
+    box-shadow: 0 calc(var(--fig) * .035) calc(var(--fig) * .09) rgba(6,14,28,.42);
+}
+.cs-slot > :not(.cs-slot-tirar) { pointer-events: none; }
+.cs-slot-foto {
+    flex: 1 1 0; min-height: 0; overflow: hidden; background: #e6ebf1; color: #8b9aae;
+    display: flex; align-items: center; justify-content: center;
+    font: 800 calc(var(--fig) * .42)/1 'Barlow Condensed', Arial, sans-serif;
+}
+.cs-slot-foto img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cs-slot-nome {
+    flex: 0 0 calc(var(--fig) * .235); background: #0a1628; color: #fff; text-align: center;
+    font: 700 max(8.5px, calc(var(--fig) * var(--letra, .15)))/calc(var(--fig) * .235) 'Barlow Condensed', Arial, sans-serif;
+    padding: 0 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cs-slot-pos {
+    position: absolute; z-index: 1; left: calc(var(--fig) * .035); top: calc(var(--fig) * .035);
+    padding: 0 calc(var(--fig) * .05); background: #d4a520; color: #0a1628;
+    font: 800 max(9px, calc(var(--fig) * .125))/1.32 'Barlow Condensed', Arial, sans-serif;
+}
+.cs-slot-escudo {
+    position: absolute; right: calc(var(--fig) * .07); bottom: calc(var(--fig) * .3);
+    width: calc(var(--fig) * .27); height: calc(var(--fig) * .27); object-fit: contain; filter: drop-shadow(0 0 2px #fff);
+}
+/* Vaga: o contorno da figurinha que falta colar */
+.cs-slot.vazio { background: var(--vaga-fundo); box-shadow: none; outline: 2px dashed var(--vaga); outline-offset: -2px; }
+.cs-slot.vazio .cs-slot-foto { background: none; }
+.cs-slot.vazio .cs-slot-nome { background: none; color: var(--vaga); font-weight: 600; }
+.cs-slot.vazio .cs-slot-pos {
+    left: 0; right: 0; top: 0; bottom: 22%; padding: 0; background: none; color: var(--vaga);
+    display: flex; align-items: center; justify-content: center; font-size: calc(var(--fig) * .32);
+}
+.cs-slot.vazio:hover { background: rgba(212,165,32,.3); }
+.cs-slot.alvo { outline: 3px solid #f2c230; outline-offset: 2px; }
+.cs-slot.vazio.alvo { background: rgba(212,165,32,.4); }
+.cs-slot:focus-visible { outline: 3px solid #f2c230 !important; outline-offset: 2px !important; }
+
+.cs-slot-tirar {
+    position: absolute; z-index: 2; top: -7px; right: -7px; width: 24px; height: 24px; padding: 0 0 2px;
+    border: 2px solid #fff; border-radius: 50%; background: #0a1628; color: #fff; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.cs-slot.vazio .cs-slot-tirar { display: none; }
+.cs-slot-tirar:hover { background: #b91c1c; }
+@media (hover: none) { .cs-slot-tirar { display: none; } }
+@media (hover: hover) {
+    .cs-slot-tirar { opacity: 0; }
+    .cs-slot:hover .cs-slot-tirar, .cs-slot:focus-within .cs-slot-tirar { opacity: 1; }
+}
+
+/* ── Elenco ──────────────────────────────────────────────────────────────── */
+.cs-elenco { scroll-margin-top: 12px; min-width: 0; }
+.cs-alvo {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+    padding: 8px 8px 8px 14px; border-radius: 8px; background: #d4a520; color: #0a1628; font-weight: 700;
+}
+.cs-alvo[hidden], .cs-alvo [hidden] { display: none; }
+.cs-alvo span { margin-right: auto; }
+.cs-alvo button { border: 0; border-radius: 6px; padding: 5px 12px; background: #0a1628; color: #fff; font: 600 .84rem 'Barlow', Arial, sans-serif; cursor: pointer; }
+.cs-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cs-filtros .cr-campo-form { min-width: 0; }
+.cs-filtros .sb-wrap { display: flex; min-width: 0 !important; }
+.cs-elenco input.cr-select, .cs-arte input.cr-select { width: 100%; cursor: text; }
+.cs-elenco input:disabled { opacity: .55; cursor: default; }
+
+.cs-escudos { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; margin: 14px 0 6px; max-height: 154px; overflow-y: auto; }
+.cs-escudos button {
+    height: 48px; padding: 7px; border: 2px solid transparent; border-radius: 8px; background: none;
+    color: var(--text-2); font: 700 .8rem 'Barlow Condensed', Arial, sans-serif; cursor: pointer;
+}
+.cs-escudos button:hover { background: var(--p-1); }
+.cs-escudos button:focus-visible { outline-offset: -2px !important; }
+.cs-escudos button[aria-pressed="true"] { border-color: #d4a520; background: var(--p-1); }
+.cs-escudos img { width: 100%; height: 100%; object-fit: contain; }
+
+.cs-lista { max-height: 510px; overflow-y: auto; border-top: 1px solid var(--line-soft); }
+.cs-lista h3 { margin: 16px 0 6px; font: 700 1.05rem 'Barlow Condensed', Arial, sans-serif; color: var(--text-strong); }
+.cs-grupo { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
+.cs-item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 8px 5px 5px; border-radius: 8px; color: var(--text); cursor: grab; }
+.cs-item:hover { background: var(--p-1); }
+.cs-item:focus-visible { outline-offset: -2px !important; }
+.cs-item * { pointer-events: none; }
+.cs-item-foto { flex: 0 0 40px; height: 40px; border-radius: 6px; overflow: hidden; background: #e6ebf1; }
+.cs-item-foto img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cs-item-nome { flex: 1 1 auto; font-size: .92rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-item-pos { flex: 0 0 auto; font-size: .78rem; font-weight: 600; color: var(--text-dim); }
+/* Quem já está no campo continua clicável (troca de posição), mas marcado */
+.cs-item.no-campo .cs-item-foto { box-shadow: 0 0 0 2px #d4a520; }
+.cs-item.no-campo .cs-item-pos { font-size: 0; }
+.cs-item.no-campo .cs-item-pos::after { content: "No campo"; font-size: .78rem; color: var(--gold-ink); }
+.cs-dica { margin: 16px 0; font-size: .92rem; color: var(--text-dim); }
+
+/* ── Janela da imagem ────────────────────────────────────────────────────── */
+.cs-arte {
+    width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 14px;
+    background: var(--p-0); color: var(--text); overflow: auto;
+}
+.cs-arte::backdrop { background: rgba(6,14,28,.72); }
+.cs-arte-grade { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.cs-arte-previa { display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--p-1); height: min(680px, calc(100dvh - 24px)); }
+.cs-arte-previa canvas { display: block; max-width: 100%; max-height: 100%; box-shadow: 0 6px 24px rgba(6,14,28,.3); }
+.cs-arte-opcoes { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px 24px; }
+.cs-arte-topo { display: flex; align-items: center; justify-content: space-between; }
+.cs-arte-topo h2 { margin: 0; font: 800 1.5rem 'Barlow Condensed', Arial, sans-serif; color: var(--text-strong); }
+.cs-fechar { width: 38px; height: 38px; margin-right: -10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.cs-fechar:hover { background: var(--p-1); }
+.cs-faltam { margin: -8px 0 0; font-size: .9rem; color: var(--text-dim); }
+.cs-faltam:empty { display: none; }
+.cs-arte fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cs-arte legend { float: none; width: auto; margin: 0 0 4px; padding: 0; font-size: .82rem; font-weight: 600; color: var(--text-muted); }
+.cs-arte fieldset label { position: relative; cursor: pointer; }
+.cs-arte fieldset input { position: absolute; opacity: 0; }
+.cs-arte fieldset span {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 4px 8px;
+    border: 1px solid var(--line-strong); border-radius: 8px; font-size: .86rem; font-weight: 600;
+}
+.cs-arte fieldset input:checked + span { border-color: #d4a520; box-shadow: inset 0 0 0 1px #d4a520; }
+.cs-arte fieldset input:focus-visible + span { outline: 2px solid #d4a520; outline-offset: 2px; }
+.cs-formatos i { height: 32px; border: 2px solid currentColor; border-radius: 3px; }
+.cs-temas i { width: 100%; max-width: 64px; height: 20px; border-radius: 4px; border: 1px solid var(--line-strong); }
+.cs-arte .cr-campo-form { min-width: 0; }
+.cs-arte-acoes { display: grid; gap: 8px; margin-top: 4px; }
+.cs-arte-acoes button { height: 44px; }
+.cs-arte-acoes [hidden] { display: none; }
+.cs-aviso-arte { min-height: 1.4em; margin: -6px 0 0; font-size: .9rem; color: var(--text-2); }
+
+@media (max-width: 900px) {
+    .cs-grid { grid-template-columns: minmax(0, 1fr); }
+    .cs-montagem { width: 100%; max-width: 660px; margin: 0 auto; }
+    .cs-lista { max-height: none; }
+    .cs-escudos { max-height: 206px; }
+}
+@media (max-width: 720px) {
+    .cs-arte-grade { grid-template-columns: minmax(0, 1fr); }
+    .cs-arte-previa { height: 52dvh; padding: 14px; }
+    .cs-arte-opcoes { padding: 16px; }
+}
+@media (max-width: 600px) {
+    .cs-campo { aspect-ratio: 1 / 1.25; }
+    .cs-status { flex-wrap: wrap; }
+    .cs-status .cs-principal { flex: 1 1 100%; order: 3; height: 44px; }
+}

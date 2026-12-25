@@ -22,48 +22,130 @@
     }
 
     function crCampo() { return document.getElementById('crCampoSelecao'); }
-    function crSlots() { return Array.prototype.slice.call(document.querySelectorAll('#crCampoSelecao .cr-slot')); }
+    function crSlots() { return Array.prototype.slice.call(document.querySelectorAll('#crCampoSelecao .cs-slot')); }
+
+    // Posições da formação, na ordem dos slots (para crDispor)
+    function crPosicoes() {
+        return crSlots().map(function (s) { return { x: parseFloat(s.dataset.x), y: parseFloat(s.dataset.y) }; });
+    }
+
+    // Tamanho e lugar das figurinhas no campo da tela
+    function crPosicionar() {
+        var campo = crCampo();
+        var W = campo.clientWidth, H = campo.clientHeight, m = W * .028;
+        if (!W) return;
+        var d = crDispor(crPosicoes(), W - m * 2, H - m * 2, W * .19);
+        campo.style.setProperty('--fig', d.largura + 'px');
+        crSlots().forEach(function (s, i) {
+            s.style.left = (m + d.pontos[i].x) + 'px';
+            s.style.top = (m + d.pontos[i].y) + 'px';
+        });
+    }
 
     // ── Elenco da lateral ─────────────────────────────────────────────────
+    let crElencoAtual = null;
+    let crElencoVez = 0; // resposta atrasada de outro time não sobrescreve a lista
+
+    function crEscolherTime(id) {
+        var sel = document.getElementById('crTimeElenco');
+        sel.value = id;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
     async function crCarregarElenco(timeId) {
         var lista = document.getElementById('crListaElenco');
+        var busca = document.getElementById('crBuscaJogador');
+        var vez = ++crElencoVez;
         crGuardar('time', timeId || '');
+        crElencoAtual = null;
+        busca.value = '';
+        busca.disabled = true;
+        document.querySelectorAll('#crEscudos button').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.dataset.time === String(timeId)));
+        });
         if (!timeId) {
-            lista.innerHTML = '<p class="cr-dica">Escolha um time para ver os jogadores.</p>';
+            lista.innerHTML = '<p class="cs-dica">Toque num escudo para ver os jogadores do time.</p>';
             return;
         }
 
-        lista.innerHTML = '<p class="cr-dica">Carregando...</p>';
+        lista.innerHTML = '<p class="cs-dica">Carregando...</p>';
         try {
             var resp = await fetch('/creators/selecao/elenco?time=' + encodeURIComponent(timeId));
             if (!resp.ok) throw new Error();
             var d = await resp.json();
+            if (vez !== crElencoVez) return;
             if (!d.jogadores.length) {
-                lista.innerHTML = '<p class="cr-dica">Nenhum jogador cadastrado para esse time.</p>';
+                lista.innerHTML = '<p class="cs-dica">Nenhum jogador cadastrado para esse time.</p>';
                 return;
             }
-            lista.innerHTML = d.jogadores.map(crItemElencoHtml).join('');
-            crMarcarNoCampo();
+            crElencoAtual = d;
+            busca.disabled = false;
+            crDesenharElenco();
         } catch (e) {
-            lista.innerHTML = '<p class="cr-erro">Não deu para carregar o elenco. Escolha o time de novo.</p>';
+            if (vez === crElencoVez) lista.innerHTML = '<p class="cr-erro">Não deu para carregar o elenco. Escolha o time de novo.</p>';
         }
     }
 
+    const CR_SETORES = [
+        ['Goleiros', ['GOL']], ['Defensores', ['ZAG', 'LE', 'LD', 'AE', 'AD']],
+        ['Meio-campistas', ['VOL', 'MEI', 'MEO', 'ME', 'MD']], ['Atacantes', ['PE', 'PD', 'SA', 'CA', 'ATA']],
+    ];
+
+    function crSemAcento(s) {
+        return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    // Serve na posição: tem a sigla dela, ou é atacante sem posição detalhada
+    function crServe(j, sigla) {
+        var siglas = String(j.sigla || '').split('/');
+        return siglas.indexOf(sigla) >= 0 || (siglas.indexOf('ATA') >= 0 && CR_PARECIDAS.ATA.indexOf(sigla) >= 0)
+            || (sigla === 'ATA' && siglas.indexOf('CA') >= 0);
+    }
+
+    // Lista por setor. Com uma posição escolhida no campo, quem joga nela vem primeiro.
+    function crDesenharElenco() {
+        if (!crElencoAtual) return;
+        var termo = crSemAcento(document.getElementById('crBuscaJogador').value.trim());
+        var resto = crElencoAtual.jogadores.filter(function (j) { return crSemAcento(j.nome).indexOf(termo) >= 0; });
+        var grupos = [];
+        function separar(nome, serve) {
+            var dentro = resto.filter(serve);
+            if (dentro.length) grupos.push([nome, dentro]);
+            resto = resto.filter(function (j) { return dentro.indexOf(j) < 0; });
+        }
+        if (crSlotAlvo) {
+            var sigla = crSlotAlvo.dataset.sigla;
+            separar(crSlotAlvo.dataset.rotulo, function (j) { return crServe(j, sigla); });
+        }
+        CR_SETORES.forEach(function (g) {
+            separar(g[0], function (j) { return g[1].indexOf(String(j.sigla || '').split('/')[0]) >= 0; });
+        });
+        separar('Sem posição', function () { return true; });
+
+        var lista = document.getElementById('crListaElenco');
+        lista.innerHTML = grupos.map(function (g) {
+            return '<h3>' + crEsc(g[0]) + '</h3><div class="cs-grupo">' + g[1].map(crItemElencoHtml).join('') + '</div>';
+        }).join('') || '<p class="cs-dica">Ninguém com esse nome no elenco.</p>';
+        lista.scrollTop = 0;
+        crMarcarNoCampo();
+    }
+
     function crItemElencoHtml(j) {
-        return '<div class="cr-lista-item" draggable="true" role="button" tabindex="0"' +
+        return '<div class="cs-item" draggable="true" role="button" tabindex="0"' +
             ' data-id="' + crEsc(j.id) + '"' +
             ' data-nome="' + crEsc(j.nome) + '"' +
             ' data-numero="' + crEsc(j.numero) + '"' +
             ' data-sigla="' + crEsc(j.sigla) + '"' +
             ' data-foto="' + crEsc(j.foto || '') + '"' +
             ' data-time="' + crEsc(j.time) + '"' +
+            ' data-escudo="' + crEsc(crElencoAtual.escudo || '') + '"' +
             ' ondragstart="crArrastarJogador(event)"' +
             ' onclick="crJogadorClick(this)"' +
             ' onkeydown="if (event.key === \'Enter\' || event.key === \' \') { event.preventDefault(); crJogadorClick(this); }"' +
             ' title="' + crEsc(j.nome) + '">' +
-            '<span class="cr-lista-num">' + crEsc(j.numero) + '</span>' +
-            '<span class="cr-lista-nome">' + crEsc(j.nome) + '</span>' +
-            '<span class="cr-lista-pos">' + crEsc(j.sigla) + '</span>' +
+            '<span class="cs-item-foto">' + (j.foto ? '<img src="' + crEsc(j.foto) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
+            '<span class="cs-item-nome">' + crEsc(j.nome) + '</span>' +
+            '<span class="cs-item-pos">' + crEsc(j.sigla) + '</span>' +
             '</div>';
     }
 
@@ -71,7 +153,7 @@
     function crMarcarNoCampo() {
         var ids = {};
         crSlots().forEach(function (s) { if (s.dataset.jogador) ids[s.dataset.jogador] = true; });
-        document.querySelectorAll('#crListaElenco .cr-lista-item').forEach(function (el) {
+        document.querySelectorAll('#crListaElenco .cs-item').forEach(function (el) {
             el.classList.toggle('no-campo', !!ids[el.dataset.id]);
         });
     }
@@ -80,7 +162,7 @@
     let crArrastado = null;
 
     function crArrastarJogador(ev) {
-        var el = ev.target.closest('.cr-lista-item');
+        var el = ev.target.closest('.cs-item');
         if (!el) return;
         crArrastado = el;
         ev.dataTransfer.setData('text/plain', 'creators'); // exigido por alguns navegadores
@@ -93,6 +175,7 @@
         crArrastado = null;
         if (!origem) return;
         crColocar(document.getElementById(slotId), origem.dataset);
+        crLimparAlvo();
     }
 
     // ── Tocar na posição e depois no jogador ──────────────────────────────
@@ -102,13 +185,35 @@
         crLimparAlvo();
         crSlotAlvo = slot;
         slot.classList.add('alvo');
+        document.getElementById('crAlvoTexto').textContent = 'Escolhendo: ' + slot.dataset.rotulo;
+        document.getElementById('crAlvoTirar').hidden = slot.dataset.vazio === '1';
+        document.getElementById('crAlvo').hidden = false;
+        crDesenharElenco();
+        crRolarNoCelular('crElenco');
+    }
+
+    // Com campo e elenco empilhados, leva a pessoa até a parte que ela usa agora
+    function crRolarNoCelular(id) {
+        if (!window.matchMedia('(max-width: 900px)').matches) return;
+        var calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById(id).scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    // No toque não há o "×" da figurinha (cobriria a foto): tira-se por aqui
+    function crTirarAlvo() {
+        crEsvaziarSlot(crSlotAlvo);
+        crSalvar();
+        crLimparAlvo();
+        crRolarNoCelular('crCampoSelecao');
     }
 
     function crJogadorClick(el) {
         var slot = crSlotAlvo || crPosicaoLivrePara(el.dataset.sigla);
         if (!slot) return; // campo cheio e nenhuma posição escolhida
+        var veioDoCampo = !!crSlotAlvo;
         crColocar(slot, el.dataset);
         crLimparAlvo();
+        if (veioDoCampo) crRolarNoCelular('crCampoSelecao');
     }
 
     // Primeira posição livre com a mesma sigla (ou que a sigla do jogador
@@ -134,8 +239,11 @@
     }
 
     function crLimparAlvo() {
-        if (crSlotAlvo) crSlotAlvo.classList.remove('alvo');
+        if (!crSlotAlvo) return;
+        crSlotAlvo.classList.remove('alvo');
         crSlotAlvo = null;
+        document.getElementById('crAlvo').hidden = true;
+        crDesenharElenco();
     }
 
     // ── Estado dos slots ──────────────────────────────────────────────────
@@ -154,16 +262,16 @@
         if (!slot) return;
         slot.dataset.vazio = '0';
         slot.dataset.jogador = d.id || '';
-        slot.dataset.info = JSON.stringify({ id: d.id, nome: d.nome, numero: d.numero, sigla: d.sigla, foto: d.foto, time: d.time });
+        slot.dataset.info = JSON.stringify({ id: d.id, nome: d.nome, numero: d.numero, sigla: d.sigla, foto: d.foto, time: d.time, escudo: d.escudo });
         slot.classList.remove('vazio');
         slot.title = d.nome;
         slot.setAttribute('aria-label', (slot.dataset.rotulo || '') + ', ' + d.nome);
-        // Nome e time entram por textContent (ver crMiolo) — nada de escapar aqui,
+        // O nome entra por textContent (ver crMiolo) — nada de escapar aqui,
         // senão um "&" no nome apareceria como "&amp;" na tela.
         crMiolo(slot,
             d.foto ? '<img src="' + crEsc(d.foto) + '" alt="" onerror="this.remove()">' : '<span>' + crEsc(d.numero || '') + '</span>',
             d.nome,
-            d.time || '');
+            d.escudo || '');
     }
 
     function crEsvaziarSlot(slot) {
@@ -178,10 +286,14 @@
     }
 
     // Troca só o miolo: a sigla da posição e o botão de tirar são da formação e ficam.
-    function crMiolo(slot, foto, nome, time) {
-        slot.querySelector('.cr-slot-foto').innerHTML = foto;
-        slot.querySelector('.cr-slot-nome').textContent = nome;
-        slot.querySelector('.cr-slot-time').textContent = time;
+    function crMiolo(slot, foto, nome, escudo) {
+        slot.querySelector('.cs-slot-foto').innerHTML = foto;
+        var n = slot.querySelector('.cs-slot-nome');
+        n.textContent = nome;
+        n.style.setProperty('--letra', crLetraNome(nome));
+        var img = slot.querySelector('.cs-slot-escudo');
+        img.hidden = !escudo;
+        if (escudo) img.src = escudo; else img.removeAttribute('src');
     }
 
     function crLimparSelecao() {
@@ -216,6 +328,8 @@
         if (cont) cont.textContent = escolhidos.length + ' de ' + slots.length + ' escolhidos';
         var limpar = document.getElementById('crLimpar');
         if (limpar) limpar.disabled = escolhidos.length === 0;
+        var gerar = document.getElementById('crGerar');
+        if (gerar) gerar.disabled = escolhidos.length === 0;
         crMarcarNoCampo();
     }
 
@@ -268,10 +382,13 @@
         if (!campo) return;
         // Clique duplo numa posição preenchida devolve ela ao estado livre.
         campo.addEventListener('dblclick', function (ev) {
-            var slot = ev.target.closest('.cr-slot');
+            var slot = ev.target.closest('.cs-slot');
             if (slot && slot.dataset.vazio === '0') { crEsvaziarSlot(slot); crSalvar(); }
         });
         // Esc cancela a posição escolhida
         document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') crLimparAlvo(); });
+        crSlots().forEach(function (s) { if (s.dataset.vazio === '1') crEsvaziarSlot(s); });
         crRestaurar();
+        crPosicionar();
+        new ResizeObserver(crPosicionar).observe(campo);
     });
