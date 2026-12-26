@@ -523,23 +523,30 @@ namespace ControleFutebolWeb.Controllers
                 ? $"{jogador.Nome} identificado na base de estatísticas avançadas."
                 : $"Identificação de {jogador.Nome} removida.";
 
-            return RedirectToAction(idExterno > 0 ? nameof(EstatisticasAvancadas) : nameof(Estatisticas),
-                new { id });
+            return RedirectToAction(nameof(Estatisticas), new { id });
         }
 
         /// <summary>
-        /// Estatísticas avançadas do jogador no FotMob, abertas pelo botão da página
-        /// dele. A chamada externa acontece AQUI e só aqui: a tela de Estatisticas
-        /// carrega sem tocar no FotMob, como pedido.
+        /// Endereço antigo da tela de estatísticas avançadas, que hoje é parte da página
+        /// do jogador. Continua respondendo por causa de links salvos e do ?temporadaId.
+        /// </summary>
+        public IActionResult EstatisticasAvancadas(int id, string? temporadaId) =>
+            RedirectToAction(nameof(Estatisticas), "Jogadores", new { id, temporadaId }, "desempenho");
+
+        /// <summary>
+        /// Desempenho na liga, carreira, lesões e títulos da página do jogador: tudo que
+        /// depende de fonte externa. A própria página chama depois de aparecer, para não
+        /// ficar esperando a fonte (nem cair junto com ela).
         ///
-        /// Nada é gravado — ver FotMobPerfilService, que explica por que essa tela não
-        /// consegue criar divergência com o resto do sistema.
+        /// As estatísticas não são gravadas — ver FotMobPerfilService, que explica por que
+        /// isso não consegue criar divergência com o resto do sistema.
         /// </summary>
         /// <param name="temporadaId">
-        /// entryId da temporada/competição no FotMob. Vem do seletor da própria tela;
-        /// vazio carrega a mais recente.
+        /// Id da temporada/competição na fonte. Vem do seletor da própria tela; vazio
+        /// carrega a mais recente.
         /// </param>
-        public async Task<IActionResult> EstatisticasAvancadas(
+        [HttpGet]
+        public async Task<IActionResult> EstatisticasExternas(
             int id, string? temporadaId, CancellationToken ct)
         {
             var jogador = await _context.Jogadores
@@ -558,28 +565,22 @@ namespace ControleFutebolWeb.Controllers
             {
                 vm = await _apiPerfil.MontarAsync(idApi, temporadaId, ct);
                 await CompletarNomeCompletoAsync(id, vm, ct);
-                return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
+                return await ParteExternaAsync(vm, id, jogador.Nome, ct);
             }
 
-            // Sem vínculo não há o que buscar. Acontece com quem nunca apareceu num jogo
-            // importado do FotMob — a mensagem diz o caminho em vez de dar erro seco,
-            // porque o vínculo nasce de uma importação e não de um cadastro manual.
-            if (jogador.IdFotMob is not long idFotMob)
-            {
-                return RedirectToAction(nameof(VincularEstatisticas), new { id });
-            }
+            // Sem vínculo não há o que buscar. A página nem chama nesse caso: ela mostra
+            // o caminho para identificar o jogador.
+            if (jogador.IdFotMob is not long idFotMob) return NoContent();
 
             // Aproveita a visita para completar o cadastro com o que a api-football não
             // trouxe (altura, nascimento, nacionalidade e foto). É de graça: o perfil
             // buscado aqui é o mesmo que o MontarAsync abaixo lê do cache. Só preenche
             // o que está vazio — ver FotMobCadastroService.
-            var completados = await _fotmobCadastro.ComplementarAsync(jogador.Id, idFotMob, ct);
-            if (completados.Count > 0)
-                TempData["Mensagem"] = $"Cadastro de {jogador.Nome} completado pelo FotMob: " +
-                                       $"{string.Join(", ", completados)}.";
+            // Sem aviso: numa chamada de fundo o TempData só apareceria na tela seguinte.
+            await _fotmobCadastro.ComplementarAsync(jogador.Id, idFotMob, ct);
 
             vm = await _fotmobPerfil.MontarAsync(idFotMob, temporadaId, ct);
-            return await ViewEstatisticasAvancadasAsync(vm, id, jogador.Nome, ct);
+            return await ParteExternaAsync(vm, id, jogador.Nome, ct);
         }
 
         /// <summary>
@@ -609,33 +610,21 @@ namespace ControleFutebolWeb.Controllers
             await _context.SaveChangesAsync(ct);
         }
 
-        private async Task<IActionResult> ViewEstatisticasAvancadasAsync(
+        private async Task<IActionResult> ParteExternaAsync(
             EstatisticasAvancadasViewModel vm, int id, string nome, CancellationToken ct)
         {
             vm.JogadorId = id;
+            vm.JogadorNome = nome;
 
-            // Cabeçalho igual ao da página do jogador. Lido AGORA, e não junto da
-            // consulta lá em cima, porque o cadastro pode ter acabado de ganhar altura,
-            // nome, nacionalidade e foto — carregá-lo antes mostraria o estado anterior,
-            // com o dado novo aparecendo só na próxima visita.
+            // O cadastro define se é goleiro e os pesos do radar.
             vm.Cadastro = await _context.Jogadores
-                .AsNoTracking()
-                .Include(j => j.Time)
-                .Include(j => j.Nacionalidade)
-                .Include(j => j.Selecao)
-                .FirstOrDefaultAsync(j => j.Id == id, ct);
-            vm.JogadorNome = vm.Cadastro?.Nome ?? nome;
+                .AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, ct);
 
-            var transferencias = await _context.JogadoresTransferencias
-                .AsNoTracking().FirstOrDefaultAsync(t => t.JogadorId == id, ct);
-            vm.Transferencias = HistoricoTransferencias.DeJson(transferencias?.Dados);
-            vm.TransferenciasEm = transferencias?.AtualizadoEm;
-
-            return View(nameof(EstatisticasAvancadas), vm);
+            return PartialView("_EstatisticasExternas", vm);
         }
 
         /// <summary>
-        /// Botão "Sincronizar com FotMob" da tela de estatísticas avançadas: sobrescreve
+        /// Botão "Sincronizar com FotMob" da página do jogador: sobrescreve
         /// foto, nome, altura, idade e nacionalidade com o perfil do FotMob, só nos
         /// campos que estiverem diferentes — ver FotMobCadastroService.SincronizarAsync.
         /// </summary>
@@ -660,7 +649,7 @@ namespace ControleFutebolWeb.Controllers
                 _ => $"Sincronizado com o FotMob: {string.Join(", ", alterados)}.",
             };
 
-            return RedirectToAction(nameof(EstatisticasAvancadas), new { id });
+            return RedirectToAction(nameof(Estatisticas), new { id });
         }
 
         /// <summary>
@@ -767,7 +756,7 @@ namespace ControleFutebolWeb.Controllers
             });
         }
 
-        public async Task<IActionResult> Estatisticas(int id, int? competicaoId, int? temporada)
+        public async Task<IActionResult> Estatisticas(int id, int? competicaoId, int? temporada, string? temporadaId)
         {
             var uid = _userManager.GetUserId(User);
 
@@ -832,6 +821,7 @@ namespace ControleFutebolWeb.Controllers
                 })
                 .ToList();
             ViewBag.Temporada = temporada;
+            ViewBag.TemporadaId = temporadaId; // competição aberta no Desempenho (EstatisticasExternas)
 
             // ── Dados de eventos ──────────────────────────────────────────
             var notasQuery = _context.Notas
@@ -1229,8 +1219,14 @@ namespace ControleFutebolWeb.Controllers
                 NotasPorJogo = notasPorJogo,
                 PosicoesJogadas = posicoesJogadas,
                 PontosHeatmap = pontosHeatmap,
-                Medias = medias
+                Medias = medias,
+                CorDoClube = await CoresUniformeHelper.CorDoTimeAsync(_context, jogador.TimeId),
             };
+
+            var transferencias = await _context.JogadoresTransferencias
+                .AsNoTracking().FirstOrDefaultAsync(t => t.JogadorId == id);
+            vm.Transferencias = HistoricoTransferencias.DeJson(transferencias?.Dados);
+            vm.TransferenciasEm = transferencias?.AtualizadoEm;
 
             return View(vm);
         }

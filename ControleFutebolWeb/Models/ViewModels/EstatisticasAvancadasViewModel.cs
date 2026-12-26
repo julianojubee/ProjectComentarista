@@ -1,8 +1,8 @@
 ﻿namespace ControleFutebolWeb.Models.ViewModels
 {
     /// <summary>
-    /// Tela /Jogadores/EstatisticasAvancadas/{id}: o que o FotMob publica sobre o
-    /// jogador, buscado no clique e nunca gravado (ver FotMobPerfilService).
+    /// Parte da página do jogador que vem de fonte externa (/Jogadores/EstatisticasExternas):
+    /// buscada depois que a página aparece e nunca gravada (ver FotMobPerfilService).
     ///
     /// Nada aqui vira registro no banco. É por isso que esta tela não pode criar
     /// divergência com o resto do sistema: não existe cópia nossa desses números para
@@ -76,10 +76,6 @@
         public string? PosicaoPrincipal { get; set; }
 
         public string? ValorDeMercado { get; set; }
-
-        /// <summary>Histórico do Transfermarkt, quando já foi buscado para este jogador.</summary>
-        public HistoricoTransferencias? Transferencias { get; set; }
-        public DateTime? TransferenciasEm { get; set; }
 
         /// <summary>
         /// Lesão em curso, quando há. Vem do mesmo perfil já buscado para montar esta

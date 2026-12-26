@@ -69,6 +69,7 @@
 }
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/ficha-jogador.css" asp-append-version="true" />
 <style>
     .je, .je *, .je *::before, .je *::after { box-sizing: border-box; }
 
@@ -82,83 +83,10 @@
     }
     .je a { text-decoration: none; color: inherit; }
     .je h1 { font-family: 'Barlow Condensed', Arial, sans-serif; }
-
-    /* ── Voltar ── */
-    /* Topo, cabeçalho e conteúdo usam a MESMA largura útil (1164px), para foto,
-       cards e tabelas começarem na mesma margem. */
-    .je-top { padding: 20px 2.5rem 0; max-width: 1244px; margin: 0 auto; }
-    .je-voltar {
-        display: inline-flex; align-items: center; gap: .4rem;
-        font-size: .85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 14px;
-    }
-    .je-voltar:hover { color: var(--gold-ink); text-decoration: underline; }
     .je :is(a, button, select, summary):focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
-
-    /* ── Header do jogador ── */
-    .je-header {
-        background: linear-gradient(135deg, #090909 0%, #161616 100%);
-        border-bottom: 1px solid var(--line);
-        padding: 32px 2.5rem 28px;
-    }
-    .je-header-inner {
-        max-width: 1164px; margin: 0 auto;
-        display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
-    }
-
-    .je-escudo-wrap {
-        width: 64px; height: 64px; border-radius: 50%;
-        background: var(--p-0); border: 1px solid var(--line-strong);
-        display: flex; align-items: center; justify-content: center;
-        overflow: hidden; flex-shrink: 0;
-    }
-    .je-escudo-wrap img { width: 82%; height: 82%; object-fit: contain; }
-    a.je-escudo-wrap:hover { border-color: var(--gold-ink); }
-
-    .je-foto-wrap {
-        width: 72px; height: 72px; border-radius: 12px;
-        background: var(--p-alt-2); border: 2px solid var(--p-alt-3);
-        display: flex; align-items: center; justify-content: center;
-        overflow: hidden; flex-shrink: 0;
-    }
-    .je-foto-wrap img { width: 100%; height: 100%; object-fit: cover; }
-
-    .je-info { flex: 1; min-width: 200px; }
-    .je-nome {
-        font-size: 2.4rem; font-weight: 800; color: var(--text-strong);
-        margin: 0 0 6px; line-height: 1;
-    }
-    .je-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .je-pos-badge {
-        display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 6px;
-        background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.35);
-        color: var(--ok); font-size: .72rem; font-weight: 700; letter-spacing: .06em;
-    }
-    .je-meta-item { font-size: .8rem; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
-    .je-meta-item img { width: 16px; height: 16px; object-fit: contain; }
-    .je-meta-item.je-meta-clube { color: var(--text-muted); }
-    /* Fim de contrato (Transfermarkt): âmbar nos últimos 6 meses, vermelho se já venceu */
-    .je-meta-item.je-contrato-perto { color: var(--warn); font-weight: 600; }
-    .je-meta-item.je-contrato-vencido { color: var(--bad); font-weight: 600; }
     /* Clube/seleção clicáveis → página do time */
     a.je-meta-clube { text-decoration: none; }
     a.je-meta-clube:hover { color: var(--gold-ink); text-decoration: underline; }
-
-    /* ── Filtros e ações ─────────────────────────────────────────────────
-       Linha inteira embaixo da identificação, que QUEBRA: antes não quebrava e, no
-       celular, os cinco botões ficavam fora da tela (cortados pelo cabeçalho).
-       Uma cor só para todos — a cor não significava nada. Os dois atalhos mais
-       usados ficam à vista; os outros três num menu "Mais". */
-    .je-acoes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
-    .je-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-    .je-acoes-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
-    .je .je-acao {
-        display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 8px;
-        border: 1px solid #3a3a3a; background: transparent; color: #e7e5df;
-        font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
-        text-decoration: none;
-    }
-    .je .je-acao:hover { border-color: #d4a520; color: #f3d27a; }
-    .je .je-acao.principal { border-color: rgba(212,165,32,.65); color: #f3d27a; }
     .je-mais { position: relative; }
     .je-mais > summary { list-style: none; }
     .je-mais:not([open]) .je-mais-menu { display: none; }
@@ -168,12 +96,7 @@
         display: flex; flex-direction: column; padding: 6px;
         background: #1a1a1a; border: 1px solid #333; border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
     }
-    .je .je-mais-menu .je-acao { border: none; width: 100%; justify-content: flex-start; padding: 9px 10px; }
-    .je .je-mais-menu .je-acao:hover { background: #262626; }
     @@media (max-width: 640px) {
-        .je-acoes-links { margin-left: 0; }
-        .je-filtros, .je-filtros .je-select-wrap { width: 100%; }
-        .je-filtros .je-select { width: 100%; }
         .je-mais-menu { right: 0; left: auto; }
     }
     .je-select-wrap { position: relative; }
@@ -185,266 +108,10 @@
     .je-select-arrow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #555; pointer-events: none; }
     .je-clear { font-size: .75rem; color: var(--text-dim); }
     .je-clear:hover { color: var(--gold-ink); }
-
-    .je-btn-semelhantes {
-        display: flex; align-items: center; gap: 7px; padding: 8px 16px;
-        background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.28); border-radius: 8px;
-        color: var(--ok); font-size: .8rem; font-weight: 700; cursor: pointer;
-    }
-    .je-btn-semelhantes:hover { background: rgba(34,197,94,0.2); }
-
-    .je-btn-observacoes {
-        display: flex; align-items: center; gap: 7px; padding: 8px 16px;
-        background: rgba(212,165,32,0.1); border: 1px solid rgba(212,165,32,0.28); border-radius: 8px;
-        color: var(--gold-ink); font-size: .8rem; font-weight: 700; cursor: pointer;
-        text-decoration: none;
-    }
-    .je-btn-observacoes:hover { color: var(--gold-ink); text-decoration: none; }
-
-    /* Roxo para separar do resto da barra: leva para um painel de outra natureza
-       (métricas avançadas, buscadas na hora), e a cor sinaliza isso antes do clique. */
-    .je-btn-avancadas {
-        display: flex; align-items: center; gap: 7px; padding: 8px 16px;
-        background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.3); border-radius: 8px;
-        color: #c084fc; font-size: .8rem; font-weight: 700; cursor: pointer;
-        text-decoration: none;
-    }
-    .je-btn-avancadas:hover { color: #c084fc; text-decoration: none; opacity: .85; }
-    .je-btn-observacoes:hover { background: rgba(212,165,32,0.2); }
-
-    .je-btn-transferencias {
-        display: flex; align-items: center; gap: 7px; padding: 8px 16px;
-        background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.28); border-radius: 8px;
-        color: var(--purple); font-size: .8rem; font-weight: 700; cursor: pointer;
-    }
-    .je-btn-transferencias:hover { background: rgba(168,85,247,0.2); }
-
-    /* ── Conteúdo principal ── */
-    .je-main { padding: 28px 2.5rem 64px; max-width: 1244px; margin: 0 auto; }
-
-    .je-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
-    /* Resumo: neutro, com um destaque só (a média). O índice de desempenho, que
-       repetia a média numa faixa própria, virou a régua dentro deste card. */
-    .je-resumo-card {
-        background: var(--p-1); border: 1px solid var(--line); border-radius: 12px;
-        padding: 14px 16px; position: relative; overflow: hidden;
-    }
-    .je-resumo-card.destaque { border-color: rgba(212,165,32,.6); background: rgba(212,165,32,.07); }
-    .je-resumo-label { font-size: .85rem; color: var(--text-muted); font-weight: 600; }
-    .je-resumo-valor {
-        font-family: 'Barlow Condensed', Arial, sans-serif;
-        font-size: 2.4rem; font-weight: 800; line-height: 1.05; color: var(--text-strong);
-        font-variant-numeric: tabular-nums;
-    }
-    .je-resumo-det { font-size: .78rem; color: var(--text-dim); margin-top: 2px; }
-    .je-resumo-regua { height: 5px; border-radius: 3px; background: var(--p-3); margin-top: 8px; overflow: hidden; }
-    .je-resumo-regua > span { display: block; height: 100%; border-radius: 3px; background: #d4a520; }
-
-    .je-perf { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; }
-    .je-perf-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
-    .je-perf-label { font-size: .68rem; font-weight: 700; letter-spacing: .14em; color: var(--text-dim); text-transform: uppercase; }
-    .je-perf-valor { font-size: 1rem; font-weight: 800; }
-    .je-perf-track { background: var(--p-3); border-radius: 999px; height: 10px; overflow: hidden; }
-    .je-perf-fill { height: 100%; border-radius: 999px; transition: width .8s ease; }
-    .je-perf-escala { display: flex; justify-content: space-between; margin-top: 6px; font-size: .68rem; color: #374151; }
-
-    .je-perfil-grid { display: grid; grid-template-columns: 280px 1fr 320px; gap: 16px; margin-bottom: 24px; align-items: start; }
-    @@media (max-width: 1100px) { .je-perfil-grid { grid-template-columns: 1fr; } }
-
-    .je-card { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; padding: 20px; position: relative; }
-    /* padding-right reservado pro botão "Ampliar", que é posicionado no canto
-       (em vez de entrar no fluxo do título, que varia de card pra card). */
-    .je-card-titulo {
-        font-family: 'Barlow Condensed', Arial, sans-serif;
-        font-size: 1.15rem; font-weight: 700; color: var(--text-strong);
-        margin-bottom: 14px; padding-right: 92px;
-    }
-    .je-card-nota { font-family: 'Barlow', Arial, sans-serif; font-size: .78rem; font-weight: 400; color: var(--text-dim); }
-
-    /* ── Ampliar card (tela cheia) ──────────────────────────────────────────
-       O card é movido para um overlay em document.body (position:fixed puro
-       quebraria dentro de ancestral com transform), com um placeholder
-       guardando o lugar dele no grid. */
-    .je-zoom {
-        position: absolute; top: 16px; right: 16px; z-index: 3; cursor: pointer;
-        background: var(--p-0); border: 1px solid var(--line-strong); color: var(--text-dim); border-radius: 8px;
-        font-family: 'Barlow', Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0;
-        text-transform: none; padding: .25rem .6rem; display: inline-flex; align-items: center; gap: 5px;
-    }
-    .je-zoom:hover { color: var(--text-strong); border-color: var(--line-strong); }
-
-    .je-overlay { position: fixed; inset: 0; z-index: 2000; background: rgba(6,6,6,.93); padding: 2.5vh 2.5vw; overflow: auto; }
-    .je-card.je-ampliado { margin: 0; height: 95vh; display: flex; flex-direction: column; overflow: auto; }
-    .je-ampliado > .je-card-titulo { flex-shrink: 0; font-size: .8rem; }
-
-    /* Posições em campo: no lugar dos 130px fixos, a largura vira uma fração da
-       tela (o aspect-ratio deriva a altura). Dimensionar pela largura — e não
-       por height:100% — garante que o campo nunca fique mais largo que o card
-       em telas baixas/estreitas, onde a altura disponível é maior que a
-       largura disponível. */
-    .je-ampliado .je-campo-row { flex: 1 1 auto; min-height: 0; gap: 28px; }
-    .je-ampliado .je-campo { width: min(45%, 50vh); height: auto; }
-    .je-ampliado .je-campo-dot { width: 44px; height: 44px; font-size: 13px; }
-    .je-ampliado .je-campo-circulo { width: 22%; height: 14.7%; }
-    .je-ampliado .je-pos-lista { gap: 14px; }
-    .je-ampliado .je-pos-sigla { width: 46px; font-size: .9rem; padding: 5px 0; }
-    .je-ampliado .je-pos-nome { font-size: 1rem; }
-    .je-ampliado .je-pos-sub { font-size: .8rem; }
-
-    /* Mapa de calor: idem — a altura manda e o canvas é redesenhado no tamanho novo. */
-    .je-ampliado .je-heatmap-body { flex: 1 1 auto; min-height: 0; justify-content: center; }
-    .je-ampliado .je-heatmap-pitch { width: min(100%, 52vh); max-width: none; height: auto; }
-    .je-ampliado .je-heatmap-legend { max-width: 420px; }
-    .je-ampliado .je-heatmap-legend span { font-size: .75rem; }
-
-    /* Médias por jogo: donuts e chips maiores; o que não couber rola no card. */
-    .je-ampliado .je-donuts { gap: 28px; margin-bottom: 28px; }
-    .je-ampliado .je-donut-ring { width: 150px; height: 150px; }
-    .je-ampliado .je-donut-hole { width: 110px; height: 110px; font-size: 1.7rem; }
-    .je-ampliado .je-donut-label { font-size: 1.05rem; margin-top: 10px; }
-    .je-ampliado .je-donut-sub { font-size: .82rem; }
-    .je-ampliado .je-chips { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
-    .je-ampliado .je-chip { padding: 14px 8px; }
-    .je-ampliado .je-chip-valor { font-size: 1.6rem; }
-    .je-ampliado .je-chip-label { font-size: .7rem; }
-
-    @@media (max-width: 768px) {
-        .je-overlay { padding: 1rem .6rem; }
-        .je-card.je-ampliado { height: calc(100vh - 2rem); }
-        /* Lado a lado não cabe no celular: campo em cima, lista de posições embaixo. */
-        .je-ampliado .je-campo-row { flex-direction: column; align-items: center; }
-        .je-ampliado .je-campo { width: min(100%, 42vh); }
-        .je-ampliado .je-pos-lista { width: 100%; }
-        .je-ampliado .je-heatmap-pitch { width: min(100%, 42vh); }
-    }
-
-    .je-campo-row { display: flex; gap: 16px; align-items: flex-start; }
-    .je-campo {
-        position: relative; width: 130px; flex-shrink: 0; aspect-ratio: 2/3;
-        background: linear-gradient(180deg, #14532d 0%, #166534 100%);
-        border: 2px solid rgba(255,255,255,.2); border-radius: 8px; overflow: hidden;
-    }
-    .je-campo-linha { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,255,255,.2); }
-    .je-campo-circulo {
-        position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
-        border: 1.5px solid rgba(255,255,255,.2); border-radius: 50%; transform: translate(-50%, -50%);
-    }
-    .je-campo-area-sup, .je-campo-area-inf {
-        position: absolute; left: 22%; width: 56%; height: 15%; border: 1.5px solid rgba(255,255,255,.2);
-    }
-    .je-campo-area-sup { top: -1px; border-top: none; }
-    .je-campo-area-inf { bottom: -1px; border-bottom: none; }
-    .je-campo-dot {
-        position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; border-radius: 50%;
-        color: #0f172a; display: flex; align-items: center; justify-content: center;
-        font-size: 9px; font-weight: 800; border: 2px solid rgba(255,255,255,.7);
-        box-shadow: 0 2px 6px rgba(0,0,0,.5); z-index: 1; background: #22c55e;
-    }
-    .je-campo-dot-principal { background: #facc15; z-index: 2; }
-
-    .je-heatmap-badge {
-        font-size: .6rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-        background: rgba(212,165,32,.12); color: var(--gold-ink); border: 1px solid rgba(212,165,32,.25);
-        text-transform: none; letter-spacing: 0;
-    }
-    .je-heatmap-body { display: flex; flex-direction: column; align-items: center; }
-    .je-heatmap-pitch { position: relative; width: 100%; max-width: 210px; aspect-ratio: 68/105; border-radius: 6px; overflow: hidden; }
-    .je-heatmap-legend { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; width: 100%; max-width: 210px; }
-    .je-heatmap-legend span { font-size: .72rem; color: var(--text-dim); font-weight: 600; }
-    .je-heatmap-legend-bar { flex: 1; margin: 0 10px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #4ade80, #facc15, #f97316, #ef4444); }
-
-    .je-pos-lista { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
-    .je-pos-item { display: flex; align-items: center; gap: 8px; }
-    .je-pos-sigla {
-        flex-shrink: 0; width: 34px; text-align: center; padding: 2px 0; border-radius: 6px;
-        font-size: .72rem; font-weight: 800; background: var(--p-alt-3); color: var(--text-strong);
-    }
-    .je-pos-item-principal .je-pos-sigla { background: #facc15; color: #0f172a; }
-    .je-pos-nome { font-size: .85rem; font-weight: 600; color: var(--text); line-height: 1.2; }
-    .je-pos-sub { font-size: .75rem; color: var(--text-dim); }
-
-    .je-destaques-label { font-size: .82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 10px; }
-    .je-donuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
-    .je-donut { text-align: center; min-width: 0; }
     .je-donut-ring { width: 74px; height: 74px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
-    .je-donut-hole { width: 54px; height: 54px; border-radius: 50%; background: var(--p-2); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .9rem; color: var(--text-strong); }
-    .je-donut-label { font-size: .82rem; font-weight: 600; color: var(--text); margin-top: 6px; }
-    .je-donut-sub { font-size: .68rem; color: var(--text-dim); margin-top: 2px; }
-
-    .je-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
-    @@media (max-width: 560px) { .je-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .je-chip { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; text-align: center; min-width: 0; }
-    .je-chip-valor { font-size: 1.05rem; font-weight: 800; color: var(--text-strong); line-height: 1; }
-    .je-chip-label { font-size: .74rem; color: var(--text-dim); margin-top: 3px; line-height: 1.2; hyphens: auto; }
-
-    .je-section { margin-bottom: 24px; }
-    .je-section-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; cursor: pointer; background: none; border: none; width: 100%; padding: 0 0 16px; border-bottom: 1px solid transparent; }
-    .je-section-row.je-com-linha { border-bottom-color: var(--line); }
-    .je-section-titulo { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--text-strong); white-space: nowrap; }
-    .je-section-linha { flex: 1; height: 1px; background: var(--p-3); }
-    .je-section-badge { font-size: .68rem; padding: 2px 10px; background: var(--p-2); border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text-dim); font-weight: 600; }
-    .je-section-chevron { color: var(--text-dim); flex-shrink: 0; transition: transform .15s; }
-
-    .je-season-selector { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-    .je-season-btn {
-        background: var(--p-1); border: 1px solid var(--line); color: var(--text-muted);
-        font-size: .8rem; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: all .15s;
-    }
-    .je-season-btn.active, .je-season-btn:hover { background: #d4a520; border-color: #d4a520; color: #141414; }
-
-    .je-temporada-grid { display: grid; gap: 1rem; }
-    .je-temporada-card { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-    .je-temporada-header { display: flex; align-items: center; gap: .75rem; padding: 14px 20px; border-bottom: 1px solid var(--line-soft); background: var(--p-0); }
-    .je-temporada-logo { width: 28px; height: 28px; object-fit: contain; }
-    .je-temporada-nome { font-size: 1rem; font-weight: 700; color: var(--text-strong); flex: 1; min-width: 0; }
-    .je-temporada-pais { font-size: .75rem; color: var(--text-dim); display: flex; align-items: center; gap: 5px; }
-    .je-rating-badge {
-        font-size: .9rem; font-weight: 800; padding: 2px 10px; border-radius: 999px;
-        background: rgba(212,165,32,.12); color: var(--gold-ink); border: 1px solid rgba(212,165,32,.25); flex-shrink: 0;
-    }
-    .je-rating-badge.je-rating-sistema {
-        background: rgba(59,130,246,.12); color: var(--info); border-color: rgba(59,130,246,.3);
-    }
-    .je-rating-grupo { display: flex; gap: .4rem; align-items: center; flex-shrink: 0; }
-    .je-rating-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .je-rating-fonte { font-size: .7rem; font-weight: 600; color: var(--text-dim); }
-    .je-temporada-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
-    .je-stat-box { padding: 14px 8px; text-align: center; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
-    .je-stat-val { font-size: 1.5rem; font-weight: 800; line-height: 1; color: var(--text-strong); }
-    .je-stat-lbl { font-size: .74rem; color: var(--text-dim); margin-top: 3px; font-weight: 600; }
-    .je-stat-val.hl-green  { color: var(--ok); }
-    .je-stat-val.hl-blue   { color: var(--info); }
-    .je-stat-val.hl-orange { color: var(--warn); }
-    .je-stat-val.hl-yellow { color: var(--warn); }
-    .je-temporada-footer { display: flex; gap: .5rem; flex-wrap: wrap; padding: 10px 20px; background: rgba(0,0,0,.15); font-size: .72rem; color: var(--text-dim); }
-    .je-temporada-chip { background: rgba(255,255,255,.06); border-radius: 999px; padding: 2px 10px; display: flex; align-items: center; gap: .3rem; }
-
-    /* ── Histórico por jogo ── */
-    .je-jogos-lista { display: flex; flex-direction: column; gap: 8px; }
-    .je-jogo-card { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; transition: border-color .15s; }
-    .je-jogo-card:hover { border-color: var(--line-strong); }
-    .je-jogo-row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; flex-wrap: wrap; cursor: pointer; }
-    .je-jogo-row:hover .je-jogo-adv { color: var(--gold-ink); }
-    .je-jogo-badge { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0; }
-    .je-jogo-info { flex: 1; min-width: 0; }
-    .je-jogo-linha1 { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; flex-wrap: wrap; }
-    .je-jogo-escudo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; border-radius: 50%; }
-    /* Adversário clicável → página do time (sem disparar o clique do card) */
-    .je-jogo-adv-link { color: inherit; text-decoration: none; }
-    .je-jogo-adv-link:hover { color: var(--gold-ink); text-decoration: underline; }
-    .je-jogo-adv { font-size: .9rem; font-weight: 600; color: var(--text-strong); }
-    .je-jogo-placar { font-size: .82rem; color: var(--text-dimmer); font-weight: 500; margin-left: .3rem; }
     .je-tag { display: inline-flex; align-items: center; gap: 3px; font-size: .68rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
-    .je-tag-gol { background: rgba(34,197,94,.12); color: var(--ok); border: 1px solid rgba(34,197,94,.25); }
-    .je-tag-assist { background: rgba(251,146,60,.12); color: var(--warn); border: 1px solid rgba(251,146,60,.25); }
     .je-tag-craque { background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.35); }
-    .je-tag-auto { font-size: .62rem; font-weight: 600; color: var(--info); padding: 1px 8px; border-radius: 999px; background: rgba(56,189,248,.1); border: 1px solid rgba(56,189,248,.25); }
     .je-tag-sem { background: rgba(148,163,184,.12); color: var(--text-muted); font-size: .62rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(148,163,184,.25); }
-    .je-jogo-data { font-size: .68rem; color: var(--text-dimmer); }
-
-    .je-nota-circle { width: 52px; height: 52px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
-    .je-nota-val { font-size: 1rem; font-weight: 800; line-height: 1; }
-    .je-nota-label { font-size: .52rem; font-weight: 600; opacity: .75; letter-spacing: .04em; margin-top: 1px; }
 
     .je-ver-analise {
         font-size: .7rem; padding: 6px 12px; background: var(--p-2); border: 1px solid var(--line-strong); border-radius: 8px;
@@ -452,12 +119,6 @@
     }
     .je-ver-analise:hover { border-color: #d4a520; color: var(--gold-ink); }
     .je-ver-analise.aberto { border-color: #d4a520; color: var(--gold-ink); }
-
-    .je-stats-mini { display: flex; gap: 0; padding: 8px 18px; background: var(--p-0); border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
-    .je-stat-mini { flex: 1; text-align: center; padding: 0 4px; border-right: 1px solid var(--line-soft); min-width: 64px; }
-    .je-stat-mini:last-child { border-right: none; }
-    .je-stat-mini-val { font-size: 1rem; font-weight: 800; color: var(--text-strong); line-height: 1; }
-    .je-stat-mini-lbl { font-size: .58rem; color: var(--text-dimmer); text-transform: uppercase; margin-top: 1px; }
 
     .je-analise-panel { display: none; border-top: 1px solid var(--line-soft); background: var(--p-0); }
     .je-analise-panel.aberto { display: block; }
@@ -469,14 +130,6 @@
     .je-comentario { padding: 0 18px 10px; font-size: .78rem; color: var(--text-dim); font-style: italic; }
     .je-obs { padding: 0 18px 10px; display: flex; flex-direction: column; gap: 4px; }
     .je-obs-item { font-size: 12.5px; color: #a7f3d0; background: rgba(5,150,105,.12); border: 1px solid rgba(5,150,105,.4); border-radius: 8px; padding: 6px 10px; }
-
-    .je-historico-collapsed .je-jogo-card:nth-child(n+4) { display: none; }
-    .je-btn-expand {
-        display: block; width: 100%; background: var(--p-1); border: 1px dashed var(--line); border-radius: 10px;
-        color: var(--text-dim); font-size: .85rem; padding: .65rem 1rem; cursor: pointer; text-align: center; margin-top: .4rem;
-        transition: background .2s, color .2s;
-    }
-    .je-btn-expand:hover { background: var(--p-4); color: var(--text); }
 
     .je-sem-dados { text-align: center; color: var(--text-dim); padding: 3rem; font-size: .95rem; }
 
@@ -510,14 +163,6 @@
     /* Clube clicável dentro dos modais (semelhantes / comparar) */
     .je-clube-link { color: inherit; text-decoration: none; }
     .je-clube-link:hover { color: var(--gold-ink); text-decoration: underline; }
-
-    /* ── Modal: comparar jogadores ── */
-    .je-btn-comparar {
-        display: flex; align-items: center; gap: 7px; padding: 8px 16px;
-        background: rgba(96,165,250,0.1); border: 1px solid rgba(96,165,250,0.28); border-radius: 8px;
-        color: var(--info); font-size: .8rem; font-weight: 700; cursor: pointer;
-    }
-    .je-btn-comparar:hover { background: rgba(96,165,250,0.2); }
 
     /* ── Modal: transferência para clube fora do sistema ── */
     .je-tr-box { max-width: 760px; }
@@ -556,7 +201,6 @@
         color: var(--bad); background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
         border-radius: 999px; padding: .1rem .55rem;
     }
-    .je-badge-lesao .je-badge-lesao-retorno { font-weight: 500; opacity: .85; }
     .je-tr-filtro {
         width: 100%; background: var(--p-2); border: 1px solid var(--line-strong); border-radius: 8px;
         color: var(--text); font-size: .82rem; padding: 8px 12px; outline: none; font-family: inherit; margin-bottom: .8rem;
@@ -654,11 +298,6 @@
     .je-cmp-bar .seg-a.vence { background: #facc15; }
     .je-cmp-bar .seg-b.vence { background: #60a5fa; }
 
-    /* ── Cabeçalho de seção (histórico) — fixo, não recolhe mais ── */
-    .je-sec-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
-    .je-sec-cab .je-section-titulo { margin: 0; }
-    .je-sec-nota { font-size: .82rem; color: var(--text-dim); }
-
     /* Filtro do histórico: todos os jogos com escalação ou só os que jogou */
     .je-hist-filtro { display: inline-flex; gap: 4px; margin-left: auto; }
     .je-hist-filtro button {
@@ -683,7 +322,7 @@
     .je-hist tr.banco td { color: var(--text-dim); }
     .je-hist tr.banco .je-hist-adv { font-weight: 500; }
     /* Filtro "em campo" esconde as linhas de banco; "ver todos" (classe .todos)
-       libera as linhas além das primeiras 20 de cada filtro. */
+       libera as linhas além das primeiras 10 de cada filtro. */
     .je-hist.so-campo tr.banco, .je-hist.so-campo tr.banco + tr.je-hist-analise { display: none; }
     .je-hist:not(.so-campo):not(.todos) tr.mais-todos { display: none; }
     .je-hist.so-campo:not(.todos) tr.mais-campo { display: none; }
@@ -721,433 +360,361 @@
     .je-analise-comp span { color: var(--text-muted) !important; }
 </style>
 
-<div class="je">
-    <div class="je-top">
-        @* Para a lista de verdade: history.back() levava de volta para onde quer que a
-           pessoa tivesse vindo (a busca da home, o campinho da análise), não para "a lista". *@
-        <a asp-controller="Jogadores" asp-action="Index" class="je-voltar">← Jogadores</a>
-    </div>
+@{
+    var jog = Model.Jogador;
+    var pt = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+    var temNota = Model.TotalJogos > 0;
 
-    <!-- ── Header do jogador ─────────────────────────────────────────── -->
-    <div class="je-header theme-dark-zone">
-        <div class="je-header-inner">
+    // Faixa de cor da nota, igual para tabela, gráfico e histórico.
+    string FaixaNota(double nota) => nota switch
+    {
+        >= 8.5 => "elite", >= 7.5 => "otimo", >= 6.5 => "bom", >= 5.5 => "regular", _ => "fraco"
+    };
 
-            @if (Model.Jogador.Time?.EscudoUrl != null)
-            {
-                <a class="je-escudo-wrap" asp-controller="Times" asp-action="Details" asp-route-id="@Model.Jogador.TimeId" title="Ver @Model.Jogador.Time.Nome">
-                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Jogador.Time.EscudoUrl })" alt="" />
-                </a>
-            }
+    // Com IdApi os números vêm da api-football (ver ApiFootballPerfilService); o vínculo
+    // com o FotMob só é pedido para quem não tem IdApi.
+    var temFonteExterna = jog.IdApi != null || jog.IdFotMob != null;
+    var soFotMob = jog.IdApi == null && jog.IdFotMob != null;
 
-            <div class="je-foto-wrap">
-                @if (!string.IsNullOrWhiteSpace(Model.Jogador.FotoUrl))
-                {
-                    <img src="@Url.FotoSrc(Model.Jogador.FotoUrl)" onerror="this.onerror=null; this.src='/images/placeholder-jogador.png'" />
-                }
-                else
-                {
-                    <img src="/images/placeholder-jogador.png" />
-                }
-            </div>
+    // "Nº 22 Antonio" pequeno e "Rüdiger" grande. Partícula e "Júnior" acompanham o
+    // último nome: "van Dijk", "Silva Júnior".
+    var partes = jog.NomeExibicao.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var corte = partes.Length - 1;
+    string[] sufixos = { "junior", "júnior", "jr", "jr.", "neto", "filho", "sobrinho" };
+    string[] particulas = { "de", "da", "do", "dos", "das", "di", "del", "della", "van", "von", "der", "den", "ten", "la", "le", "el" };
+    if (corte > 0 && sufixos.Contains(partes[corte].ToLowerInvariant())) corte--;
+    while (corte > 0 && particulas.Contains(partes[corte - 1].ToLowerInvariant())) corte--;
+    // Nome completo termina no sobrenome da mãe em quem fala espanhol ("Jhon Adolfo Arias
+    // Andrade"): o destaque começa no nome pelo qual ele é conhecido ("J. Arias").
+    var conhecido = jog.Nome.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
+    var posConhecido = Array.FindLastIndex(partes, p => string.Compare(p, conhecido, pt,
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) == 0);
+    if (posConhecido > 0 && posConhecido < corte) corte = posConhecido;
+    while (corte > 0 && particulas.Contains(partes[corte - 1].ToLowerInvariant())) corte--;
+    var primeiroNome = string.Join(' ', partes.Take(Math.Max(corte, 0)));
+    var ultimoNome = string.Join(' ', partes.Skip(Math.Max(corte, 0)));
 
-            <div class="je-info">
-                <h1 class="je-nome">@Model.Jogador.NomeExibicao</h1>
-                <div class="je-meta">
-                    <span class="je-pos-badge">@PosicaoJogadorHelper.Sigla(Model.Jogador.Posicao)</span>
-                    @if (Model.Jogador.NumeroCamisa.HasValue)
-                    {
-                        <span class="je-meta-item">Nº @Model.Jogador.NumeroCamisa</span>
-                    }
-                    <span class="je-meta-item">@Model.Jogador.Idade anos</span>
-                    @if (Model.Jogador.Altura.HasValue)
-                    {
-                        <span class="je-meta-item">@Model.Jogador.Altura cm</span>
-                    }
-                    @if (Model.Jogador.Peso.HasValue)
-                    {
-                        <span class="je-meta-item">@Model.Jogador.Peso kg</span>
-                    }
-                    @if (Model.Jogador.Time != null)
-                    {
-                        <a class="je-meta-item je-meta-clube" asp-controller="Times" asp-action="Details" asp-route-id="@Model.Jogador.TimeId" title="Ver @Model.Jogador.Time.Nome">
-                            @if (!string.IsNullOrEmpty(Model.Jogador.Time.EscudoUrl))
-                            {
-                                <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Jogador.Time.EscudoUrl })" alt="" />
-                            }
-                            @Model.Jogador.Time.Nome
-                        </a>
-                    }
-                    @if (Model.Jogador.ContratoAte is DateOnly contratoAte)
-                    {
-                        var hoje = DateOnly.FromDateTime(DateTime.Today);
-                        var classeContrato = contratoAte < hoje ? "je-contrato-vencido"
-                            : contratoAte <= hoje.AddMonths(6) ? "je-contrato-perto" : "";
-                        var dicaContrato = string.Join(" · ", new[]
-                        {
-                            Model.Jogador.NoClubeDesde is DateOnly desde ? $"No clube desde {desde:dd/MM/yyyy}" : null,
-                            Model.Jogador.ContratoAtualizadoEm is DateTime em ? $"Fonte: Transfermarkt, conferido em {em.ToLocalTime():dd/MM/yyyy}" : "Fonte: Transfermarkt",
-                        }.Where(x => x != null));
-                        <span class="je-meta-item @classeContrato" title="@dicaContrato">
-                            <partial name="_VinculoJogador" model="Model.Jogador" /> @contratoAte.ToString("dd/MM/yyyy")
-                        </span>
-                    }
-                    @if (Model.Jogador.Nacionalidade != null)
-                    {
-                        var bandeiraUrl = FlagHelper.GetFlagImageUrl(Model.Jogador.Nacionalidade.Nome);
-                        <span class="je-meta-item" title="País de nascimento: @Model.Jogador.Nacionalidade.Nome">
-                            @if (bandeiraUrl != null)
-                            {
-                                <img src="@Url.Action("Imagem", "MediaProxy", new { url = bandeiraUrl })" alt="" />
-                            }
-                            @Model.Jogador.Nacionalidade.Nome
-                        </span>
-                    }
-                    @if (Model.Jogador.Selecao != null)
-                    {
-                        <a class="je-meta-item je-meta-clube" asp-controller="Times" asp-action="Details" asp-route-id="@Model.Jogador.SelecaoId" title="Seleção que defende: @Model.Jogador.Selecao.Nome">
-                            @if (!string.IsNullOrEmpty(Model.Jogador.Selecao.EscudoUrl))
-                            {
-                                <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Jogador.Selecao.EscudoUrl })" alt="" />
-                            }
-                            @Model.Jogador.Selecao.Nome
-                        </a>
-                    }
-                    @* Lesão em curso, informada pelo FotMob. Nasce vazio e some se não
-                       houver lesão: quem preenche é /Jogadores/SituacaoFisica, chamado
-                       depois que a tela já carregou — esta página não espera fonte
-                       externa nenhuma para aparecer. *@
-                    @if (Model.Jogador.IdFotMob != null)
-                    {
-                        <span class="je-badge-lesao" id="jeLesao" hidden></span>
-                    }
-                    @if (Model.Jogador.Aposentado)
-                    {
-                        <span class="je-tr-badge-aposentado"
-                              title="@(Model.Jogador.AposentadoEm.HasValue ? $"Marcado como aposentado em {Model.Jogador.AposentadoEm.Value.ToLocalTime():dd/MM/yyyy}" : "Marcado como aposentado")">
-                            🏁 Aposentado
-                        </span>
-                    }
-                </div>
-            </div>
+    // Topo na cor do clube, com texto legível em cima dela.
+    var corClube = Model.CorDoClube ?? "#1f2430";
+    var tintaClube = "#" + CoresUniformeHelper.NumeroLegivel(corClube);
 
-            <div class="je-acoes">
-                @if (competicoes.Count > 1 || temporadas.Count > 1)
-                {
-                    <form method="get" class="je-filtros">
-                        <input type="hidden" name="id" value="@Model.Jogador.Id" />
-                        @if (competicoes.Count > 1)
-                        {
-                            <div class="je-select-wrap">
-                                <select name="competicaoId" class="je-select" aria-label="Competição" onchange="this.form.submit()">
-                                    <option value="">Todas as competições</option>
-                                    @foreach (var c in competicoes)
-                                    {
-                                        <option value="@c.Id" selected="@(competicaoAtual == c.Id)">@c.Nome</option>
-                                    }
-                                </select>
-                                <div class="je-select-arrow">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9" /></svg>
-                                </div>
-                            </div>
-                        }
-                        else if (competicaoAtual.HasValue)
-                        {
-                            <input type="hidden" name="competicaoId" value="@competicaoAtual" />
-                        }
-                        @if (temporadas.Count > 1)
-                        {
-                            <div class="je-select-wrap">
-                                <select name="temporada" class="je-select" aria-label="Temporada" onchange="this.form.submit()">
-                                    <option value="">Todas as temporadas</option>
-                                    @foreach (var t in temporadas)
-                                    {
-                                        <option value="@t.Valor" selected="@(temporadaAtual == t.Valor)">@t.Rotulo</option>
-                                    }
-                                </select>
-                                <div class="je-select-arrow">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9" /></svg>
-                                </div>
-                            </div>
-                        }
-                    </form>
-                    @if (competicaoAtual.HasValue || temporadaAtual.HasValue)
-                    {
-                        <a href="/Jogadores/Estatisticas/@Model.Jogador.Id" class="je-clear">Limpar filtros</a>
-                    }
-                }
+    var analisados = Model.NotasPorJogo.Where(x => x.Analisado).ToList();
+    var ultimosDez = analisados.Take(10).Reverse().ToList();
 
-                <div class="je-acoes-links">
-                    @* Único ponto da tela que leva a dados externos. A busca no FotMob só
-                       acontece depois do clique — esta página não chama ninguém. Sem
-                       vínculo o botão fica visível e leva à identificação: sumir seria
-                       pior, porque ninguém descobriria que a função existe. *@
-                    @{
-                        // Com IdApi a tela usa a api-football (ver ApiFootballPerfilService);
-                        // o vínculo com o FotMob só é pedido para quem não tem IdApi.
-                        var temVinculoFotMob = Model.Jogador.IdApi != null || Model.Jogador.IdFotMob != null;
-                    }
-                    <a href="@(temVinculoFotMob
-                                ? $"/Jogadores/EstatisticasAvancadas/{Model.Jogador.Id}"
-                                : $"/Jogadores/VincularEstatisticas/{Model.Jogador.Id}")"
-                       class="je-acao principal"
-                       title="@(temVinculoFotMob
-                                ? "Carreira, títulos e números detalhados por competição."
-                                : "Este jogador ainda não está identificado na base avançada — clique para escolher.")">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
-                        @(temVinculoFotMob ? "Estatísticas avançadas" : "Identificar para estatísticas avançadas")
-                    </a>
-                    <a href="/AnotacoesJogador?jogadorId=@Model.Jogador.Id" class="je-acao">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-                        Observações
-                    </a>
-                    <details class="je-mais" id="jeMais">
-                        <summary class="je-acao">Mais ▾</summary>
-                        <div class="je-mais-menu">
-                            <button type="button" class="je-acao" onclick="fecharMais(); abrirSemelhantes()">Jogadores semelhantes</button>
-                            <button type="button" class="je-acao" onclick="fecharMais(); abrirComparar()">Comparar com outro jogador</button>
-                            <button type="button" class="je-acao" onclick="fecharMais(); abrirTransferencias()">Transferências</button>
-                        </div>
-                    </details>
-                </div>
-            </div>
+    // Tabela por competição: a temporada do filtro ou, sem filtro, a mais recente.
+    var emCampoLista = Model.NotasPorJogo.Where(x => x.EntrouEmCampo).ToList();
+    var temporadaTabela = temporadaAtual ?? (emCampoLista.Count > 0 ? emCampoLista.Max(x => x.Jogo.Temporada) : 0);
+    var rotuloTemporada = temporadas.FirstOrDefault(t => t.Valor == temporadaTabela).Rotulo ?? temporadaTabela.ToString();
+    var porCompeticao = emCampoLista
+        .Where(x => x.Jogo.Temporada == temporadaTabela)
+        .GroupBy(x => x.Jogo.CompeticaoId)
+        .Select(g => new
+        {
+            Nome = competicoes.FirstOrDefault(c => c.Id == g.Key)?.Nome ?? "Outra competição",
+            Jogos = g.Count(), Gols = g.Sum(x => x.Gols), Assist = g.Sum(x => x.Assistencias),
+            Nota = g.Any(x => x.Analisado) ? g.Where(x => x.Analisado).Average(x => x.NotaFinal) : (double?)null,
+        })
+        .OrderByDescending(x => x.Jogos).ToList();
+}
+
+<div class="je fj" style="--clube:@corClube; --clube-tinta:@tintaClube">
+
+    <!-- ── Topo da ficha ─────────────────────────────────────────────── -->
+    <header class="fj-topo">
+        <div class="fj-foto">
+            <img src="@(string.IsNullOrWhiteSpace(jog.FotoUrl) ? "/images/placeholder-jogador.png" : Url.FotoSrc(jog.FotoUrl))"
+                 alt="@jog.NomeExibicao" onerror="this.onerror=null; this.src='/images/placeholder-jogador.png'" />
         </div>
-    </div>
 
-    <!-- ── Conteúdo principal ────────────────────────────────────────── -->
-    <div class="je-main">
-
-        <!-- Cards de resumo -->
-        @{
-            var temNota = Model.TotalJogos > 0;
-            var convocadoEm = Model.TotalJogosParticipados;
-        }
-        <div class="je-resumo">
-            <div class="je-resumo-card destaque">
-                <div class="je-resumo-label">Média geral</div>
-                <div class="je-resumo-valor">@(temNota ? Model.MediaNotas.ToString("0.0") : "–")</div>
+        <div class="fj-quem">
+            @* Para a lista de verdade: history.back() levava de volta para onde quer que a
+               pessoa tivesse vindo (a busca da home, o campinho da análise), não para "a lista". *@
+            <a asp-controller="Jogadores" asp-action="Index" class="fj-voltar">← Jogadores</a>
+            <div class="fj-nome">
+                <h1><span>@(jog.NumeroCamisa.HasValue ? $"Nº {jog.NumeroCamisa} " : "")@primeiroNome</span> @ultimoNome</h1>
+                @* Idade zero é "sem data de nascimento" (Jogador.Idade). *@
+                @if (jog.Idade > 0) { <span class="fj-idade">@jog.Idade anos</span> }
+            </div>
+            <div class="fj-media">
+                <span class="rot">Nota média</span>
                 @if (temNota)
                 {
-                    <div class="je-resumo-regua" role="img" aria-label="Média @Model.MediaNotas.ToString("0.0") de 10">
-                        <span style="width:@((Model.MediaNotas / 10.0 * 100).ToString("0", inv))%"></span>
-                    </div>
-                    <div class="je-resumo-det">@LabelNota(Model.MediaNotas) em @Model.TotalJogos @(Model.TotalJogos == 1 ? "jogo avaliado" : "jogos avaliados")</div>
+                    <span class="fj-regua" aria-hidden="true"><span style="width:@((Model.MediaNotas * 10).ToString("0", inv))%"></span></span>
+                    <strong>@Model.MediaNotas.ToString("0.0", pt)</strong>
+                    <span class="rot">@LabelNota(Model.MediaNotas) em @Model.TotalJogos @(Model.TotalJogos == 1 ? "jogo" : "jogos")</span>
                 }
                 else
                 {
-                    <div class="je-resumo-det">Nenhum jogo avaliado ainda</div>
+                    <span class="rot">nenhum jogo avaliado ainda</span>
                 }
             </div>
-            <div class="je-resumo-card">
-                <div class="je-resumo-label">Jogos</div>
-                <div class="je-resumo-valor">@Model.JogosEmCampo</div>
-                <div class="je-resumo-det" title="Partidas com escalação, contando as em que ficou só no banco">
-                    @(convocadoEm > Model.JogosEmCampo ? $"em campo, de {convocadoEm} relacionados" : "em campo")
-                </div>
+            <div class="fj-clubes">
+                @if (jog.Time != null)
+                {
+                    <a asp-controller="Times" asp-action="Details" asp-route-id="@jog.TimeId" title="Ver @jog.Time.Nome">
+                        @if (!string.IsNullOrEmpty(jog.Time.EscudoUrl))
+                        {
+                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = jog.Time.EscudoUrl })" alt="" onerror="this.remove()" />
+                        }
+                        @jog.Time.Nome
+                    </a>
+                }
+                @if (jog.Nacionalidade != null)
+                {
+                    var bandeiraUrl = FlagHelper.GetFlagImageUrl(jog.Nacionalidade.Nome);
+                    <span title="País de nascimento">
+                        @if (bandeiraUrl != null)
+                        {
+                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = bandeiraUrl })" alt="" onerror="this.remove()" />
+                        }
+                        @jog.Nacionalidade.Nome
+                    </span>
+                }
+                @* Lesão em curso: quem preenche é a parte externa, depois que a tela carregou. *@
+                <span class="je-badge-lesao" id="jeLesao" hidden></span>
+                @if (jog.Aposentado)
+                {
+                    <span class="je-tr-badge-aposentado"
+                          title="@(jog.AposentadoEm.HasValue ? $"Marcado como aposentado em {jog.AposentadoEm.Value.ToLocalTime():dd/MM/yyyy}" : "Marcado como aposentado")">🏁 Aposentado</span>
+                }
             </div>
-            <div class="je-resumo-card">
-                <div class="je-resumo-label">Minutos</div>
-                <div class="je-resumo-valor">@Model.TotalMinutos.ToString("N0")</div>
-                <div class="je-resumo-det">@(Model.MinutosPorJogo is int mpj ? $"{mpj} por jogo" : "sem minutagem importada")</div>
-            </div>
-            <div class="je-resumo-card">
-                <div class="je-resumo-label">Gols</div>
-                <div class="je-resumo-valor">@Model.TotalGols</div>
-            </div>
-            <div class="je-resumo-card">
-                <div class="je-resumo-label">Assistências</div>
-                <div class="je-resumo-valor">@Model.TotalAssistencias</div>
+            <div class="fj-acoes">
+                <button type="button" class="fj-btn" onclick="abrirComparar()">Comparar</button>
+                <a href="/AnotacoesJogador?jogadorId=@jog.Id" class="fj-btn">Observações</a>
+                <details class="je-mais" id="jeMais">
+                    <summary class="fj-btn">Mais ▾</summary>
+                    <div class="je-mais-menu">
+                        <button type="button" onclick="fecharMais(); abrirSemelhantes()">Jogadores semelhantes</button>
+                        <button type="button" onclick="fecharMais(); abrirTransferencias()">Registrar transferência</button>
+                        @if (soFotMob)
+                        {
+                            <a href="/Jogadores/VincularEstatisticas/@jog.Id">Corrigir identificação externa</a>
+                            @* Sobrescreve dados do cadastro: pede confirmação antes. *@
+                            <form asp-action="SincronizarFotMob" asp-route-id="@jog.Id" method="post"
+                                  onsubmit="return confirm('Sincronizar o cadastro com o FotMob?\n\nFoto, nome, altura, idade e nacionalidade passam a ser os do perfil externo, só nos campos que estiverem diferentes.')">
+                                <button type="submit">Sincronizar com FotMob</button>
+                            </form>
+                        }
+                    </div>
+                </details>
             </div>
         </div>
 
-        <!-- Perfil tático: posições em campo + mapa de calor + médias por jogo -->
-        @{
-            var competicaoNomeAtual = competicaoAtual.HasValue
-                ? competicoes.FirstOrDefault(c => c.Id == competicaoAtual)?.Nome
-                : "Todas as competições";
-        }
-        @if (Model.PosicoesJogadas.Any() || Model.PontosHeatmap.Any() || Model.Medias != null)
+        <dl class="fj-dados">
+            <div><dt>Posição</dt><dd>@(string.IsNullOrWhiteSpace(jog.Posicao) ? "Não informada" : jog.Posicao.Replace("/", ", "))</dd></div>
+            <div id="fjValor" @(jog.ValorMercado == null ? "hidden" : null)>
+                <dt>Valor de mercado</dt><dd><span class="fj-valor">@(jog.ValorMercado is long valor ? ValorEuros.Formatar(valor) : "")</span></dd>
+            </div>
+            @if (jog.Altura.HasValue || jog.Peso.HasValue)
+            {
+                <div>
+                    <dt>@(jog.Altura.HasValue && jog.Peso.HasValue ? "Altura e peso" : jog.Altura.HasValue ? "Altura" : "Peso")</dt>
+                    <dd>@string.Join(", ", new[] { jog.Altura is int alt ? $"{(alt / 100.0).ToString("0.00", pt)} m" : null, jog.Peso is int peso ? $"{peso} kg" : null }.Where(x => x != null))</dd>
+                </div>
+            }
+            @if (jog.ContratoAte is DateOnly contratoAte)
+            {
+                var hoje = DateOnly.FromDateTime(DateTime.Today);
+                var classeContrato = contratoAte < hoje ? "vencido" : contratoAte <= hoje.AddMonths(6) ? "perto" : "";
+                <div title="@(jog.ContratoAtualizadoEm is DateTime em ? $"Fonte: Transfermarkt, conferido em {em.ToLocalTime():dd/MM/yyyy}" : "Fonte: Transfermarkt")">
+                    <dt><partial name="_VinculoJogador" model="jog" /></dt><dd class="@classeContrato">@contratoAte.ToString("dd/MM/yyyy")</dd>
+                </div>
+            }
+            @if (jog.Selecao != null)
+            {
+                <div><dt>Seleção</dt><dd><a asp-controller="Times" asp-action="Details" asp-route-id="@jog.SelecaoId">@jog.Selecao.Nome</a></dd></div>
+            }
+            @if (jog.NoClubeDesde is DateOnly desde)
+            {
+                <div><dt>No clube desde</dt><dd>@desde.ToString("dd/MM/yyyy")</dd></div>
+            }
+        </dl>
+    </header>
+
+    <nav class="fj-nav" aria-label="Seções da página">
+        <a href="#desempenho">Desempenho</a>
+        <a href="#notas">Notas no site</a>
+        <a href="#jogos">Jogos</a>
+        <a href="#carreira">Carreira</a>
+        @if (temFonteExterna) { <a href="#lesoes">Lesões e títulos</a> }
+    </nav>
+
+    <!-- ── Desempenho (fonte externa, carrega depois) ────────────────── -->
+    <section class="fj-sec" id="desempenho">
+        @if (temFonteExterna)
         {
-            <div class="je-perfil-grid">
-                @if (Model.PosicoesJogadas.Any())
-                {
-                    <div class="je-card">
-                        <div class="je-card-titulo">Posições em campo</div>
-                        <div class="je-campo-row">
-                            <div class="je-campo theme-dark-zone">
-                                <div class="je-campo-linha"></div>
-                                <div class="je-campo-circulo"></div>
-                                <div class="je-campo-area-sup"></div>
-                                <div class="je-campo-area-inf"></div>
-                                @foreach (var p in Model.PosicoesJogadas)
-                                {
-                                    var principal = p == Model.PosicoesJogadas[0];
-                                    <div class="je-campo-dot @(principal ? "je-campo-dot-principal" : "")"
-                                         style="left:@p.X.ToString("0.#", inv)%; top:@p.Y.ToString("0.#", inv)%;"
-                                         title="@NomePosicao(p.Posicao) — @p.Jogos jogo(s) (@p.Pct%)">
-                                        @SiglaPosicao(p.Posicao)
-                                    </div>
-                                }
-                            </div>
-                            <div class="je-pos-lista">
-                                @foreach (var p in Model.PosicoesJogadas)
-                                {
-                                    var principal = p == Model.PosicoesJogadas[0];
-                                    <div class="je-pos-item @(principal ? "je-pos-item-principal" : "")">
-                                        <span class="je-pos-sigla">@SiglaPosicao(p.Posicao)</span>
-                                        <div style="flex:1; min-width:0;">
-                                            <div class="je-pos-nome">@NomePosicao(p.Posicao)</div>
-                                            <div class="je-pos-sub">@p.Jogos @(p.Jogos == 1 ? "jogo" : "jogos") (@p.Pct%)</div>
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                }
-
-                @if (Model.PontosHeatmap.Any())
-                {
-                    <div class="je-card">
-                        <div class="je-card-titulo" style="display:flex; align-items:center; justify-content:space-between;">
-                            <span>Mapa de calor</span>
-                            <span class="je-heatmap-badge">@competicaoNomeAtual</span>
-                        </div>
-                        <div class="je-heatmap-body">
-                        <div id="jeHeatmapCampo" class="je-heatmap-pitch theme-dark-zone">
-                            <svg viewBox="0 0 680 1050" xmlns="http://www.w3.org/2000/svg" style="position:absolute; inset:0; width:100%; height:100%;">
-                                <rect width="680" height="1050" fill="#0d3d1f" />
-                                <rect x="0" y="0" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="150" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="300" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="450" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="600" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="750" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="0" y="900" width="680" height="75" fill="#0e4221" opacity="0.5" />
-                                <rect x="5" y="5" width="670" height="1040" rx="2" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3" />
-                                <line x1="5" y1="525" x2="675" y2="525" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <circle cx="340" cy="525" r="91.5" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <circle cx="340" cy="525" r="4" fill="rgba(255,255,255,0.5)" />
-                                <rect x="129" y="5" width="422" height="132" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <rect x="229" y="5" width="222" height="55" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <circle cx="340" cy="116" r="4" fill="rgba(255,255,255,0.5)" />
-                                <path d="M 251 137 A 91.5 91.5 0 0 0 429 137" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <rect x="273" y="0" width="134" height="18" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
-                                <rect x="129" y="913" width="422" height="132" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <rect x="229" y="990" width="222" height="55" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <circle cx="340" cy="934" r="4" fill="rgba(255,255,255,0.5)" />
-                                <path d="M 251 913 A 91.5 91.5 0 0 1 429 913" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" />
-                                <rect x="273" y="1032" width="134" height="18" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
-                            </svg>
-                        </div>
-                        <div class="je-heatmap-legend">
-                            <span>Baixa</span>
-                            <div class="je-heatmap-legend-bar"></div>
-                            <span>Alta</span>
-                        </div>
-                        </div>
-                    </div>
-                }
-
-                @if (Model.Medias != null)
-                {
-                    var m = Model.Medias;
-                    <div class="je-card">
-                        <div class="je-card-titulo">Médias por jogo <span class="je-card-nota">em @m.Jogos jogo@(m.Jogos == 1 ? "" : "s") com estatísticas importadas</span></div>
-
-                        @{
-                            // Os donuts são os 3 fundamentos em que o jogador melhor
-                            // se sai (ranking calculado no controller) — o restante
-                            // do catálogo desce para os chips.
-                            var destaques = m.Metricas.Take(3).ToList();
-                            var demais = m.Metricas.Skip(3).ToList();
-                        }
-
-                        @if (destaques.Any())
-                        {
-                            <div class="je-destaques-label">Onde ele mais se destaca</div>
-                            <div class="je-donuts">
-                                @foreach (var met in destaques)
-                                {
-                                    <div class="je-donut">
-                                        <div class="je-donut-ring" style="background: conic-gradient(@met.Cor 0 @(met.PreenchimentoPct)%, var(--p-3) @(met.PreenchimentoPct)% 100%);">
-                                            <div class="je-donut-hole">@(met.Pct.HasValue ? $"{met.Pct}%" : met.Media.ToString("0.#"))</div>
-                                        </div>
-                                        <div class="je-donut-label">@met.Rotulo</div>
-                                        <div class="je-donut-sub">
-                                            @(met.Pct.HasValue
-                                                ? $"{met.Media.ToString("0.#")} por jogo, {met.SufixoPct}"
-                                                : "por jogo")
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                        }
-
-                        @if (demais.Any())
-                        {
-                            <div class="je-chips">
-                                @foreach (var met in demais)
-                                {
-                                    <div class="je-chip">
-                                        <div class="je-chip-valor">@met.Media.ToString("0.#")</div>
-                                        <div class="je-chip-label">@met.Rotulo</div>
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
+            <div data-slot="desempenho" aria-live="polite">
+                <h2 class="fj-titulo">Desempenho na competição</h2>
+                <p class="fj-carregando">Carregando os números da liga…</p>
             </div>
         }
-
-
-        <!-- Histórico por Temporada (aberto: carrega junto com a página) -->
-        @if (Model.Jogador.IdApi.HasValue)
+        else
         {
-            <section class="je-section">
-                <div class="je-sec-cab">
-                    <h2 class="je-section-titulo">Histórico por temporada</h2>
-                    <span class="je-sec-nota">Números de cada competição na temporada, segundo a importação.</span>
-                </div>
-                <div class="je-season-selector" id="seasonSelector" role="group" aria-label="Temporada">
-                    @{
-                        var anoAtual = DateTime.Now.Year;
-                    }
-                    @for (int ano = anoAtual; ano >= anoAtual - 3; ano--)
-                    {
-                        <button type="button" class="je-season-btn @(ano == anoAtual ? "active" : "")"
-                                aria-pressed="@(ano == anoAtual ? "true" : "false")"
-                                onclick="carregarTemporada(@Model.Jogador.Id, @ano, this)">
-                            @ano
-                        </button>
-                    }
-                </div>
-                <div id="temporadaContainer"></div>
-            </section>
+            <h2 class="fj-titulo">Desempenho na competição</h2>
+            <p class="fj-aviso">Este jogador ainda não está identificado na base de estatísticas, então não há comparação com a liga, carreira nem títulos.
+                <a href="/Jogadores/VincularEstatisticas/@jog.Id">Identificar jogador</a></p>
         }
+        @* Sem a fonte externa, valem as médias dos jogos importados. *@
+        @if (Model.Medias is { Metricas.Count: > 0 } medias)
+        {
+            <div id="fjMedias" @(temFonteExterna ? "hidden" : null)>
+                <h3 class="fj-tag">Médias por jogo no site</h3>
+                <dl class="fj-medias">
+                    @foreach (var met in medias.Metricas)
+                    {
+                        <div><dt>@met.Rotulo</dt><dd>@met.Media.ToString("0.#", pt)@(met.Pct.HasValue ? $" ({met.Pct}{met.SufixoPct})" : "")</dd></div>
+                    }
+                </dl>
+                <p class="fj-sub">Em @medias.Jogos @(medias.Jogos == 1 ? "jogo" : "jogos") com estatísticas importadas.</p>
+            </div>
+        }
+    </section>
+
+    <!-- ── Notas no site ─────────────────────────────────────────────── -->
+    <section class="fj-sec alt" id="notas">
+        <div class="fj-sec-cab">
+            <div>
+                <h2 class="fj-titulo">Notas no site</h2>
+                <p class="fj-sub">Só os jogos que estão aqui. O filtro vale também para a lista de jogos.</p>
+            </div>
+            @if (competicoes.Count > 1 || temporadas.Count > 1 || competicaoAtual.HasValue || temporadaAtual.HasValue)
+            {
+                <form method="get" action="/Jogadores/Estatisticas/@jog.Id#notas" class="fj-filtros">
+                    @if (ViewBag.TemporadaId is string tid && tid.Length > 0)
+                    {
+                        <input type="hidden" name="temporadaId" value="@tid" />
+                    }
+                    @if (competicoes.Count > 1)
+                    {
+                        <select name="competicaoId" class="fj-select" aria-label="Competição das notas" onchange="this.form.submit()">
+                            <option value="">Todas as competições</option>
+                            @foreach (var c in competicoes)
+                            {
+                                <option value="@c.Id" selected="@(competicaoAtual == c.Id)">@c.Nome</option>
+                            }
+                        </select>
+                    }
+                    else if (competicaoAtual.HasValue)
+                    {
+                        <input type="hidden" name="competicaoId" value="@competicaoAtual" />
+                    }
+                    @if (temporadas.Count > 1)
+                    {
+                        <select name="temporada" class="fj-select" aria-label="Temporada das notas" onchange="this.form.submit()">
+                            <option value="">Todas as temporadas</option>
+                            @foreach (var t in temporadas)
+                            {
+                                <option value="@t.Valor" selected="@(temporadaAtual == t.Valor)">@t.Rotulo</option>
+                            }
+                        </select>
+                    }
+                    @if (competicaoAtual.HasValue || temporadaAtual.HasValue)
+                    {
+                        <a href="/Jogadores/Estatisticas/@jog.Id#notas" class="je-clear">Limpar filtros</a>
+                    }
+                </form>
+            }
+        </div>
+
+        <dl class="fj-numeros">
+            <div><dt>Nota média</dt><dd>@(temNota ? Model.MediaNotas.ToString("0.0", pt) : "–")</dd></div>
+            <div><dt>Jogos em campo</dt><dd>@Model.JogosEmCampo</dd></div>
+            <div><dt>Minutos</dt><dd>@Model.TotalMinutos.ToString("N0", pt)</dd></div>
+            @if (Model.MinutosPorJogo is int mpj) { <div><dt>Minutos por jogo</dt><dd>@mpj</dd></div> }
+            <div><dt>Gols</dt><dd>@Model.TotalGols</dd></div>
+            <div><dt>Assistências</dt><dd>@Model.TotalAssistencias</dd></div>
+        </dl>
+
+        <div class="fj-trio">
+            @if (ultimosDez.Count > 1)
+            {
+                <div>
+                    <h3 class="fj-tag">Últimos @ultimosDez.Count jogos</h3>
+                    <div class="fj-barras">
+                        @foreach (var x in ultimosDez)
+                        {
+                            var rival = x.IsCasa ? x.Jogo.TimeVisitante?.Nome : x.Jogo.TimeCasa?.Nome;
+                            var nota = x.NotaFinal.ToString("0.0", pt);
+                            <a href="/Jogos/Analisar/@x.Jogo.Id" title="@rival: nota @nota" aria-label="@DateHelper.FormatarData(x.Jogo.Data, "dd/MM"), @rival, nota @nota">
+                                <b>@nota</b>
+                                <i class="fj-n @FaixaNota(x.NotaFinal)" style="height:@((x.NotaFinal * 14).ToString("0", inv))px"></i>
+                                <small>@DateHelper.FormatarData(x.Jogo.Data, "dd/MM")</small>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+            @if (porCompeticao.Count > 0)
+            {
+                <div>
+                    <h3 class="fj-tag">Temporada @rotuloTemporada</h3>
+                    <div class="fj-rolar">
+                        <table class="fj-tabela">
+                            <thead><tr><th scope="col">Competição</th><th scope="col" class="num">Jogos</th><th scope="col" class="num">Gols</th><th scope="col" class="num">Assist.</th><th scope="col" class="num">Nota</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in porCompeticao)
+                                {
+                                    <tr>
+                                        <td>@c.Nome</td><td class="num">@c.Jogos</td><td class="num">@c.Gols</td><td class="num">@c.Assist</td>
+                                        <td class="num">@if (c.Nota is double media) { <span class="fj-n @FaixaNota(media)">@media.ToString("0.0", pt)</span> } else { <text>–</text> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            @if (porCompeticao.Count > 1)
+                            {
+                                <tfoot><tr><th scope="row">Total</th><td class="num">@porCompeticao.Sum(c => c.Jogos)</td><td class="num">@porCompeticao.Sum(c => c.Gols)</td><td class="num">@porCompeticao.Sum(c => c.Assist)</td><td></td></tr></tfoot>
+                            }
+                        </table>
+                    </div>
+                </div>
+            }
+            @if (Model.PosicoesJogadas.Any() || Model.PontosHeatmap.Any())
+            {
+                <div>
+                    <h3 class="fj-tag">Posição e mapa de calor</h3>
+                    @* Campo deitado: o ataque é para a direita. As coordenadas salvas são do
+                       campo em pé (0 = ataque, em cima), daí a troca de eixos. *@
+                    <div class="fj-campo" id="jeHeatmapCampo">
+                        <svg viewBox="0 0 150 100" preserveAspectRatio="none" aria-hidden="true"><path d="M3 3h144v94H3zM75 3v94M3 27h20v46H3M147 27h-20v46h20" /><circle cx="75" cy="50" r="12" /></svg>
+                        @foreach (var p in Model.PosicoesJogadas)
+                        {
+                            <span class="fj-ponto @(p == Model.PosicoesJogadas[0] ? "principal" : "")"
+                                  style="left:@((100 - p.Y).ToString("0.#", inv))%; top:@p.X.ToString("0.#", inv)%"
+                                  title="@NomePosicao(p.Posicao): @p.Jogos jogo(s), @p.Pct%">@SiglaPosicao(p.Posicao)</span>
+                        }
+                    </div>
+                    <p class="fj-sub">@string.Join(", ", Model.PosicoesJogadas.Take(4).Select(p => $"{NomePosicao(p.Posicao)}: {p.Jogos} {(p.Jogos == 1 ? "jogo" : "jogos")} ({p.Pct}%)"))@(Model.PosicoesJogadas.Count > 4 ? $" e mais {Model.PosicoesJogadas.Count - 4}" : "")</p>
+                </div>
+            }
+        </div>
+    </section>
 
         <!-- Histórico por Jogo: uma linha por partida, aberto -->
         @{
             var jogosEmCampo = Model.NotasPorJogo.Count(x => x.EntrouEmCampo);
             var soBanco = Model.NotasPorJogo.Count - jogosEmCampo;
-            const int linhasVisiveis = 20;
+            const int linhasVisiveis = 10;
         }
-        <section class="je-section">
-            <div class="je-sec-cab">
-                <h2 class="je-section-titulo">Histórico por jogo</h2>
-                <span class="je-sec-nota">Clique numa linha para abrir a análise da partida.</span>
-                @if (jogosEmCampo > 0)
-                {
-                    <a class="je-ver-analise" href="@Url.Action("SomaJogos", "Jogadores", new { id = Model.Jogador.Id })"
-                       title="Escolher jogos (últimos N, contra um adversário...) e ver a soma das estatísticas">Somar jogos</a>
-                }
-                @if (soBanco > 0 && jogosEmCampo > 0)
-                {
-                    <div class="je-hist-filtro" role="group" aria-label="Quais jogos mostrar">
-                        <button type="button" aria-pressed="true" data-hist="campo" onclick="filtrarHistorico('campo')">Em campo (@jogosEmCampo)</button>
-                        <button type="button" aria-pressed="false" data-hist="todos" onclick="filtrarHistorico('todos')">Todos (@Model.NotasPorJogo.Count)</button>
-                    </div>
-                }
+        <section class="fj-sec" id="jogos">
+            <div class="fj-sec-cab">
+                <div>
+                    <h2 class="fj-titulo">Jogos</h2>
+                    <p class="fj-sub">Clique numa linha para abrir a análise da partida.</p>
+                </div>
+                <div class="fj-filtros">
+                    @if (soBanco > 0 && jogosEmCampo > 0)
+                    {
+                        <div class="je-hist-filtro" role="group" aria-label="Quais jogos mostrar">
+                            <button type="button" aria-pressed="true" data-hist="campo" onclick="filtrarHistorico('campo')">Em campo (@jogosEmCampo)</button>
+                            <button type="button" aria-pressed="false" data-hist="todos" onclick="filtrarHistorico('todos')">Todos (@Model.NotasPorJogo.Count)</button>
+                        </div>
+                    }
+                    @if (jogosEmCampo > 0)
+                    {
+                        <a class="fj-btn" href="@Url.Action("SomaJogos", "Jogadores", new { id = Model.Jogador.Id })"
+                           title="Escolher jogos (últimos N, contra um adversário...) e ver a soma das estatísticas">Somar jogos</a>
+                    }
+                </div>
             </div>
 
             @if (!Model.NotasPorJogo.Any())
@@ -1244,7 +811,7 @@
                             <span class="je-hist-adv">
                                 @if (!string.IsNullOrEmpty(adversarioEscudo))
                                 {
-                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = adversarioEscudo })" alt="" />
+                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = adversarioEscudo })" alt="" onerror="this.style.visibility='hidden'" />
                                 }
                                 else
                                 {
@@ -1276,7 +843,7 @@
                             @if (item.Analisado)
                             {
                                 <span class="je-hist-nota" title="@(item.OrigemManual ? "Nota da sua análise" : "Nota automática, calculada das estatísticas importadas")">
-                                    <strong style="color:@notaColor;">@item.NotaFinal.ToString("0.0")</strong>
+                                    <span class="fj-n @FaixaNota(item.NotaFinal)">@item.NotaFinal.ToString("0.0", pt)</span>
                                     <small>@notaLabel@(item.OrigemManual ? "" : ", automática")</small>
                                 </span>
                             }
@@ -1376,9 +943,30 @@
                 }
                 </div>
             }
-        </section>
+        <div data-slot="jogos"></div>
+    </section>
 
-    </div>
+    <!-- ── Carreira ──────────────────────────────────────────────────── -->
+    <section class="fj-sec alt" id="carreira">
+        <h2 class="fj-titulo">Carreira</h2>
+        @if (temFonteExterna)
+        {
+            <div data-slot="carreira"><p class="fj-carregando">Carregando a carreira…</p></div>
+        }
+        else if (Model.Transferencias is not { Itens.Count: > 0 })
+        {
+            <p class="fj-sub">Sem dados de carreira para este jogador.</p>
+        }
+        <partial name="_TransferenciasJogador" model="Model" />
+    </section>
+
+    @if (temFonteExterna)
+    {
+        <section class="fj-sec" id="lesoes">
+            <h2 class="fj-titulo">Lesões e títulos</h2>
+            <div data-slot="lesoes"><p class="fj-carregando">Carregando lesões e títulos…</p></div>
+        </section>
+    }
 </div>
 
 <!-- ── Modal: Jogadores semelhantes ─────────────────────────────────────── -->
@@ -1524,81 +1112,20 @@
         // site.js (com desenharMapaCalor) carrega depois do RenderBody no _Layout,
         // então só existe no fim do carregamento — espera o load pra não chamar
         // uma função ainda indefinida.
-        // Guardado em window: o canvas do heatmap é dimensionado em pixels a
-        // partir do tamanho do campo, então ao ampliar/fechar o card ele precisa
-        // ser redesenhado no tamanho novo (senão fica esticado e borrado).
+        // O canvas é dimensionado em pixels a partir do tamanho do campo: ao mudar a
+        // largura da janela precisa ser redesenhado, senão fica esticado e borrado.
         window.jePontosHeatmap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-            Model.PontosHeatmap.Select(p => new { x = p.X, y = p.Y, peso = p.Peso })));
+            Model.PontosHeatmap.Select(p => new { x = 100 - p.Y, y = p.X, peso = p.Peso })));
         window.jeRedesenharHeatmap = function () {
             if (window.desenharMapaCalor) desenharMapaCalor('jeHeatmapCampo', window.jePontosHeatmap);
         };
         window.addEventListener('load', window.jeRedesenharHeatmap);
+        window.addEventListener('resize', window.jeRedesenharHeatmap);
         </text>
     }
 
-    // ── "Ampliar" nos cards do perfil tático ─────────────────────────────────
-    (function () {
-        let ampliado = null;
-
-        function ajustarConteudo() {
-            // Único conteúdo desta tela que não é puro CSS: o canvas do heatmap
-            // é desenhado em pixels e precisa ser refeito no tamanho novo.
-            if (window.jeRedesenharHeatmap) window.jeRedesenharHeatmap();
-        }
-
-        function ajustarAposLayout() {
-            // 2 frames: o 1º aplica o novo layout, o 2º já tem o tamanho final.
-            // O timer cobre aba de fundo, onde o rAF não roda.
-            requestAnimationFrame(() => requestAnimationFrame(ajustarConteudo));
-            setTimeout(ajustarConteudo, 250);
-        }
-
-        function ampliar(card, botao) {
-            if (ampliado) restaurar();
-            const placeholder = document.createElement('div');
-            card.parentNode.insertBefore(placeholder, card);
-            const overlay = document.createElement('div');
-            overlay.className = 'je-overlay';
-            overlay.appendChild(card);
-            document.body.appendChild(overlay);
-            card.classList.add('je-ampliado');
-            document.body.style.overflow = 'hidden';
-            overlay.addEventListener('click', (e) => { if (e.target === overlay) restaurar(); });
-            botao.innerHTML = '✕ Fechar';
-            ampliado = { card, placeholder, overlay, botao };
-            ajustarAposLayout();
-        }
-
-        function restaurar() {
-            if (!ampliado) return;
-            const { card, placeholder, overlay, botao } = ampliado;
-            ampliado = null;
-            card.classList.remove('je-ampliado');
-            placeholder.parentNode.insertBefore(card, placeholder);
-            placeholder.remove();
-            overlay.remove();
-            document.body.style.overflow = '';
-            botao.innerHTML = '⛶ Ampliar';
-            ajustarAposLayout();
-        }
-
-        document.querySelectorAll('.je-perfil-grid > .je-card').forEach((card) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'je-zoom';
-            b.title = 'Ampliar (Esc para fechar)';
-            b.innerHTML = '⛶ Ampliar';
-            b.addEventListener('click', () => {
-                if (ampliado && ampliado.card === card) restaurar();
-                else ampliar(card, b);
-            });
-            card.appendChild(b);
-        });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') restaurar(); });
-    })();
-
     // ── Histórico por jogo: filtro "em campo / todos" e "ver todos" ──────────
-    const LINHAS_VISIVEIS = 20;
+    const LINHAS_VISIVEIS = 10;
 
     function atualizarBotaoHistorico() {
         const lista = document.getElementById('historicoLista');
@@ -1653,125 +1180,124 @@
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharMais(); });
 
-    // ── Histórico por Temporada ───────────────────────────────────────────────
     const jogadorId = @Model.Jogador.Id;
 
-    // Aberto por padrão: carrega a temporada atual assim que a página fica pronta
-    // (antes só carregava ao abrir a seção recolhida).
-    document.addEventListener('DOMContentLoaded', () => {
-        atualizarBotaoHistorico();
-        if (document.getElementById('temporadaContainer'))
-            carregarTemporada(jogadorId, @DateTime.Now.Year, document.querySelector('.je-season-btn.active'));
-    });
+    document.addEventListener('DOMContentLoaded', atualizarBotaoHistorico);
 
-    function carregarTemporada(jogId, season, btnEl) {
-        document.querySelectorAll('.je-season-btn').forEach(b => {
-            b.classList.toggle('active', b === btnEl);
-            b.setAttribute('aria-pressed', b === btnEl ? 'true' : 'false');
+    // ── Parte externa: desempenho, carreira, lesões e títulos ─────────────────
+    // A página já está inteira na tela quando isto roda; se a fonte cair, só estes
+    // blocos mostram aviso e as médias do site entram no lugar do desempenho.
+    (function () {
+        const slots = {};
+        document.querySelectorAll('[data-slot]').forEach(s => { slots[s.dataset.slot] = s; });
+        if (!slots.desempenho) return;
+
+        let mexeu = false, pedido = 0;
+        ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(ev =>
+            window.addEventListener(ev, () => { mexeu = true; }, { passive: true, once: true }));
+
+        function mostrarMedias(sim) {
+            const medias = document.getElementById('fjMedias');
+            if (medias) medias.hidden = !sim;
+        }
+
+        function completarTopo(topo) {
+            if (!topo) return;
+            const valor = document.getElementById('fjValor');
+            if (valor && valor.hidden && topo.dataset.valor) {
+                valor.querySelector('.fj-valor').textContent = topo.dataset.valor;
+                valor.hidden = false;
+            }
+            const selo = document.getElementById('jeLesao');
+            if (selo && selo.hidden && topo.dataset.lesao) {
+                selo.textContent = '🩹 ' + topo.dataset.lesao + (topo.dataset.retorno ? ` (${topo.dataset.retorno})` : '');
+                selo.hidden = false;
+            }
+        }
+
+        function carregar(temporadaId, primeira) {
+            const meu = ++pedido;
+            slots.desempenho.setAttribute('aria-busy', 'true');
+            const url = `/Jogadores/EstatisticasExternas/${jogadorId}` +
+                (temporadaId ? `?temporadaId=${encodeURIComponent(temporadaId)}` : '');
+
+            fetch(url)
+                .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+                .then(html => {
+                    if (meu !== pedido) return; // já escolheram outra competição
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const desempenho = doc.querySelector('[data-parte="desempenho"]');
+                    if (!desempenho) throw new Error('resposta sem o conteúdo esperado');
+
+                    // Trocar de competição só muda o desempenho; o resto é da carreira.
+                    const partes = primeira ? Object.keys(slots) : ['desempenho'];
+                    partes.forEach(nome => {
+                        const parte = doc.querySelector(`[data-parte="${nome}"]`);
+                        if (slots[nome]) slots[nome].replaceChildren(...(parte ? parte.childNodes : []));
+                    });
+                    mostrarMedias(desempenho.dataset.falhou === '1');
+                    if (primeira) completarTopo(doc.querySelector('[data-parte="topo"]'));
+
+                    // O conteúdo novo empurra a página: reposiciona quem entrou por um link de seção.
+                    if (primeira && !mexeu && location.hash.length > 1) {
+                        const alvo = document.getElementById(location.hash.slice(1));
+                        if (alvo) alvo.scrollIntoView();
+                    }
+                })
+                .catch(() => {
+                    if (meu !== pedido) return;
+                    const aviso = document.createElement('p');
+                    aviso.className = 'fj-aviso';
+                    aviso.textContent = 'Não foi possível carregar os números externos agora. ';
+                    const tentar = document.createElement('button');
+                    tentar.type = 'button';
+                    tentar.className = 'fj-btn';
+                    tentar.textContent = 'Tentar de novo';
+                    tentar.addEventListener('click', () => carregar(temporadaId, primeira));
+                    aviso.appendChild(tentar);
+                    const antigo = slots.desempenho.querySelector('.fj-carregando, .fj-aviso');
+                    if (antigo) antigo.replaceWith(aviso); else slots.desempenho.prepend(aviso);
+                    if (primeira) {
+                        mostrarMedias(true);
+                        ['carreira', 'lesoes'].forEach(n => {
+                            const p = slots[n] && slots[n].querySelector('.fj-carregando');
+                            if (p) p.textContent = 'Não foi possível carregar agora.';
+                        });
+                    }
+                })
+                .finally(() => { if (meu === pedido) slots.desempenho.removeAttribute('aria-busy'); });
+        }
+
+        slots.desempenho.addEventListener('change', e => {
+            const select = e.target.closest('[data-ext-select]');
+            if (!select) return;
+            const url = new URL(location.href);
+            url.searchParams.set('temporadaId', select.value);
+            history.replaceState(null, '', url);
+            carregar(select.value, false);
         });
 
-        const container = document.getElementById('temporadaContainer');
-        if (!container) return;
-        container.innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:2rem;font-size:.9rem">Carregando...</div>';
+        const inicial = @Json.Serialize((string?)ViewBag.TemporadaId ?? "");
+        carregar(inicial, true);
+    })();
 
-        fetch(`/Jogadores/EstatisticasTemporada?id=${jogId}&season=${season}`)
-            .then(r => r.json())
-            .then(data => {
-                if (!data || data.error || data.length === 0) {
-                    container.innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:2rem;font-size:.9rem">Nenhuma estatística disponível para essa temporada.</div>';
-                    return;
-                }
-                renderTemporada(data, container);
-            })
-            .catch(() => {
-                container.innerHTML = '<div style="text-align:center;color:var(--bad);padding:2rem;font-size:.9rem">Erro ao carregar estatísticas.</div>';
-            });
-    }
-
-    // Zero é zero: o "–" apagado que aparecia no lugar deixava em dúvida se era
-    // "nenhum" ou "sem dado". Traço só quando o valor não veio.
-    function statBox(val, label) {
-        const display = (val === null || val === undefined || val === '') ? '<span style="opacity:.35">–</span>' : val;
-        return `<div class="je-stat-box"><div class="je-stat-val">${display}</div><div class="je-stat-lbl">${label}</div></div>`;
-    }
-
-    function textoSeguro(s) {
-        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function renderTemporada(data, container) {
-        const proxyBase = '/MediaProxy/Imagem?url=';
-
-        const html = data.map(function(s) {
-            const logoLeague = s.league.logo ? `<img src="${proxyBase}${encodeURIComponent(s.league.logo)}" class="je-temporada-logo" />` : '';
-            const flag = s.league.flag ? `<img src="${proxyBase}${encodeURIComponent(s.league.flag)}" style="width:16px;height:12px;object-fit:cover;border-radius:2px;" />` : '';
-            const logoTeam = s.team.logo ? `<img src="${proxyBase}${encodeURIComponent(s.team.logo)}" style="width:20px;height:20px;object-fit:contain;" />` : '';
-            // Duas notas lado a lado: a do provedor (api-football) e a calculada
-            // pelo sistema com os critérios do usuário — costumam divergir.
-            const ratings = [];
-            if (s.games.rating) {
-                ratings.push(`<div class="je-rating-item">
-                    <span class="je-rating-badge">${parseFloat(s.games.rating).toFixed(1)}</span>
-                    <span class="je-rating-fonte">provedor</span>
-                </div>`);
-            }
-            if (s.sistema) {
-                ratings.push(`<div class="je-rating-item">
-                    <span class="je-rating-badge je-rating-sistema" title="${s.sistema.jogos} jogo(s) avaliado(s) pelo sistema">${parseFloat(s.sistema.media).toFixed(1)}</span>
-                    <span class="je-rating-fonte">sistema</span>
-                </div>`);
-            }
-            const rating = ratings.length ? `<div class="je-rating-grupo">${ratings.join('')}</div>` : '';
-
-            const duelPct = (s.duels.total > 0) ? Math.round(s.duels.won / s.duels.total * 100) + '%' : null;
-            const dribPct = (s.dribbles.attempts > 0) ? Math.round(s.dribbles.success / s.dribbles.attempts * 100) + '%' : null;
-
-            const chips = [];
-            if (s.games.minutes > 0)   chips.push(`⏱️ ${s.games.minutes} min`);
-            if (s.games.lineups > 0)   chips.push(`🏃 ${s.games.lineups} titulares`);
-            if (s.substitutes.in > 0)  chips.push(`↗️ ${s.substitutes.in} entradas`);
-            if (s.substitutes.out > 0) chips.push(`↘️ ${s.substitutes.out} saídas`);
-            if (s.fouls.committed > 0) chips.push(`⚠️ ${s.fouls.committed} faltas`);
-            if (s.cards.yellow > 0)    chips.push(`🟨 ${s.cards.yellow}`);
-            if (s.cards.red > 0)       chips.push(`🟥 ${s.cards.red}`);
-
-            const footerHtml = chips.length
-                ? `<div class="je-temporada-footer">${chips.map(c => `<span class="je-temporada-chip">${c}</span>`).join('')}</div>`
-                : '';
-
-            return `
-            <div class="je-temporada-card">
-                <div class="je-temporada-header">
-                    ${logoLeague}
-                    <div style="flex:1;min-width:0;">
-                        <div class="je-temporada-nome">${textoSeguro(s.league.name)}</div>
-                        <div class="je-temporada-pais">
-                            <span style="display:inline-flex;align-items:center;gap:5px;">${flag} ${textoSeguro(s.league.country || '')}</span>
-                            <span style="display:inline-flex;align-items:center;gap:5px;margin-left:12px;">${logoTeam} ${textoSeguro(s.team.name)}</span>
-                        </div>
-                    </div>
-                    ${rating}
-                </div>
-                <div class="je-temporada-stats">
-                    ${statBox(s.games.appearences, 'Jogos')}
-                    ${statBox(s.goals.total, 'Gols')}
-                    ${statBox(s.goals.assists, 'Assistências')}
-                    ${statBox(s.shots.total, 'Finalizações')}
-                    ${statBox(s.shots.on, 'No gol')}
-                    ${statBox(s.passes.total, 'Passes')}
-                    ${statBox(s.passes.key, 'Passes-chave')}
-                    ${statBox(s.passes.accuracy ? s.passes.accuracy + '%' : null, 'Precisão de passe')}
-                    ${statBox(s.tackles.total, 'Desarmes')}
-                    ${statBox(s.tackles.interceptions, 'Interceptações')}
-                    ${statBox(duelPct, 'Duelos ganhos')}
-                    ${statBox(dribPct, 'Dribles certos')}
-                </div>
-                ${footerHtml}
-            </div>`;
-        }).join('');
-
-        container.innerHTML = `<div class="je-temporada-grid">${html}</div>`;
-    }
+    // ── Tabelas longas ("Ver todos") e linhas que abrem detalhe ──────────────
+    document.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-abre-tabela]');
+        if (tab) {
+            const aberta = document.getElementById(tab.dataset.abreTabela).classList.toggle('todos');
+            tab.dataset.abrir = tab.dataset.abrir || tab.textContent;
+            tab.textContent = aberta ? tab.dataset.fechar : tab.dataset.abrir;
+            tab.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+            return;
+        }
+        const linha = e.target.closest('[data-abre-linha]');
+        if (linha) {
+            const det = linha.closest('tr').nextElementSibling;
+            det.hidden = !det.hidden;
+            linha.setAttribute('aria-expanded', det.hidden ? 'false' : 'true');
+        }
+    });
 
     // ── Jogadores semelhantes ─────────────────────────────────────────────────
     let semelhantesCarregado = false;
@@ -2301,28 +1827,23 @@
     }
 
     // ── Selo de lesão (FotMob) ────────────────────────────────────────────────
-    // Enfeite tardio de propósito: se a fonte demorar ou cair, a página já está
-    // inteira na tela e o único efeito é o selo não aparecer. Nada de spinner —
-    // um "carregando lesão?" ao lado do nome sugeriria uma dúvida que não existe.
-    (function carregarLesao() {
-        const selo = document.getElementById('jeLesao');
-        if (!selo) return;
-
-        fetch(`/Jogadores/SituacaoFisica?id=${jogadorId}`)
-            .then(r => r.json())
-            .then(d => {
-                if (!d || !d.lesionado) return;
-
-                const detalhe = [d.retorno, d.atualizado ? 'atualizado em ' + d.atualizado : null]
-                    .filter(Boolean).join(' · ');
-
-                selo.innerHTML = '🩹 ' + escapeHtml(d.lesao) +
-                    (d.retorno ? ` <span class="je-badge-lesao-retorno">· ${escapeHtml(d.retorno)}</span>` : '');
-                selo.title = detalhe ? `${d.lesao} — ${detalhe}. Fonte: FotMob.` : `${d.lesao}. Fonte: FotMob.`;
-                selo.hidden = false;
-            })
-            .catch(() => { });
-    })();
+    // Vale também para quem usa a api-football no resto da página: o FotMob traz a
+    // previsão de volta. Se não houver resposta, fica o que a parte externa disser.
+    @if (Model.Jogador.IdFotMob != null)
+    {
+    <text>
+    fetch(`/Jogadores/SituacaoFisica?id=${jogadorId}`)
+        .then(r => r.json())
+        .then(d => {
+            const selo = document.getElementById('jeLesao');
+            if (!selo || !d || !d.lesionado) return;
+            selo.textContent = '🩹 ' + d.lesao + (d.retorno ? ` (${d.retorno})` : '');
+            selo.title = (d.atualizado ? `Atualizado em ${d.atualizado}. ` : '') + 'Fonte: FotMob.';
+            selo.hidden = false;
+        })
+        .catch(() => { });
+    </text>
+    }
 
     function escapeHtml(txt) {
         const d = document.createElement('div');

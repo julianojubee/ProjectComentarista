@@ -113,6 +113,31 @@ namespace ControleFutebolWeb.Helpers
             return true;
         }
 
+        /// <summary>
+        /// Cor que representa o clube numa tela ("#rrggbb"): a camisa do último jogo em
+        /// casa. Clube de camisa branca usa a cor do número; se ela também for clara,
+        /// devolve null e a tela fica com a cor neutra dela.
+        /// </summary>
+        public static async Task<string?> CorDoTimeAsync(
+            FutebolContext context, int timeId, CancellationToken ct = default)
+        {
+            var u = await context.Jogos.AsNoTracking()
+                .Where(j => j.TimeCasaId == timeId && j.Data != null
+                         && j.CorCamisaCasa != null && j.CorCamisaCasa != "")
+                .OrderByDescending(j => j.Data)
+                .Select(j => new { Camisa = j.CorCamisaCasa!, Numero = j.CorNumeroCasa })
+                .FirstOrDefaultAsync(ct);
+            return u == null ? null : CorRepresentativa(u.Camisa, u.Numero);
+        }
+
+        public static string? CorRepresentativa(string? camisa, string? numero)
+        {
+            foreach (var cor in new[] { camisa, numero })
+                if (TentarRgb(cor, out var c) && Math.Min(c.R, Math.Min(c.G, c.B)) < 200)
+                    return $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+            return null;
+        }
+
         private static async Task<Uniforme?> UltimoAsync(
             FutebolContext context, Jogo jogo, int timeId, bool comoMandante, CancellationToken ct)
         {

@@ -1,0 +1,382 @@
+@model ControleFutebolWeb.Models.ViewModels.EstatisticasAvancadasViewModel
+@using ControleFutebolWeb.Helpers
+@*
+    Pedaços da página do jogador que dependem de fonte externa. A página busca este
+    HTML depois de aparecer e encaixa cada [data-parte] no lugar dele (ver o script de
+    Estatisticas.cshtml). Os estilos ficam em wwwroot/css/ficha-jogador.css.
+
+    A NOTA da fonte externa não aparece: a nota do jogador é a que o site calcula, e
+    duas réguas concorrentes na mesma tela seria ruim.
+*@
+@functions {
+    static readonly System.Globalization.CultureInfo Pt = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+    static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    static string Escudo(long? timeId) => timeId is > 0 ? $"/MediaProxy/Escudo/{timeId}" : "";
+
+    // Números da carreira vêm como texto e às vezes vazios: "—" em vez de célula em branco.
+    static string Num(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
+
+    // Seleção em português, inclusive as de base: "Australia U23" → "Austrália Sub-23".
+    // Clube que não for país passa intacto (CountryHelper devolve o próprio nome).
+    static string Pais(string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return nome ?? "";
+        var m = System.Text.RegularExpressions.Regex.Match(nome.Trim(), @"^(.+?)\s+U-?(\d{2})$");
+        return m.Success
+            ? $"{CountryHelper.Traduzir(m.Groups[1].Value)} Sub-{m.Groups[2].Value}"
+            : CountryHelper.Traduzir(nome);
+    }
+
+    static string Plural(int n, string um, string varios) => $"{n} {(n == 1 ? um : varios)}";
+}
+@{
+    var temporadasComDados = Model.Temporadas.Where(t => t.Competicoes.Count > 0).ToList();
+    var temporadaAtual = temporadasComDados.FirstOrDefault(t => t.Competicoes.Any(c => c.Id == Model.CompeticaoSelecionada));
+    var competicaoAtual = temporadaAtual?.Competicoes.First(c => c.Id == Model.CompeticaoSelecionada);
+}
+
+@* Completa o topo da ficha com o que só a fonte sabe. *@
+<div data-parte="topo" data-valor="@Model.ValorDeMercado"
+     data-lesao="@Model.Situacao?.Lesao" data-retorno="@Model.Situacao?.Retorno"></div>
+
+@if (Model.Erro != null)
+{
+    <div data-parte="desempenho" data-falhou="1"><h2 class="fj-titulo">Desempenho na competição</h2><p class="fj-aviso">@Model.Erro</p></div>
+    <div data-parte="carreira"><p class="fj-aviso">A carreira não pôde ser carregada agora.</p></div>
+    <div data-parte="lesoes"><p class="fj-aviso">Lesões e títulos não puderam ser carregados agora.</p></div>
+    return;
+}
+
+@* ── Desempenho na competição escolhida ──────────────────────────────── *@
+<div data-parte="desempenho" data-competicao="@Model.CompeticaoSelecionada" data-falhou="@(Model.TemDesempenho ? null : "1")">
+    <div class="fj-sec-cab">
+        <div>
+            <h2 class="fj-titulo">Desempenho na competição</h2>
+            <p class="fj-sub">
+                @string.Join(". ", new[]
+                {
+                    competicaoAtual != null ? $"{competicaoAtual.Nome}, {temporadaAtual!.Nome}" : null,
+                    Model.Grupos.FirstOrDefault(g => g.Nome == "Participação") is { } participacao
+                        ? string.Join(", ", participacao.Metricas.Select(m => $"{m.Nome}: {m.Valor}")) : null,
+                }.Where(x => x != null))
+            </p>
+        </div>
+        @if (temporadasComDados.Count > 0)
+        {
+            <div class="fj-filtros">
+                @if (temporadaAtual != null && temporadaAtual.Competicoes.Count > 1)
+                {
+                    <select class="fj-select" data-ext-select aria-label="Competição do desempenho">
+                        @foreach (var c in temporadaAtual.Competicoes)
+                        {
+                            <option value="@c.Id" selected="@(c.Id == Model.CompeticaoSelecionada)">@c.Nome@(c.TemDadosDetalhados ? "" : " (só dados básicos)")</option>
+                        }
+                    </select>
+                }
+                @if (temporadasComDados.Count > 1)
+                {
+                    <select class="fj-select" data-ext-select aria-label="Temporada do desempenho">
+                        @* Trocar a temporada abre a primeira competição dela com números. *@
+                        @foreach (var t in temporadasComDados)
+                        {
+                            var destino = t == temporadaAtual ? Model.CompeticaoSelecionada
+                                : (t.Competicoes.FirstOrDefault(c => c.TemDadosDetalhados) ?? t.Competicoes[0]).Id;
+                            <option value="@destino" selected="@(t == temporadaAtual)">@t.Nome</option>
+                        }
+                    </select>
+                }
+            </div>
+        }
+    </div>
+
+    @if (!Model.TemDesempenho)
+    {
+        <p class="fj-aviso">
+            Não há estatística detalhada desta competição.
+            @if (Model.Temporadas.Sum(t => t.Competicoes.Count) > 1) { <text>Escolha outra acima.</text> }
+        </p>
+    }
+    else
+    {
+        var radar = Model.Radar;
+        <div class="fj-desempenho">
+            <div class="fj-grupos">
+                @foreach (var g in Model.Grupos.Where(g => g.Nome != "Participação"))
+                {
+                    <table class="fj-atributos">
+                        <thead>
+                            <tr><th scope="col">@g.Nome</th><th scope="col">Total</th><th scope="col">Por 90</th><th scope="col">Liga</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in g.Metricas)
+                            {
+                                // O percentil já vem orientado, também quando menos é melhor. A
+                                // exceção é o empate no zero: zero cartão viria como "melhor que
+                                // 0%" porque todo mundo empata.
+                                var zero = m.MenosEhMelhor && m.Valor.Trim() is "0" or "0,0" or "0,00";
+                                var pc = m.Percentil is double p ? (zero ? 100 : Math.Clamp(p, 0, 100)) : (double?)null;
+                                var nivel = pc is null ? "" : Math.Round(pc.Value) >= 80 ? "alto" : Math.Round(pc.Value) >= 60 ? "bom" : Math.Round(pc.Value) >= 40 ? "medio" : "baixo";
+                                <tr>
+                                    <th scope="row">@m.Nome</th>
+                                    <td>@m.Valor@(m.EhPercentual ? "%" : "")</td>
+                                    <td>@(m.Por90?.ToString("0.##", Pt))</td>
+                                    <td>
+                                        @if (pc is double valor)
+                                        {
+                                            <span class="fj-pc @nivel" title="@(zero ? "Nenhum: o melhor valor possível" : $"Melhor que {valor:0}% dos jogadores da competição")@(m.MenosEhMelhor ? " (nesta métrica, menos é melhor)" : "")">@valor.ToString("0", Inv)</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+
+            @if (radar.Count > 0)
+            {
+                // Coordenadas sempre com ponto decimal: com cultura pt-BR o SVG
+                // receberia "12,5" e quebraria o desenho.
+                const double cx = 200, cy = 160, raio = 115;
+                var n = radar.Count;
+                (double x, double y) Ponto(int i, double r)
+                {
+                    var ang = -Math.PI / 2 + 2 * Math.PI * i / n;
+                    return (cx + r * Math.Cos(ang), cy + r * Math.Sin(ang));
+                }
+                string F(double v) => v.ToString("0.#", Inv);
+                string Poligono(Func<int, double> r) => string.Join(" ",
+                    Enumerable.Range(0, n).Select(i => { var p = Ponto(i, r(i)); return $"{F(p.x)},{F(p.y)}"; }));
+
+                <div class="fj-radar">
+                    <h3 class="fj-h3">Características</h3>
+                    <svg viewBox="-25 0 450 320" role="img"
+                         aria-label="Radar de características: @string.Join(", ", radar.Select(e => $"{e.Nome} {e.Nota:0}"))">
+                        @foreach (var nivel in new[] { 25, 50, 75, 100 })
+                        {
+                            <polygon class="fj-radar-anel" points="@Poligono(_ => raio * nivel / 100.0)" />
+                        }
+                        <polygon class="fj-radar-area" points="@Poligono(i => raio * Math.Max(radar[i].Nota, 3) / 100.0)" />
+                        @for (var i = 0; i < n; i++)
+                        {
+                            var p = Ponto(i, raio + 20);
+                            var ancora = Math.Abs(p.x - cx) < 8 ? "middle" : p.x > cx ? "start" : "end";
+                            var dy = p.y < cy - raio ? 0 : p.y > cy + raio ? 8 : 4;
+                            @* <g> em volta: solto no laço, o Razor leria <text> como a tag dele. *@
+                            <g><text class="fj-radar-rot" x="@F(p.x)" y="@F(p.y + dy)" text-anchor="@ancora">@radar[i].Nome @radar[i].Nota.ToString("0")</text></g>
+                        }
+                    </svg>
+                    <details class="fj-detalhe">
+                        <summary>Como o radar é calculado</summary>
+                        <p>Nota de 0 a 100 por característica: a média de quanto o jogador supera os outros da mesma competição@(radar.Any(e => e.Peso < 1) ? $", ponderada pela posição ({Model.SiglaPosicaoRadar}). O que não é a função principal vale menos e não passa da melhor característica dela" : "").</p>
+                        <ul>
+                            @foreach (var e in radar)
+                            {
+                                <li><strong>@e.Nome:</strong> @string.Join(", ", e.Metricas).ToLower(Pt)@(e.Peso < 1 ? $" (média {e.NotaBruta:0}, peso {e.Peso.ToString("0.##", Pt)})" : "")</li>
+                            }
+                        </ul>
+                    </details>
+                </div>
+            }
+        </div>
+        <p class="fj-nota-rodape">@(!Model.DaApiFootball
+            ? "A coluna Liga mostra a comparação com os jogadores da mesma competição: 82 quer dizer melhor que 82% deles."
+            : Model.ComparadosPercentil is int nComp
+                ? $"A coluna Liga compara com os {nComp} {(Model.EhGoleiro ? "goleiros" : "jogadores de linha")} desta competição com pelo menos {ControleFutebolWeb.Services.ApiFootballPerfilService.MinutosMinimosComparacao} minutos nos jogos do site: 82 quer dizer melhor que 82% deles."
+                : "Sem comparação com a liga: o site não tem jogos suficientes desta competição.")</p>
+    }
+</div>
+
+@* ── Carreira ────────────────────────────────────────────────────────── *@
+<div data-parte="carreira">
+    @{
+        var totais = Model.Totais;
+        var porTemporada = Model.OpcoesTotalizador.Where(o => o.Id != "carreira").ToList();
+        const int temporadasVisiveis = 5;
+    }
+    <p class="fj-sub">Todas as passagens, mesmo as que não estão nos jogos do site.@(Model.NotaCarreira != null ? " " + Model.NotaCarreira : "")</p>
+    @if (totais.TemDados)
+    {
+        <dl class="fj-numeros">
+            <div><dt>Jogos</dt><dd>@totais.JogosGeral</dd></div>
+            <div><dt>Gols</dt><dd>@totais.GolsGeral</dd>@if (totais.TemSelecao) { <dd class="det">@totais.GolsSelecao pela seleção</dd> }</div>
+            <div><dt>Assistências</dt><dd>@totais.AssistenciasGeral</dd>@if (totais.TemSelecao) { <dd class="det">@totais.AssistenciasSelecao pela seleção</dd> }</div>
+            <div><dt>Participações em gol</dt><dd>@totais.ParticipacoesGeral</dd></div>
+        </dl>
+    }
+    <div class="fj-dupla">
+        @if (Model.Carreira.Count > 0)
+        {
+            <div>
+                <h3 class="fj-tag">Passagens</h3>
+                <div class="fj-rolar">
+                    <table class="fj-tabela">
+                        <thead><tr><th scope="col">Time</th><th scope="col">Período</th><th scope="col" class="num">Jogos</th><th scope="col" class="num">Gols</th><th scope="col" class="num">Assist.</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model.Carreira.OrderBy(c => c.Categoria == "Seleção" ? 1 : 0))
+                            {
+                                var escudo = !string.IsNullOrEmpty(c.EscudoUrl)
+                                    ? Url.Action("Imagem", "MediaProxy", new { url = c.EscudoUrl }) : Escudo(c.TimeId);
+                                <tr>
+                                    <td>
+                                        <span class="fj-time">
+                                            @if (!string.IsNullOrEmpty(escudo)) { <img src="@escudo" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /> }
+                                            else { <span class="vazio" aria-hidden="true"></span> }
+                                            <span>@(c.Categoria == "Seleção" ? Pais(c.Time) : c.Time)</span>
+                                            @if (c.Atual) { <span class="fj-selo ok">atual</span> }
+                                        </span>
+                                    </td>
+                                    <td class="nq">@c.Periodo</td>
+                                    <td class="num">@Num(c.Jogos)</td><td class="num">@Num(c.Gols)</td><td class="num">@Num(c.Assistencias)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        @if (porTemporada.Count > 0)
+        {
+            <div>
+                <h3 class="fj-tag">Por temporada</h3>
+                <div class="fj-rolar">
+                    <table class="fj-tabela" id="fjTemporadas">
+                        <thead><tr><th scope="col">Temporada</th><th scope="col">Times</th><th scope="col" class="num">Jogos</th><th scope="col" class="num">Gols</th><th scope="col" class="num">Assist.</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < porTemporada.Count; i++)
+                            {
+                                var o = porTemporada[i];
+                                <tr class="@(i >= temporadasVisiveis ? "mais" : "")">
+                                    <td>
+                                        @if (o.Competicoes.Count > 0)
+                                        {
+                                            <button type="button" class="fj-abrir" aria-expanded="false" data-abre-linha title="Ver por competição">@o.Rotulo</button>
+                                        }
+                                        else { @o.Rotulo }
+                                    </td>
+                                    <td>@string.Join(", ", o.Detalhe.Split(" · ", StringSplitOptions.RemoveEmptyEntries).Select(Pais))</td>
+                                    <td class="num">@o.Jogos</td><td class="num">@o.Gols</td><td class="num">@o.Assistencias</td>
+                                </tr>
+                                @if (o.Competicoes.Count > 0)
+                                {
+                                    <tr class="fj-linha-det" hidden>
+                                        <td colspan="5">
+                                            <ul>
+                                                @foreach (var c in o.Competicoes)
+                                                {
+                                                    <li><strong>@c.Nome:</strong> @Plural(c.Gols, "gol", "gols") e @Plural(c.Assistencias, "assistência", "assistências") em @Plural(c.Jogos, "jogo", "jogos")</li>
+                                                }
+                                            </ul>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (porTemporada.Count > temporadasVisiveis)
+                {
+                    <button type="button" class="fj-btn" data-abre-tabela="fjTemporadas" aria-expanded="false" data-fechar="Mostrar menos">Ver as @porTemporada.Count temporadas</button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@* ── Lesões e títulos ────────────────────────────────────────────────── *@
+<div data-parte="lesoes">
+    @{
+        const int linhas = 6;
+        var totalDias = Model.Afastamentos.Sum(a => a.Dias ?? 0);
+    }
+    <div class="fj-dupla">
+        <div>
+            <h3 class="fj-tag">Lesões e afastamentos</h3>
+            @if (Model.Afastamentos.Count == 0)
+            {
+                <p class="fj-sub">Nenhum registro na fonte.</p>
+            }
+            else
+            {
+                <div class="fj-rolar">
+                    <table class="fj-tabela" id="fjLesoes">
+                        <thead><tr><th scope="col">Motivo</th><th scope="col">Período</th><th scope="col" class="num">Dias</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Afastamentos.Count; i++)
+                            {
+                                var a = Model.Afastamentos[i];
+                                <tr class="@(i >= linhas ? "mais" : "")">
+                                    <td>@a.Motivo @if (a.EmAberto) { <span class="fj-selo ruim">afastado</span> }</td>
+                                    <td>@a.Inicio.ToString("dd/MM/yyyy") a @(a.Fim?.ToString("dd/MM/yyyy") ?? (a.EmAberto ? "hoje" : "sem data de volta"))</td>
+                                    <td class="num">@(a.Dias?.ToString() ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="fj-sub">@Plural(Model.Afastamentos.Count, "registro", "registros") na carreira, com doenças e suspensões@(totalDias > 0 ? $", {totalDias} dias fora no total" : "").</p>
+                @if (Model.Afastamentos.Count > linhas)
+                {
+                    <button type="button" class="fj-btn" data-abre-tabela="fjLesoes" aria-expanded="false" data-fechar="Mostrar menos">Ver os @Model.Afastamentos.Count registros</button>
+                }
+            }
+        </div>
+        <div>
+            <h3 class="fj-tag">Títulos</h3>
+            @if (Model.Titulos.Count == 0)
+            {
+                <p class="fj-sub">Nenhum título na fonte.</p>
+            }
+            else
+            {
+                <div class="fj-rolar">
+                    <table class="fj-tabela" id="fjTitulos">
+                        <thead><tr><th scope="col">Competição</th><th scope="col">@(Model.DaApiFootball ? "País" : "Time")</th><th scope="col">Temporadas</th><th scope="col" class="num">Vezes</th></tr></thead>
+                        <tbody>
+                            @{ var t = 0; }
+                            @foreach (var titulo in Model.Titulos.OrderByDescending(x => x.Quantidade))
+                            {
+                                <tr class="@(t++ >= linhas ? "mais" : "")">
+                                    <td>@titulo.Competicao</td><td>@Pais(titulo.Time)</td><td>@titulo.Temporadas</td><td class="num">@titulo.Quantidade</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.Titulos.Count > linhas)
+                {
+                    <button type="button" class="fj-btn" data-abre-tabela="fjTitulos" aria-expanded="false" data-fechar="Mostrar menos">Ver os @Model.Titulos.Count títulos</button>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@* ── Jogos na fonte (só o FotMob manda) ──────────────────────────────── *@
+@if (Model.Jogos.Count > 0)
+{
+    var jogos = Model.Jogos.OrderByDescending(x => x.Data).ToList();
+    <div data-parte="jogos">
+        <details class="fj-detalhe">
+            <summary>Ver @Plural(jogos.Count, "jogo", "jogos") da fonte externa, incluindo partidas que não estão no site</summary>
+            <div class="fj-rolar">
+                <table class="fj-tabela">
+                    <thead><tr><th scope="col">Data</th><th scope="col">Competição</th><th scope="col">Adversário</th><th scope="col">Placar</th><th scope="col" class="num">Min.</th><th scope="col" class="num">Gols</th><th scope="col" class="num">Assist.</th><th scope="col" class="num">Cartões</th></tr></thead>
+                    <tbody>
+                        @foreach (var j in jogos)
+                        {
+                            <tr>
+                                <td>@(j.Data?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td><td>@j.Competicao</td>
+                                <td>@(j.Adversario == null ? "—" : Pais(j.Adversario)) @if (!j.Mandante) { <small>fora</small> }</td>
+                                <td class="nq">@(j.Resultado == null ? "—" : $"{j.Resultado} {j.GolsTime} – {j.GolsAdversario}")</td>
+                                <td class="num">@(j.Minutos?.ToString() ?? "—")</td><td class="num">@j.Gols</td><td class="num">@j.Assistencias</td>
+                                <td class="num">@(j.CartoesAmarelos == 0 && j.CartoesVermelhos == 0 ? "—" : string.Join(" ", new[] { j.CartoesAmarelos > 0 ? $"🟨{j.CartoesAmarelos}" : null, j.CartoesVermelhos > 0 ? $"🟥{j.CartoesVermelhos}" : null }.Where(x => x != null)))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </div>
+}

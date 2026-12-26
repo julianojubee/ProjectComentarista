@@ -12,8 +12,8 @@ namespace ControleFutebolWeb.Models
     /// na tela. Não confundir com <see cref="Transferencia"/>, que são as
     /// mudanças de time detectadas ou registradas aqui no site.
     ///
-    /// Fica fora de Jogador, e num campo só, porque é lido inteiro e apenas na tela de
-    /// estatísticas avançadas: como coluna do jogador, pesaria em toda lista do site.
+    /// Fica fora de Jogador, e num campo só, porque é lido inteiro e apenas na página
+    /// do jogador: como coluna do jogador, pesaria em toda lista do site.
     /// </summary>
     public class JogadorTransferencias
     {

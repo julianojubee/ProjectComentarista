@@ -1,67 +1,56 @@
-@model ControleFutebolWeb.Models.ViewModels.EstatisticasAvancadasViewModel
-@* Usa os estilos ea-* de EstatisticasAvancadas, a única tela que inclui esta parcial. *@
+@model ControleFutebolWeb.Models.ViewModels.JogadorEstatisticasViewModel
+@* Bloco da seção Carreira da página do jogador. *@
 @if (Model.Transferencias is { Itens.Count: > 0 } historico)
 {
+    const int visiveis = 5;
     string? Valor(string? v) => v == null ? null : char.ToUpper(v[0]) + ValorEuros.Formatar(v)[1..];
-    <section class="ea-secao">
-        <h3 class="ea-secao-tit">Histórico de transferências</h3>
-        @if (Model.TransferenciasEm is DateTime em)
-        {
-            <p class="ea-secao-nota">Conferido em @em.ToLocalTime().ToString("dd/MM/yyyy").</p>
-        }
-        <div class="ea-scroll">
-            <table class="ea-tabela">
-                <thead>
-                    <tr>
-                        <th scope="col">Temporada</th><th scope="col">Data</th>
-                        <th scope="col">Origem</th><th scope="col">Destino</th>
-                        <th scope="col" class="ea-num">Valor de mercado</th><th scope="col" class="ea-num">Quantia paga</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in historico.Itens)
-                    {
-                        <tr>
-                            <td>@t.Temporada</td>
-                            <td style="white-space:nowrap">
-                                @(t.Data?.ToString("dd/MM/yyyy") ?? "—")
-                                @if (t.Futura) { <span class="ea-tag ea-tag-atual">próxima</span> }
-                            </td>
-                            @foreach (var clube in new[] { t.Origem, t.Destino })
-                            {
-                                <td>
-                                    <span class="ea-time">
-                                        @if (clube.Escudo != null)
-                                        {
-                                            <img class="ea-escudo" src="@Url.Action("Clube", "MediaProxy", new { caminho = clube.Escudo })" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-                                        }
-                                        else
-                                        {
-                                            <span class="ea-escudo-vazio" aria-hidden="true"></span>
-                                        }
-                                        @if (clube.Bandeira != null)
-                                        {
-                                            <img src="@Url.Action("Clube", "MediaProxy", new { caminho = clube.Bandeira })" width="18" height="12" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-                                        }
-                                        <span>@clube.Nome</span>
-                                    </span>
-                                </td>
-                            }
-                            <td class="ea-num">@(Valor(t.ValorMercado) ?? "—")</td>
-                            <td class="ea-num">@(Valor(t.Quantia) ?? "—")</td>
-                        </tr>
-                    }
-                </tbody>
-                @if (historico.Total != null)
+    <h3 class="fj-tag">Transferências</h3>
+    <div class="fj-rolar">
+        <table class="fj-tabela" id="fjTransferencias">
+            <thead>
+                <tr>
+                    <th scope="col">Data</th><th scope="col">Origem</th><th scope="col">Destino</th>
+                    <th scope="col" class="num">Valor de mercado</th><th scope="col" class="num">Quantia paga</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < historico.Itens.Count; i++)
                 {
-                    <tfoot>
-                        <tr>
-                            <th scope="row" colspan="5" class="ea-num">Valor total</th>
-                            <td class="ea-num"><strong>@ValorEuros.Formatar(historico.Total)</strong></td>
-                        </tr>
-                    </tfoot>
+                    var t = historico.Itens[i];
+                    <tr class="@(i >= visiveis ? "mais" : "")">
+                        <td class="nq">
+                            @(t.Data?.ToString("dd/MM/yyyy") ?? t.Temporada)
+                            @if (t.Futura) { <span class="fj-selo ok">próxima</span> }
+                        </td>
+                        @foreach (var clube in new[] { t.Origem, t.Destino })
+                        {
+                            <td>
+                                <span class="fj-time">
+                                    @if (clube.Escudo != null)
+                                    {
+                                        <img src="@Url.Action("Clube", "MediaProxy", new { caminho = clube.Escudo })" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+                                    }
+                                    else
+                                    {
+                                        <span class="vazio" aria-hidden="true"></span>
+                                    }
+                                    <span>@clube.Nome</span>
+                                </span>
+                            </td>
+                        }
+                        <td class="num">@(Valor(t.ValorMercado) ?? "—")</td>
+                        <td class="num">@(Valor(t.Quantia) ?? "—")</td>
+                    </tr>
                 }
-            </table>
-        </div>
-    </section>
+            </tbody>
+        </table>
+    </div>
+    <p class="fj-sub">
+        @if (historico.Total != null) { <text>Valor total: @ValorEuros.Formatar(historico.Total). </text> }
+        @if (Model.TransferenciasEm is DateTime em) { <text>Conferido em @em.ToLocalTime().ToString("dd/MM/yyyy").</text> }
+    </p>
+    @if (historico.Itens.Count > visiveis)
+    {
+        <button type="button" class="fj-btn" data-abre-tabela="fjTransferencias" aria-expanded="false" data-fechar="Mostrar menos">Ver as @historico.Itens.Count transferências</button>
+    }
 }

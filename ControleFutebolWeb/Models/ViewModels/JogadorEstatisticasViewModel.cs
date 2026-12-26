@@ -26,6 +26,13 @@ namespace ControleFutebolWeb.Models.ViewModels
                 return comMinutos > 0 ? (int)Math.Round((double)TotalMinutos / comMinutos) : null;
             }
         }
+        /// <summary>Cor da camisa do clube ("#rrggbb"), para o topo da ficha. Null sem cor aproveitável.</summary>
+        public string? CorDoClube { get; set; }
+
+        /// <summary>Histórico do Transfermarkt, quando já foi buscado para este jogador.</summary>
+        public HistoricoTransferencias? Transferencias { get; set; }
+        public DateTime? TransferenciasEm { get; set; }
+
         public int TotalGols { get; set; }
         public int TotalAssistencias { get; set; }
         public List<NotaJogoItem> NotasPorJogo { get; set; }

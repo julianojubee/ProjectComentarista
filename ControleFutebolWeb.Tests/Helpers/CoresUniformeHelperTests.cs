@@ -68,5 +68,13 @@ namespace ControleFutebolWeb.Tests.Helpers
         {
             Assert.Equal(numero, NumeroLegivel(camisa));
         }
+
+        [Theory]
+        [InlineData("1a4a4a", "ffffff", "#1a4a4a")]   // camisa com cor
+        [InlineData("ffffff", "102a5c", "#102a5c")]   // camisa branca: vale a do número
+        [InlineData("ffffff", "f0f0f0", null)]        // tudo claro: fica a cor neutra da tela
+        [InlineData(null, null, null)]
+        public void CorRepresentativa_evita_topo_branco(string? camisa, string? numero, string? esperada) =>
+            Assert.Equal(esperada, CoresUniformeHelper.CorRepresentativa(camisa, numero));
     }
 }
