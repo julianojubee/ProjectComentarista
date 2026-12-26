@@ -467,6 +467,7 @@
     .ctd a.ctd-jog-nome:hover { color: var(--gold-ink); text-decoration: underline; }
     .ctd-jog-pos { font-size: .75rem; letter-spacing: 0; text-transform: none; font-weight: 600; }
     .ctd-jog-clube { color: var(--text-dim); }
+    .ctd-jog-pais { height: 11px; width: auto; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 
     .ctd-btn-neutro { background: var(--p-2); color: var(--text-2); border: 1px solid var(--line-strong); }
     .ctd-btn-neutro:hover { border-color: #d4a520; color: var(--text-strong); }
@@ -1159,6 +1160,11 @@
                                title="Ver estatísticas de @jogador.Nome">@jogador.Nome</a>
                             <div class="ctd-jog-pos">
                                 @PosicaoJogadorHelper.Sigla(jogador.Posicao)
+                                @if (jogador.Nacionalidade != null && FlagHelper.GetFlagImageUrl(jogador.Nacionalidade.Nome) is string bandeiraJogador)
+                                {
+                                    <img class="ctd-jog-pais" src="@Url.Action("Imagem", "MediaProxy", new { url = bandeiraJogador })"
+                                         alt="@jogador.Nacionalidade.Nome" title="@jogador.Nacionalidade.Nome" loading="lazy" draggable="false" onerror="this.remove()" />
+                                }
                                 @if (ehConvocado && jogador.Time != null)
                                 {
                                     <span class="ctd-jog-clube">

@@ -193,6 +193,17 @@ namespace ControleFutebolWeb.Helpers
             { "escócia", "gb-sct" },
             { "país de gales", "gb-wls" },
             { "irlanda do norte", "gb-nir" },
+
+            // Nomes que existem no cadastro e não estão na lista de emojis
+            { "ucrânia", "ua" },
+            { "republic of ireland", "ie" },
+            { "faroe islands", "fo" },
+            { "gibraltar", "gi" },
+            { "san marino", "sm" },
+            { "andorra", "ad" },
+            { "central african republic", "cf" },
+            { "south sudan", "ss" },
+            { "great britain", "gb" },
         };
 
         public static string GetFlagEmoji(string pais)
