@@ -1,4 +1,5 @@
 ﻿@model ControleFutebolWeb.Models.ViewModels.JogosSemEstatisticasViewModel
+@inject ControleFutebolWeb.Services.FotMobService FotMob
 
 @{
     ViewData["Title"] = "Jogos sem estatísticas";
@@ -133,6 +134,8 @@
         @* Terceira fonte. Fica num botão próprio porque cobre ligas que a ESPN não
            cataloga (a do Catar é o caso que motivou) e traz campos por jogador que
            a ESPN não publica — ver FotMobService. *@
+        @if (FotMob.Ativo)
+        {
         <form method="post" asp-action="ImportarEstatisticasFotMobLote" style="margin-top:.6rem;"
               onsubmit="return confirm('Buscar no FotMob as estatísticas dos próximos @Model.LimiteLoteFotMob jogos do filtro atual?');">
             @Html.AntiForgeryToken()
@@ -145,6 +148,7 @@
                 Cobre passes, desarmes, duelos e dribles por jogador, que a ESPN não publica.
             </span>
         </form>
+        }
 
         @* Competições que só a FIFA publica. O contador é próprio porque inclui jogo
            que já tem marcação por vídeo — a importação preserva quem foi marcada e
@@ -220,6 +224,8 @@
                                         🌐 Importar
                                     </button>
                                 </form>
+                                @if (FotMob.Ativo)
+                                {
                                 <form method="post" asp-action="ImportarEstatisticasFotMob" style="display:inline">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="jogoId" value="@j.Id" />
@@ -230,6 +236,7 @@
                                         📊 FotMob
                                     </button>
                                 </form>
+                                }
                                 @if (j.EhFifa)
                                 {
                                     <form method="post" asp-action="ImportarEstatisticasFifa" style="display:inline">

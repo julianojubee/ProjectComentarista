@@ -48,6 +48,8 @@ window.JogadorTooltip = (function () {
     // mouse sai antes da resposta (volta a undefined e é pedido de novo no próximo
     // hover — o que já tinha chegado ao servidor fica no cache dele).
     var mediasFotMob = {};
+    // O servidor avisou que o FotMob está desligado: não pergunta mais nesta página.
+    var fotMobDesligado = false;
     var mediasPedido = null;     // { chave, ctrl } do pedido em andamento
 
     function configurar(novo) {
@@ -140,6 +142,7 @@ window.JogadorTooltip = (function () {
             // vale como "sem dado".
             const json = resp.ok && (resp.headers.get('content-type') || '').includes('json');
             temporadaFotMob[chave] = json ? await resp.json() : { ok: false };
+            if (temporadaFotMob[chave].desligado) fotMobDesligado = true;
         } catch (e) {
             temporadaFotMob[chave] = { ok: false };
         }
@@ -244,7 +247,7 @@ window.JogadorTooltip = (function () {
         // competições do mesmo ano). dados.gols/assists vêm da competição.
         html += ttLinhaStats('Competição', dados.gols, dados.assists, ctx.titularCompeticao[dados.id]);
         if (ctx.temporada > 0) {
-            const fm = dados.id != null ? temporadaFotMob[chaveFotMob(dados.id, ctx.temporada, ctx.calendarioEuropeu)] : { ok: false };
+            const fm = dados.id != null && !fotMobDesligado ? temporadaFotMob[chaveFotMob(dados.id, ctx.temporada, ctx.calendarioEuropeu)] : { ok: false };
             if (fm && fm.ok) {
                 html += ttLinhaTemporadaFotMob(fm);
             } else {
@@ -257,7 +260,7 @@ window.JogadorTooltip = (function () {
         // Médias: as do FotMob (temporada inteira, todas as competições) quando
         // chegam; até lá, ou sem vínculo, as das estatísticas importadas.
         const chaveFm = chaveFotMob(dados.id, ctx.temporada, ctx.calendarioEuropeu);
-        const mf = ctx.temporada > 0 && dados.id != null ? mediasFotMob[chaveFm] : { ok: false };
+        const mf = ctx.temporada > 0 && dados.id != null && !fotMobDesligado ? mediasFotMob[chaveFm] : { ok: false };
         if (mf === undefined) buscarMediasFotMob(dados.id, ctx.temporada, ctx.calendarioEuropeu);
         const md = ctx.medias[dados.id];
         if (mf && mf.ok) {

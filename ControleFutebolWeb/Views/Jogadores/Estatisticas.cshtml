@@ -1,4 +1,5 @@
 ﻿@model ControleFutebolWeb.Models.ViewModels.JogadorEstatisticasViewModel
+@inject ControleFutebolWeb.Services.FotMobService FotMob
 @using ControleFutebolWeb.Helpers
 @using ControleFutebolWeb.Models
 @{
@@ -373,8 +374,9 @@
 
     // Com IdApi os números vêm da api-football (ver ApiFootballPerfilService); o vínculo
     // com o FotMob só é pedido para quem não tem IdApi.
-    var temFonteExterna = jog.IdApi != null || jog.IdFotMob != null;
-    var soFotMob = jog.IdApi == null && jog.IdFotMob != null;
+    // Com a chave FotMob:Ativo desligada, só a api-football conta.
+    var temFonteExterna = jog.IdApi != null || (FotMob.Ativo && jog.IdFotMob != null);
+    var soFotMob = FotMob.Ativo && jog.IdApi == null && jog.IdFotMob != null;
 
     // "Nº 22 Antonio" pequeno e "Rüdiger" grande. Partícula e "Júnior" acompanham o
     // último nome: "van Dijk", "Silva Júnior".
@@ -551,8 +553,15 @@
         else
         {
             <h2 class="fj-titulo">Desempenho na competição</h2>
+            @if (FotMob.Ativo)
+            {
             <p class="fj-aviso">Este jogador ainda não está identificado na base de estatísticas, então não há comparação com a liga, carreira nem títulos.
                 <a href="/Jogadores/VincularEstatisticas/@jog.Id">Identificar jogador</a></p>
+            }
+            else
+            {
+            <p class="fj-aviso">Não há comparação com a liga para este jogador. Os números desta página são os dos jogos do site.</p>
+            }
         }
         @* Sem a fonte externa, valem as médias dos jogos importados. *@
         @if (Model.Medias is { Metricas.Count: > 0 } medias)
@@ -1829,7 +1838,7 @@
     // ── Selo de lesão (FotMob) ────────────────────────────────────────────────
     // Vale também para quem usa a api-football no resto da página: o FotMob traz a
     // previsão de volta. Se não houver resposta, fica o que a parte externa disser.
-    @if (Model.Jogador.IdFotMob != null)
+    @if (FotMob.Ativo && Model.Jogador.IdFotMob != null)
     {
     <text>
     fetch(`/Jogadores/SituacaoFisica?id=${jogadorId}`)

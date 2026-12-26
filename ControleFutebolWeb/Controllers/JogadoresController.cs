@@ -481,6 +481,12 @@ namespace ControleFutebolWeb.Controllers
                 .FirstOrDefaultAsync(j => j.Id == id, ct);
             if (jogador == null) return NotFound();
 
+            if (!_fotmob.Ativo)
+            {
+                TempData["Mensagem"] = "A identificação de jogadores está desligada no momento.";
+                return RedirectToAction(nameof(Estatisticas), new { id });
+            }
+
             var vm = new VincularFotMobViewModel
             {
                 JogadorId = jogador.Id,
@@ -568,9 +574,9 @@ namespace ControleFutebolWeb.Controllers
                 return await ParteExternaAsync(vm, id, jogador.Nome, ct);
             }
 
-            // Sem vínculo não há o que buscar. A página nem chama nesse caso: ela mostra
-            // o caminho para identificar o jogador.
-            if (jogador.IdFotMob is not long idFotMob) return NoContent();
+            // Sem vínculo, ou com o FotMob desligado, não há o que buscar. A página nem
+            // chama nesses casos.
+            if (!_fotmob.Ativo || jogador.IdFotMob is not long idFotMob) return NoContent();
 
             // Aproveita a visita para completar o cadastro com o que a api-football não
             // trouxe (altura, nascimento, nacionalidade e foto). É de graça: o perfil
@@ -632,6 +638,12 @@ namespace ControleFutebolWeb.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SincronizarFotMob(int id, CancellationToken ct)
         {
+            if (!_fotmob.Ativo)
+            {
+                TempData["Mensagem"] = "A busca no FotMob está desligada. Nada foi alterado.";
+                return RedirectToAction(nameof(Estatisticas), new { id });
+            }
+
             var idFotMob = await _context.Jogadores
                 .Where(j => j.Id == id)
                 .Select(j => j.IdFotMob)
@@ -668,6 +680,8 @@ namespace ControleFutebolWeb.Controllers
         [HttpGet]
         public async Task<IActionResult> SituacaoFisica(int id, CancellationToken ct)
         {
+            if (!_fotmob.Ativo) return Json(new { lesionado = false });
+
             var idFotMob = await _context.Jogadores
                 .AsNoTracking()
                 .Where(j => j.Id == id)
@@ -700,6 +714,7 @@ namespace ControleFutebolWeb.Controllers
         [HttpGet]
         public async Task<IActionResult> TemporadaFotMob(int id, int temporada, CancellationToken ct, bool europeu = false)
         {
+            if (!_fotmob.Ativo) return Json(new { ok = false, desligado = true });
             if (temporada <= 0) return Json(new { ok = false });
 
             var idFotMob = await _context.Jogadores
@@ -733,6 +748,7 @@ namespace ControleFutebolWeb.Controllers
         [HttpGet]
         public async Task<IActionResult> MediasFotMob(int id, int temporada, CancellationToken ct, bool europeu = false)
         {
+            if (!_fotmob.Ativo) return Json(new { ok = false, desligado = true });
             if (temporada <= 0) return Json(new { ok = false });
 
             var idFotMob = await _context.Jogadores

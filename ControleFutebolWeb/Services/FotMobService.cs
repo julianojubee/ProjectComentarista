@@ -88,8 +88,10 @@ namespace ControleFutebolWeb.Services
             HttpClient http,
             ILogger<FotMobService> logger,
             IMemoryCache cache,
-            IWebHostEnvironment env)
+            IWebHostEnvironment env,
+            IConfiguration config)
         {
+            Ativo = LigadoNaConfiguracao(config);
             _http = http;
             _http.BaseAddress = new Uri(Base);
             _http.Timeout = TimeSpan.FromSeconds(25);
@@ -100,6 +102,23 @@ namespace ControleFutebolWeb.Services
             _cache = cache;
             _env = env;
         }
+
+        // ── Chave da fonte ────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Chave FotMob:Ativo do appsettings.json. Desligada em dez/2026, quando a API
+        /// passou a exigir autenticação e responder só 403. Desligada, nenhuma busca de
+        /// dados sai daqui e as telas escondem o que depende dela. Para religar, basta
+        /// pôr true. As imagens (foto e escudo, via MediaProxy) não passam por esta chave:
+        /// elas continuam públicas e já estão gravadas nos cadastros.
+        /// </summary>
+        public bool Ativo { get; }
+
+        internal const string MensagemDesligado = "A busca no FotMob está desligada.";
+
+        /// <summary>Sem a chave na configuração, a fonte fica desligada.</summary>
+        internal static bool LigadoNaConfiguracao(IConfiguration config) =>
+            config.GetValue("FotMob:Ativo", false);
 
         // ── De-para de liga ───────────────────────────────────────────────────
 
@@ -116,7 +135,7 @@ namespace ControleFutebolWeb.Services
         }
 
         /// <summary>A competição tem correspondente no FotMob? Rotula o botão na tela.</summary>
-        public bool TemCobertura(int? idApiLiga) => LigasDaCompeticao(idApiLiga).Count > 0;
+        public bool TemCobertura(int? idApiLiga) => Ativo && LigasDaCompeticao(idApiLiga).Count > 0;
 
         private Dictionary<string, int[]> MapaLigas() =>
             _cache.GetOrCreate("fotmob:ligas", e =>
@@ -161,6 +180,9 @@ namespace ControleFutebolWeb.Services
         public async Task<ResultadoFotMob> ImportarAsync(
             FutebolContext context, int jogoId, CancellationToken ct = default)
         {
+            // Antes do registro em LogFonteExterna: fonte desligada não é falha.
+            if (!Ativo) return new ResultadoFotMob(false, MensagemDesligado);
+
             var (jogo, doc, partida, erro) = await AbrirPartidaAsync(context, jogoId, exigeIdApi: true, ct);
 
             // Toda tentativa vai para a tela de logs, inclusive (e principalmente) a que
@@ -208,6 +230,8 @@ namespace ControleFutebolWeb.Services
         internal async Task<(Jogo? Jogo, JsonDocument? Doc, long? Partida, ResultadoFotMob? Erro)> AbrirPartidaAsync(
             FutebolContext context, int jogoId, bool exigeIdApi, CancellationToken ct)
         {
+            if (!Ativo) return (null, null, null, new ResultadoFotMob(false, MensagemDesligado));
+
             var jogo = await context.Jogos
                 .Include(j => j.TimeCasa)
                 .Include(j => j.TimeVisitante)
@@ -949,6 +973,8 @@ namespace ControleFutebolWeb.Services
         public async Task<ResultadoFotMob> ImportarElencoAsync(
             FutebolContext context, Time time, int? idApiLiga, CancellationToken ct = default)
         {
+            if (!Ativo) return new ResultadoFotMob(false, MensagemDesligado);
+
             var ligas = LigasDaCompeticao(idApiLiga);
             if (ligas.Count == 0)
                 return new ResultadoFotMob(false, "A competição não tem correspondente no FotMob (ver wwwroot/data/ligas-fotmob.json).");
@@ -1176,6 +1202,8 @@ namespace ControleFutebolWeb.Services
         /// </summary>
         public async Task<bool> TemFotoJogadorAsync(long idFotMob, CancellationToken ct = default)
         {
+            if (!Ativo) return false;
+
             var chave = $"fotmob:foto:{idFotMob}";
             if (_cache.TryGetValue<bool>(chave, out var conhecido)) return conhecido;
 
@@ -1290,6 +1318,9 @@ namespace ControleFutebolWeb.Services
         /// </summary>
         private async Task<JsonDocument?> BuscarJsonAsync(string url, TimeSpan validade, CancellationToken ct)
         {
+            // Toda busca de dados passa por aqui: é a trava final da chave FotMob:Ativo.
+            if (!Ativo) return null;
+
             var chave = "fotmob:" + url;
             if (_cache.TryGetValue<string>(chave, out var cacheado) && cacheado != null)
                 return JsonDocument.Parse(cacheado);

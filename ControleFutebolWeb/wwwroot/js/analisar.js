@@ -1977,6 +1977,7 @@
     var momentoFila = [];
     var momentoProcessando = false;
     var momentoPedidos = {};
+    var momentoPodeVincular = false; // vem do servidor: a busca para vincular pode estar desligada
 
     async function carregarMomentoPreJogo() {
         var cont = document.getElementById('prejogo-momento');
@@ -1985,6 +1986,7 @@
             var resp = await fetch('/Jogos/MomentoJogadores/' + ANALISAR.jogoId);
             if (!resp.ok) throw new Error();
             var d = await resp.json();
+            momentoPodeVincular = !!d.podeVincular;
             // Cada coluna é um subgrid com o mesmo número de linhas: o card N de um
             // time divide a linha com o card N do outro e os dois ficam da mesma altura.
             var linhas = Math.max(d.casa.titulares.length, d.visitante.titulares.length, 1);
@@ -2040,8 +2042,9 @@
         var corpo = j.sincronizado
             ? '<div class="pjm-corpo pjm-pendente">Toque para carregar</div>'
             : '<div class="pjm-corpo pjm-pendente">' +
-                    '<div class="pjm-vinc-linha">Não sincronizado' +
-                        '<button type="button" class="pjm-vinc-btn" onclick="abrirVinculoMomento(' + j.id + ')">🔗 Vincular</button>' +
+                    '<div class="pjm-vinc-linha">' + (momentoPodeVincular
+                        ? 'Não sincronizado<button type="button" class="pjm-vinc-btn" onclick="abrirVinculoMomento(' + j.id + ')">🔗 Vincular</button>'
+                        : 'Sem dados deste jogador') +
                     '</div>' +
                 '</div>';
         return '<div class="pjm-card' + (j.sincronizado ? '' : ' nao-sincronizado') + '" id="pjm-' + j.id + '"' +

@@ -899,6 +899,13 @@ namespace ControleFutebolWeb.Controllers
                     if (criados == 0 &&
                         !await _context.Jogadores.AnyAsync(j => j.TimeId == time.Id || j.SelecaoId == time.Id, ct))
                     {
+                        if (!_fotMobService.Ativo)
+                        {
+                            TempData["Mensagem"] = $"A api-football não tem o elenco de {time.Nome}.";
+                            TempData["MensagemTipo"] = "erro";
+                            return RedirectToAction(nameof(Details), new { id });
+                        }
+
                         var r = await _fotMobService.ImportarElencoAsync(_context, time, competicao.IdApi, ct);
                         TempData["Mensagem"] = r.Ok
                             ? r.Mensagem

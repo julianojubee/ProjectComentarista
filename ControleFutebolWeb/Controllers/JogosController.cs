@@ -1587,7 +1587,7 @@ namespace ControleFutebolWeb.Controllers
             });
 
             TempData["Mensagem"] = "⏳ Re-importação iniciada em background. Se a API não tiver a escalação, "
-                                 + "o sistema tenta o FotMob e depois a ESPN sozinho. Aguarde ~1 minuto e recarregue a página.";
+                                 + "o sistema tenta as fontes alternativas sozinho. Aguarde ~1 minuto e recarregue a página.";
             return RedirectToAction("Analisar", new { id });
         }
 

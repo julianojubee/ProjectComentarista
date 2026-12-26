@@ -234,7 +234,7 @@ namespace ControleFutebolWeb.Controllers
                 numero = j.NumeroCamisa,
                 sigla = PosicaoJogadorHelper.Sigla(posicao ?? j.Posicao),
                 foto = string.IsNullOrEmpty(j.FotoUrl) ? null : ImagemUrl(j.FotoUrl),
-                sincronizado = j.IdApi != null || j.IdFotMob != null,
+                sincronizado = j.IdApi != null || (_fotmob.Ativo && j.IdFotMob != null),
             };
 
             async Task<object> Lado(int timeId, Time? time, bool esquerda)
@@ -253,6 +253,7 @@ namespace ControleFutebolWeb.Controllers
 
             return Json(new
             {
+                podeVincular = _fotmob.Ativo,
                 casa = await Lado(jogo.TimeCasaId, jogo.TimeCasa, esquerda: true),
                 visitante = await Lado(jogo.TimeVisitanteId, jogo.TimeVisitante, esquerda: false),
             });
@@ -274,7 +275,7 @@ namespace ControleFutebolWeb.Controllers
             MomentoJogadorViewModel vm;
             if (ids?.IdApi is long idApi)
                 vm = await _apiPerfil.MomentoAsync(idApi, id, jogoId, ct);
-            else if (ids?.IdFotMob is long externo)
+            else if (_fotmob.Ativo && ids?.IdFotMob is long externo)
                 vm = await _fotmobPerfil.MomentoAsync(externo, ct);
             else
                 return Json(new MomentoJogadorViewModel { Erro = "Não sincronizado." });

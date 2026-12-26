@@ -833,7 +833,7 @@
                     <summary class="ctd-action-btn" title="Buscar e atualizar dados nas fontes externas">Dados ▾</summary>
                     <div class="ctd-menu-lista">
                         <form method="post" asp-action="ImportarElenco" asp-controller="Times" asp-route-id="@Model.Time.Id"
-                              onsubmit="return confirm('Buscar o elenco deste time na fonte da competição (api-football ou FIFA; se a api-football não tiver, o FotMob) e cadastrar quem ainda não existe?')">
+                              onsubmit="return confirm('Buscar o elenco deste time na fonte da competição (api-football ou FIFA) e cadastrar quem ainda não existe?')">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="ctd-action-btn">Buscar elenco</button>
                         </form>
