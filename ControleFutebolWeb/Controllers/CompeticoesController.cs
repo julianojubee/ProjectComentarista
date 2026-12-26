@@ -901,12 +901,17 @@ namespace ControleFutebolWeb.Controllers
             vm.Classificacao = painel.Classificacao;
             vm.Grupos = painel.Grupos;
             vm.FasesMataMata = painel.FasesMataMata;
+            vm.Recortes = CompeticaoResumoHelper.Recortes(painel.JogosClassificacao, criterios);
+            foreach (var fase in vm.Fases)
+                fase.Recortes = CompeticaoResumoHelper.Recortes(fase.JogosClassificacao, criterios);
+            vm.Destaque = CompeticaoResumoHelper.Destaque(painel, vm.PainelJogos, jogosRealizados.Count == jogosDaTemporada.Count);
 
             // ── Stats do hero (times, jogos, gols) ────────────────────────────
             ViewBag.TotalTimes = jogosDaTemporada
                 .SelectMany(j => new[] { j.TimeCasaId, j.TimeVisitanteId })
                 .Distinct()
                 .Count();
+            ViewBag.TotalJogos = jogosDaTemporada.Count;
             ViewBag.TotalGols = jogosRealizados.Sum(j => (j.PlacarCasa ?? 0) + (j.PlacarVisitante ?? 0));
 
             // ── Capa personalizada do hero (por usuário) ──────────────────────

@@ -21,6 +21,8 @@ namespace ControleFutebolWeb.Helpers
         public sealed class Painel
         {
             public List<Classificacao> Classificacao { get; set; } = new();
+            /// <summary>Os jogos que a Classificacao somou (base da forma e do casa/fora).</summary>
+            public List<Jogo> JogosClassificacao { get; set; } = new();
             public List<GrupoViewModel> Grupos { get; set; } = new();
             public List<FaseMataMataViewModel> FasesMataMata { get; set; } = new();
             public List<FaseDetalheViewModel> Fases { get; set; } = new();
@@ -58,6 +60,7 @@ namespace ControleFutebolWeb.Helpers
                     return new FaseDetalheViewModel
                     {
                         Fase = fase,
+                        JogosClassificacao = fase.Tipo == "PONTOS_CORRIDOS" ? realizadosFase : new(),
                         Classificacao = fase.Tipo == "PONTOS_CORRIDOS" ? CalcularTabela(realizadosFase, criterios, cartoes, escalacoes) : new(),
                         Grupos = fase.Tipo == "GRUPOS" ? MontarGrupos(realizadosFase, jogosFase, criterios, cartoes, escalacoes) : new(),
                         FasesMataMata = fase.Tipo is "MATA_MATA" or "JOGO_UNICO"
@@ -81,6 +84,7 @@ namespace ControleFutebolWeb.Helpers
                         .Where(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue)
                         .ToList();
 
+                    painel.JogosClassificacao = jogosSomaveis;
                     painel.Classificacao = CalcularTabela(jogosSomaveis, criterios, cartoes, escalacoes);
                 }
             }
@@ -115,9 +119,10 @@ namespace ControleFutebolWeb.Helpers
                     .Where(j => FaseJogoClassifier.Classificar(j.Grupo) == FaseCategoria.MataMata)
                     .ToList();
 
-                painel.Classificacao = CalcularTabela(jogosRealizados
+                painel.JogosClassificacao = jogosRealizados
                     .Where(j => FaseJogoClassifier.Classificar(j.Grupo) != FaseCategoria.MataMata)
-                    .ToList(), criterios, cartoes, escalacoes, cartoesOficiais);
+                    .ToList();
+                painel.Classificacao = CalcularTabela(painel.JogosClassificacao, criterios, cartoes, escalacoes, cartoesOficiais);
                 painel.FasesMataMata = jogosEliminatorios.Any() ? MontarMataMata(jogosEliminatorios) : new();
             }
 

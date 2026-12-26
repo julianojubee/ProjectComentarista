@@ -8,12 +8,26 @@
 else
 {
     var fasesOrdenadas = Model.OrderBy(f => f.Ordem).ToList();
-    <div class="cd-mm-scroll">
+    // Abre na fase mais recente; a disputa de 3º lugar vem depois da final na ordem,
+    // mas quem abre a página quer a final.
+    var inicial = Math.Max(0, fasesOrdenadas.FindLastIndex(f => f.DecideTitulo));
+    if (!fasesOrdenadas[inicial].DecideTitulo) { inicial = fasesOrdenadas.Count - 1; }
+    if (fasesOrdenadas.Count > 1)
+    {
+        <div class="cd-escolha" data-fases>
+            @for (int i = fasesOrdenadas.Count - 1; i >= 0; i--)
+            {
+                <button type="button" data-fase="@i" aria-pressed="@(i == inicial ? "true" : "false")">@fasesOrdenadas[i].Nome</button>
+            }
+            <button type="button" data-fase="todas" aria-pressed="false">Chave completa</button>
+        </div>
+    }
+    <div class="cd-mm-scroll uma-fase">
         <div class="cd-mm-inner">
             @for (int fi = 0; fi < fasesOrdenadas.Count; fi++)
             {
                 var fase = fasesOrdenadas[fi];
-                <div class="cd-mm-fase-col">
+                <div class="cd-mm-fase-col @(fi == inicial ? "ativa" : "")">
                     <div class="cd-mm-fase-wrap">
                         <div class="cd-mm-fase-nome">@fase.Nome</div>
                         <div class="cd-mm-confrontos">

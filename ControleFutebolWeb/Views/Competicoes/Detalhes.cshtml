@@ -24,6 +24,14 @@
     var temporadasDet = ViewBag.TemporadasDisponiveis as List<int> ?? new List<int>();
     var temporadaDetSel = ViewBag.Temporada as int?;
     var totalTimes = (int)(ViewBag.TotalTimes ?? 0);
+    var totalJogos = (int)(ViewBag.TotalJogos ?? 0);
+    var realizados = Model.JogosRealizados;
+    var ptBr = new System.Globalization.CultureInfo("pt-BR");
+    // Seleção joga quase sempre em campo neutro: "mandante" não diria nada.
+    var mostrarMando = realizados.Any() && !Model.Competicao.EhSelecaoNacional;
+    var vitoriasCasa = realizados.Count(j => j.PlacarCasa > j.PlacarVisitante);
+    var vitoriasFora = realizados.Count(j => j.PlacarCasa < j.PlacarVisitante);
+    var empates = realizados.Count - vitoriasCasa - vitoriasFora;
     var totalGolsComp = (int)(ViewBag.TotalGols ?? 0);
     var artilheiros = ViewBag.Artilheiros as List<ArtilheiroViewModel> ?? new();
 
@@ -47,14 +55,6 @@
             "JOGO_UNICO" => "bracket",
             _            => "classif",
         };
-
-    string IconeFase(string tipoFase) => tipoFase switch
-    {
-        "GRUPOS"     => "🔢",
-        "MATA_MATA"  => "⚔️",
-        "JOGO_UNICO" => "🏆",
-        _            => "📊",
-    };
 
     // Competição decidida em partida única: só existe o painel do confronto.
     var ehJogoUnico = tipoNorm == "JOGO_UNICO";
@@ -82,7 +82,7 @@
     // Zonas configuradas em Competicoes/Edit: vão para a tabela geral (ou, sem ela, para
     // as tabelas das fases de liga). O playoff de uma liga com zona de playoff
     // configurada é o de rebaixamento — a aba diz isso em vez de "Playoffs".
-    var vdZonas = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["Zonas"] = Model.Competicao };
+    var vdZonas = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["Zonas"] = Model.Competicao, ["Recortes"] = Model.Recortes };
     var rotuloPlayoff = Model.Competicao.ZonaPlayoffVagas is > 0 ? "Playoff de rebaixamento" : "Playoffs";
     var tipoLabelMinusculo = tipoLabel.Length > 0 ? char.ToLowerInvariant(tipoLabel[0]) + tipoLabel[1..].ToLowerInvariant() : "";
     // Artilheiros e assistências já ficam ao lado da tabela; o painel de playoffs só os
@@ -119,7 +119,6 @@
     .cd-capa-preview-veu { position: absolute; inset: 0; pointer-events: none; }
     .cd-capa-preview-vazio { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .78rem; color: var(--text-muted); }
     .cd-hero-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: @accent; }
-    .cd-hero-fade { position: absolute; bottom: 0; left: 0; right: 0; height: 60px; background: linear-gradient(to top, var(--page-bg), transparent); pointer-events: none; }
     .cd-hero-inner { position: relative; z-index: 1; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
     .cd-hero-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.08); border: 2px solid @(accent)48; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
     .cd-hero-icon img { width: 78%; height: 78%; object-fit: contain; }
@@ -128,20 +127,12 @@
     .cd-kicker span { font-size: .9rem; font-weight: 600; color: @accent; }
     .cd-hero h1 { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 3rem; font-weight: 800; color: var(--text-strong); margin: 0 0 6px; line-height: 1; }
     .cd-hero-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .cd-hero-temporada { display: flex; align-items: center; gap: 6px; }
-    .cd-hero-temporada select { appearance: none; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--p-2); color: var(--text-muted); font-size: .8rem; font-weight: 600; cursor: pointer; }
     /* .cd-root .cd-pill (e não só .cd-pill): ".cd-root a { color: inherit }" vencia e os
        links do hero herdavam o texto escuro do tema claro sobre o fundo escuro. */
     .cd-root .cd-pill { font-family: inherit; font-size: .82rem; padding: 6px 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; color: #e7e5df; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
     .cd-root .cd-pill:hover { border-color: @accent; color: #fff; }
     .cd-root .cd-pill-accent { background: @(accent)1a; border-color: @(accent)70; }
     .cd-root .cd-pill-accent:hover { background: @(accent)33; }
-
-    .cd-stats { display: flex; gap: 20px; flex-shrink: 0; padding: 14px 20px; background: rgba(0,0,0,0.3); border: 1px solid @(accent)4d; border-radius: 10px; margin-left: auto; }
-    .cd-stat { text-align: center; }
-    .cd-stat .val { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.6rem; font-weight: 800; color: @accent; line-height: 1; }
-    .cd-stat .lbl { font-size: .78rem; color: rgba(255,255,255,.72); margin-top: 2px; }
-    .cd-stat-sep { width: 1px; background: @(accent)4d; align-self: stretch; }
 
     /* ── Tabs ── */
     .cd-tabs { background: var(--p-0); border-bottom: 1px solid var(--line-soft); padding: 0 2.5rem; position: sticky; top: 0; z-index: 50; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -248,31 +239,8 @@
     .cd-mm-classificado span { font-size: .64rem; color: var(--ok); font-weight: 700; }
     .cd-mm-connector { width: 24px; flex-shrink: 0; align-self: stretch; position: relative; }
     .cd-mm-connector-arrow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #333; font-size: 14px; }
-    .cd-mm-datas { padding: 5px 12px; background: rgba(0,0,0,.2); font-size: .62rem; color: var(--text-dimmer); display: flex; gap: 8px; }
-
-    /* ── Jogos (lista full-width) ── */
+    /* ── Bloco de lista vazia ── */
     .cd-jogos-wrap { background: var(--p-1); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-    .cd-jogos-cols { display: grid; grid-template-columns: 90px 150px 1fr 100px 1fr 120px; gap: 12px; padding: 10px 16px; background: var(--p-0); border-bottom: 1px solid var(--line-soft); }
-    .cd-jogos-cols span { font-size: .75rem; color: var(--text-muted); font-weight: 600; }
-    .cd-jogo-row { display: grid; grid-template-columns: 90px 150px 1fr 100px 1fr 120px; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); align-items: center; transition: background .12s; }
-    .cd-jogo-row:last-child { border-bottom: none; }
-    .cd-jogo-row:hover { background: var(--p-2); }
-    .cd-jogo-row .data { font-size: .8rem; font-weight: 600; color: var(--text); }
-    .cd-jogo-row .hora { font-size: .68rem; color: var(--text-dimmer); margin-top: 1px; }
-    .cd-jogo-row .rodada { font-size: .78rem; color: var(--text-dim); font-weight: 600; }
-    .cd-jogo-time { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .cd-jogo-time img { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
-    .cd-jogo-time span { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* Times das linhas de jogo levam à página do clube */
-    a.cd-jogo-time { text-decoration: none; }
-    a.cd-jogo-time:hover span { color: var(--gold-ink) !important; text-decoration: underline; }
-    .cd-jogo-placar { text-align: center; }
-    .cd-jogo-placar span { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--text-strong); background: var(--p-0); padding: 2px 10px; border-radius: 6px; letter-spacing: .06em; }
-    .cd-jogo-pen { font-size: .62rem; color: var(--text-dim); display: block; margin-top: 2px; text-align: center; }
-    .cd-jogo-acao { display: flex; gap: 6px; justify-content: flex-end; }
-    .cd-root .cd-btn-analisar { font-size: .78rem; padding: 4px 10px; background: transparent; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-2); font-weight: 600; }
-    .cd-root .cd-btn-analisar:hover { border-color: #d4a520; color: var(--gold-ink); }
-
     .cd-sem-dados { text-align: center; padding: 3rem 1rem; color: var(--text-dim); }
     .cd-sem-dados .icon { font-size: 2.5rem; margin-bottom: .8rem; }
     .cd-sem-dados p { font-size: .9rem; margin: 0; }
@@ -285,7 +253,6 @@
         .cd-hero { padding: 26px 1.1rem 22px; }
         .cd-hero h1 { font-size: 1.9rem; }
         .cd-hero-inner { gap: 14px; }
-        .cd-stats { margin-left: 0; padding: 10px 14px; gap: 14px; }
         .cd-tabs { padding: 0 1.1rem; }
         .cd-content { padding: 18px 1.1rem 40px; }
         .cd-alert { margin: 0 1.1rem 1rem; }
@@ -302,17 +269,12 @@
             grid-template-columns: 4px 26px 24px 130px 32px 32px 32px 32px 32px 40px 56px 46px; min-width: 560px;
         }
         .cd-colunas-btn { display: block; }
-        .cd-jogos-cols, .cd-jogo-row { min-width: 620px; }
-
         .cd-grupos-grid { gap: 14px; }
         .cd-grupo-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .cd-grupo-cols, .cd-grupo-row { min-width: 320px; }
 
         .cd-mm-fase-wrap { width: 210px; }
 
-        /* Hero mais curto: contadores numa linha estreita, sem o degradê por cima */
-        .cd-hero-fade { display: none; }
-        .cd-stats { width: 100%; justify-content: space-around; }
         .cd-hero-icon { width: 52px; height: 52px; }
     }
 
@@ -343,7 +305,9 @@
     .cd-hero:has(.cd-mais[open]) { overflow: visible; z-index: 70; }
 
     .cd-root :is(a, button, select, summary):focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
+    .cd-root { --cd-acento: @accent; }
 </style>
+<link rel="stylesheet" href="~/css/competicao-detalhes.css" asp-append-version="true" />
 
 <div class="cd-root">
 
@@ -376,7 +340,6 @@
             <img src="~/Images/banner/escudos-pattern.svg" class="cd-hero-pattern" alt="" />
         }
         <div class="cd-hero-stripe"></div>
-        <div class="cd-hero-fade"></div>
         <div class="cd-hero-inner">
             <div class="cd-hero-icon">
                 <img src="@CompeticaoHelper.GetLogoCompeticao(Model.Competicao.Id, Model.Competicao.LogoUrl)" alt="@Model.Competicao.Nome" />
@@ -388,48 +351,110 @@
                     <span>@(string.IsNullOrWhiteSpace(Model.Competicao.Regiao) ? tipoLabel : $"{Model.Competicao.Regiao}, {tipoLabelMinusculo}")</span>
                 </div>
                 <h1>@Model.Competicao.Nome</h1>
-                <div class="cd-hero-actions">
-                    @if (temporadasDet.Count > 1)
-                    {
-                        <form method="get" asp-action="Detalhes" asp-route-id="@Model.Competicao.Id" class="cd-hero-temporada">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                            <select name="temporada" onchange="this.form.submit()">
-                                @foreach (var temp in temporadasDet)
-                                {
-                                    <option value="@temp" selected="@(temporadaDetSel == temp)">Temporada @temp</option>
-                                }
-                            </select>
-                        </form>
-                    }
-                    @if (temApiLink)
-                    {
-                        <form asp-action="BuscarJogos" asp-route-id="@Model.Competicao.Id" method="post" style="display:inline;">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="cd-pill cd-pill-accent">@(semJogos ? "Importar jogos" : "Sincronizar jogos")</button>
-                        </form>
-                    }
-                    <a href="@Url.Action("Index", "AnotacoesCompeticao", new { competicaoId = Model.Competicao.Id })" class="cd-pill">Anotações</a>
-                    @* Edição e capa são de vez em quando: ficam num menu, e o hero não empilha
-                       três botões no celular antes da tabela. *@
-                    <details class="cd-mais" id="cdMais">
-                        <summary class="cd-pill">Mais ▾</summary>
-                        <div class="cd-mais-menu">
-                            <a href="@Url.Action("Edit", "Competicoes", new { id = Model.Competicao.Id })" class="cd-pill">Editar competição e zonas da tabela</a>
-                            <button type="button" class="cd-pill" data-bs-toggle="modal" data-bs-target="#capaModal"
-                                    onclick="document.getElementById('cdMais').open = false;">Personalizar capa</button>
-                        </div>
-                    </details>
-                </div>
             </div>
 
-            <div class="cd-stats">
-                <div class="cd-stat"><div class="val">@totalTimes</div><div class="lbl">Times</div></div>
-                <div class="cd-stat-sep"></div>
-                <div class="cd-stat"><div class="val">@Model.Competicao.Jogos.Count</div><div class="lbl">Jogos</div></div>
-                <div class="cd-stat-sep"></div>
-                <div class="cd-stat"><div class="val">@totalGolsComp</div><div class="lbl">Gols</div></div>
+            <div class="cd-hero-actions">
+                @if (temporadasDet.Count > 1)
+                {
+                    <form method="get" asp-action="Detalhes" asp-route-id="@Model.Competicao.Id" class="cd-hero-temporada">
+                        @* O endereço leva a aba aberta para a outra temporada *@
+                        <select name="temporada" aria-label="Temporada" onchange="this.form.action = this.form.action.split('#')[0] + location.hash; this.form.submit()">
+                            @foreach (var temp in temporadasDet)
+                            {
+                                <option value="@temp" selected="@(temporadaDetSel == temp)">Temporada @temp</option>
+                            }
+                        </select>
+                    </form>
+                }
+                @if (semJogos && temApiLink)
+                {
+                    <form asp-action="BuscarJogos" asp-route-id="@Model.Competicao.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="cd-pill cd-pill-accent">Importar jogos</button>
+                    </form>
+                }
+                @if (realizados.Any())
+                {
+                    <a asp-action="EquipeDaRodada" asp-route-id="@Model.Competicao.Id" asp-route-temporada="@temporadaDetSel" class="cd-pill cd-pill-accent">Equipe da rodada</a>
+                }
+                <a href="@Url.Action("Index", "AnotacoesCompeticao", new { competicaoId = Model.Competicao.Id })" class="cd-pill">Anotações</a>
+                <details class="cd-mais" id="cdMais">
+                    <summary class="cd-pill">Mais ▾</summary>
+                    <div class="cd-mais-menu">
+                        @if (!semJogos && temApiLink)
+                        {
+                            <form asp-action="BuscarJogos" asp-route-id="@Model.Competicao.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="cd-pill">Sincronizar jogos</button>
+                            </form>
+                        }
+                        <a href="@Url.Action("Edit", "Competicoes", new { id = Model.Competicao.Id })" class="cd-pill">Editar competição e zonas da tabela</a>
+                        <button type="button" class="cd-pill" data-bs-toggle="modal" data-bs-target="#capaModal"
+                                onclick="document.getElementById('cdMais').open = false;">Personalizar capa</button>
+                    </div>
+                </details>
             </div>
         </div>
+
+        @if (!semJogos)
+        {
+            <div class="cd-resumo">
+                @if (Model.Destaque is { } destaque)
+                {
+                    <div class="cd-num cd-num-destaque">
+                        @if (destaque.Time != null)
+                        {
+                            <a asp-controller="Times" asp-action="Details" asp-route-id="@destaque.Time.Id" title="Ver @destaque.Texto">
+                                @if (!string.IsNullOrEmpty(destaque.Time.EscudoUrl))
+                                {
+                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = destaque.Time.EscudoUrl })" alt="" />
+                                }
+                                <b>@destaque.Texto</b>
+                            </a>
+                        }
+                        else
+                        {
+                            <b>@destaque.Texto</b>
+                        }
+                        <span>@destaque.Legenda</span>
+                    </div>
+                }
+                <div class="cd-num">
+                    <b>@realizados.Count.ToString("N0", ptBr)@if (realizados.Count < totalJogos) {<small> de @totalJogos.ToString("N0", ptBr)</small>}</b>
+                    <span>jogos disputados, @totalTimes times</span>
+                </div>
+                @if (realizados.Any())
+                {
+                    <div class="cd-num">
+                        <b>@totalGolsComp.ToString("N0", ptBr)</b>
+                        <span>gols, @((totalGolsComp / (double)realizados.Count).ToString("0.00", ptBr)) por jogo</span>
+                    </div>
+                }
+                @if (artilheiros.Any())
+                {
+                    var empatados = artilheiros.Count(a => a.Gols == artilheiros[0].Gols);
+                    <div class="cd-num cd-num-nome">
+                        <a asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@artilheiros[0].Jogador.Id" title="Ver estatísticas de @artilheiros[0].Jogador.Nome">
+                            <b>@CompeticaoResumoHelper.NomesNoTopo(artilheiros.Select(a => (a.Jogador.Nome, a.Gols)).ToList())</b>
+                        </a>
+                        <span>@(empatados > 1 ? "artilheiros" : "artilheiro"), @artilheiros[0].Gols @(artilheiros[0].Gols == 1 ? "gol" : "gols")</span>
+                    </div>
+                }
+            </div>
+            if (mostrarMando)
+            {
+                <div class="cd-mando">
+                    <div class="cd-mando-barra" aria-hidden="true">
+                        <span class="casa" style="flex-grow:@vitoriasCasa"></span><span class="empate" style="flex-grow:@empates"></span><span class="fora" style="flex-grow:@vitoriasFora"></span>
+                    </div>
+                    <div class="cd-mando-legenda">
+                        <span class="casa">Mandante venceu @vitoriasCasa</span>
+                        <span class="empate">Empates @empates</span>
+                        <span class="fora">Visitante venceu @vitoriasFora</span>
+                    </div>
+                </div>
+            }
+        }
     </div>
 
     @if (semJogos)
@@ -483,10 +508,9 @@
                     <button type="button" class="cd-tab-btn" data-tab="bracket">@rotuloPlayoff</button>
                 }
             }
+            <button type="button" class="cd-tab-btn" data-tab="jogos">Jogos</button>
             <button type="button" class="cd-tab-btn" data-tab="estatisticas" title="Estatísticas dos times na competição">Times</button>
             <button type="button" class="cd-tab-btn" data-tab="estat-jogadores" title="Estatísticas dos jogadores na competição">Jogadores</button>
-            <button type="button" class="cd-tab-btn" data-tab="jogos">Resultados</button>
-            <button type="button" class="cd-tab-btn" data-tab="proximos">Próximos jogos</button>
         </div>
 
         <div class="cd-content">
@@ -510,7 +534,11 @@
                         else
                         {
                             <div class="cd-layout">
-                                @if (temTabelaGeral) { @await Html.PartialAsync("_PainelClassificacao", f.Classificacao) } else { @await Html.PartialAsync("_PainelClassificacao", f.Classificacao, vdZonas) }
+                                @await Html.PartialAsync("_PainelClassificacao", f.Classificacao, new ViewDataDictionary(ViewData)
+                                {
+                                    ["Zonas"] = temTabelaGeral ? null : Model.Competicao,
+                                    ["Recortes"] = f.Recortes,
+                                })
                                 @await Html.PartialAsync("_DetalhesSidebar", Model.ProximosJogos, new ViewDataDictionary(ViewData) { ["PainelJogos"] = Model.PainelJogos })
                             </div>
                         }
@@ -554,10 +582,6 @@
             <!-- ══════ ESTATÍSTICAS (compartilhado, todos os tipos/formatos) ══════ -->
             <div class="cd-panel" id="cd-panel-estatisticas" style="display:none">
                 <div style="padding:16px 2.5rem 0; text-align:right">
-                    <a asp-action="EquipeDaRodada" asp-route-id="@Model.Competicao.Id" asp-route-temporada="@temporadaDetSel"
-                       style="background:var(--p-1);border:1px solid var(--line);color:var(--text-2);border-radius:8px;font-family:'Barlow',Arial,sans-serif;font-size:12px;font-weight:700;padding:.4rem .85rem;text-decoration:none;margin-right:6px">
-                        ⭐ Equipe da rodada
-                    </a>
                     <a asp-action="Estatisticas" asp-route-id="@Model.Competicao.Id" asp-route-temporada="@temporadaDetSel"
                        style="background:var(--p-1);border:1px solid var(--line);color:var(--text-2);border-radius:8px;font-family:'Barlow',Arial,sans-serif;font-size:12px;font-weight:700;padding:.4rem .85rem;text-decoration:none">
                         ⛶ Abrir em tela cheia
@@ -571,98 +595,9 @@
                 @await Html.PartialAsync("_AbaEstatisticasJogadores", (Model.Competicao.Id, temporadaDetSel))
             </div>
 
-            <!-- ══════ JOGOS REALIZADOS (compartilhado) ══════ -->
+            <!-- ══════ JOGOS, uma rodada por vez (compartilhado) ══════ -->
             <div class="cd-panel" id="cd-panel-jogos" style="display:none;">
-                @if (!Model.JogosRealizados.Any())
-                {
-                    <div class="cd-sem-dados cd-jogos-wrap"><p>Nenhum jogo realizado ainda nesta temporada.</p></div>
-                }
-                else
-                {
-                    <div class="cd-jogos-wrap">
-                        <div class="cd-jogos-cols">
-                            <span>Data</span><span>Rodada</span><span>Casa</span><span style="text-align:center;">Placar</span><span>Visitante</span><span style="text-align:right;"><span class="visually-hidden">Ação</span></span>
-                        </div>
-                        @foreach (var jr in Model.JogosRealizados)
-                        {
-                            bool casaW = jr.PlacarCasa > jr.PlacarVisitante, visW = jr.PlacarVisitante > jr.PlacarCasa;
-                            <div class="cd-jogo-row">
-                                <div>
-                                    <div class="data">@DateHelper.FormatarData(jr.Data, "dd/MM/yyyy")</div>
-                                    <div class="hora">@DateHelper.FormatarData(jr.Data, "HH:mm")</div>
-                                </div>
-                                <span class="rodada">@RodadaHelper.Rotulo(jr.Grupo, jr.Rodada)</span>
-                                <a class="cd-jogo-time" asp-controller="Times" asp-action="Details" asp-route-id="@jr.TimeCasaId" title="Ver @jr.TimeCasa?.Nome">
-                                    @if (!string.IsNullOrEmpty(jr.TimeCasa?.EscudoUrl))
-                                    {
-                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = jr.TimeCasa.EscudoUrl })" alt="" />
-                                    }
-                                    <span style="font-weight:@(casaW ? 700 : 500); color:@(casaW ? "var(--text-strong)" : "var(--text-dim)");">@jr.TimeCasa?.Nome</span>
-                                </a>
-                                <div class="cd-jogo-placar">
-                                    <span>@jr.PlacarCasa–@jr.PlacarVisitante</span>
-                                    @if (jr.PenaltisCasa.HasValue && jr.PenaltisVisitante.HasValue)
-                                    {
-                                        <span class="cd-jogo-pen">pên. @jr.PenaltisCasa-@jr.PenaltisVisitante</span>
-                                    }
-                                </div>
-                                <a class="cd-jogo-time" asp-controller="Times" asp-action="Details" asp-route-id="@jr.TimeVisitanteId" title="Ver @jr.TimeVisitante?.Nome">
-                                    @if (!string.IsNullOrEmpty(jr.TimeVisitante?.EscudoUrl))
-                                    {
-                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = jr.TimeVisitante.EscudoUrl })" alt="" />
-                                    }
-                                    <span style="font-weight:@(visW ? 700 : 500); color:@(visW ? "var(--text-strong)" : "var(--text-dim)");">@jr.TimeVisitante?.Nome</span>
-                                </a>
-                                <div class="cd-jogo-acao">
-                                    <a asp-controller="Jogos" asp-action="Analisar" asp-route-id="@jr.Id" class="cd-btn-analisar">Analisar</a>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-            </div>
-
-            <!-- ══════ PRÓXIMOS (compartilhado) ══════ -->
-            <div class="cd-panel" id="cd-panel-proximos" style="display:none;">
-                @if (!Model.ProximosJogos.Any())
-                {
-                    <div class="cd-sem-dados cd-jogos-wrap"><p>Nenhum jogo agendado. Os próximos aparecem aqui depois de sincronizar os jogos.</p></div>
-                }
-                else
-                {
-                    <div class="cd-jogos-wrap">
-                        <div class="cd-jogos-cols">
-                            <span>Data</span><span>Rodada</span><span>Casa</span><span style="text-align:center;">Hora</span><span>Visitante</span><span style="text-align:right;"></span>
-                        </div>
-                        @foreach (var jp in Model.ProximosJogos)
-                        {
-                            <div class="cd-jogo-row">
-                                <div>
-                                    <div class="data">@DateHelper.FormatarData(jp.Data, "dd/MM/yyyy")</div>
-                                </div>
-                                <span class="rodada">@RodadaHelper.Rotulo(jp.Grupo, jp.Rodada)</span>
-                                <a class="cd-jogo-time" asp-controller="Times" asp-action="Details" asp-route-id="@jp.TimeCasaId" title="Ver @jp.TimeCasa?.Nome">
-                                    @if (!string.IsNullOrEmpty(jp.TimeCasa?.EscudoUrl))
-                                    {
-                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = jp.TimeCasa.EscudoUrl })" alt="" />
-                                    }
-                                    <span style="color:var(--text-strong)">@jp.TimeCasa?.Nome</span>
-                                </a>
-                                <div class="cd-jogo-placar">
-                                    <span style="background:transparent; color:var(--gold-ink)">@DateHelper.FormatarData(jp.Data, "HH:mm")</span>
-                                </div>
-                                <a class="cd-jogo-time" asp-controller="Times" asp-action="Details" asp-route-id="@jp.TimeVisitanteId" title="Ver @jp.TimeVisitante?.Nome">
-                                    @if (!string.IsNullOrEmpty(jp.TimeVisitante?.EscudoUrl))
-                                    {
-                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = jp.TimeVisitante.EscudoUrl })" alt="" />
-                                    }
-                                    <span style="color:var(--text-strong)">@jp.TimeVisitante?.Nome</span>
-                                </a>
-                                <div></div>
-                            </div>
-                        }
-                    </div>
-                }
+                @await Html.PartialAsync("_JogosPorRodada", Model.PainelJogos)
             </div>
 
         </div>
@@ -871,17 +806,4 @@
     })();
 </script>
 
-<script>
-    (function () {
-        var buttons = document.querySelectorAll('.cd-tab-btn');
-        buttons.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                buttons.forEach(function (b) { b.classList.remove('active'); });
-                btn.classList.add('active');
-                document.querySelectorAll('.cd-panel').forEach(function (p) { p.style.display = 'none'; });
-                var painel = document.getElementById('cd-panel-' + btn.dataset.tab);
-                if (painel) painel.style.display = '';
-            });
-        });
-    })();
-</script>
+<script src="~/js/competicao-detalhes.js" asp-append-version="true"></script>

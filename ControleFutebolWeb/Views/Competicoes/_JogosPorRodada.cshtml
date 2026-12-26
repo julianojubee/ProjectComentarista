@@ -1,0 +1,83 @@
+@using ControleFutebolWeb.Helpers
+@model ControleFutebolWeb.Models.ViewModels.PainelJogosRodadasViewModel
+@* Aba Jogos: uma rodada por vez, com placares e jogos marcados juntos. Escolher um clube
+   mostra a temporada dele inteira. Comportamento em js/competicao-detalhes.js. *@
+@{
+    var rodadas = Model.Rodadas;
+    var atual = Math.Clamp(Model.Atual, 0, Math.Max(0, rodadas.Count - 1));
+    var culturaBr = new System.Globalization.CultureInfo("pt-BR");
+    var clubes = rodadas.SelectMany(r => r.Jogos)
+        .SelectMany(j => new[] { j.TimeCasa, j.TimeVisitante })
+        .Where(t => t != null).DistinctBy(t => t!.Id)
+        .OrderBy(t => t!.Nome, StringComparer.Create(culturaBr, true)).ToList();
+}
+<div class="cd-jogos" id="cdJogos">
+    <div class="cd-jogos-topo">
+        <div class="cd-jogos-nav">
+            <button type="button" data-passo="-1" aria-label="Rodada anterior">‹</button>
+            <select id="cdRodada" aria-label="Rodada">
+                @for (int i = 0; i < rodadas.Count; i++)
+                {
+                    <option value="@i" selected="@(i == atual)">@rodadas[i].Rotulo</option>
+                }
+            </select>
+            <button type="button" data-passo="1" aria-label="Próxima rodada">›</button>
+        </div>
+        <select id="cdClube" aria-label="Clube">
+            <option value="">Todos os clubes</option>
+            @foreach (var t in clubes)
+            {
+                <option value="@t!.Id">@t.Nome</option>
+            }
+        </select>
+    </div>
+
+    @for (int i = 0; i < rodadas.Count; i++)
+    {
+        <section class="cd-rodada" hidden="@(i != atual)">
+            <h3>@rodadas[i].Rotulo</h3>
+            @foreach (var dia in rodadas[i].Jogos.GroupBy(j => DateHelper.ParaBrasilia(j.Data)?.Date))
+            {
+                <div class="cd-dia">
+                    <h4>@(dia.Key?.ToString("dddd, dd/MM/yyyy", culturaBr) ?? "Sem data")</h4>
+                    @foreach (var j in dia)
+                    {
+                        var temPlacar = CampanhaTimeHelper.TemPlacar(j);
+                        var temPenaltis = temPlacar && j.PenaltisCasa.HasValue && j.PenaltisVisitante.HasValue;
+                        var saldo = !temPlacar ? 0
+                            : j.PlacarCasa != j.PlacarVisitante ? j.PlacarCasa!.Value - j.PlacarVisitante!.Value
+                            : temPenaltis ? j.PenaltisCasa!.Value - j.PenaltisVisitante!.Value : 0;
+                        <div class="cd-jogo" data-times="@j.TimeCasaId @j.TimeVisitanteId">
+                            <a class="cd-jogo-lado casa @(saldo < 0 ? "perdeu" : "")" asp-controller="Times" asp-action="Details" asp-route-id="@j.TimeCasaId" title="Ver @j.TimeCasa?.Nome">
+                                <span>@j.TimeCasa?.Nome</span>
+                                @if (!string.IsNullOrEmpty(j.TimeCasa?.EscudoUrl))
+                                {
+                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = j.TimeCasa.EscudoUrl })" alt="" loading="lazy" />
+                                }
+                            </a>
+                            <a class="cd-jogo-placar @(temPlacar ? "" : "marcado")" asp-controller="Jogos" asp-action="Analisar" asp-route-id="@j.Id" title="Analisar @j.TimeCasa?.Nome x @j.TimeVisitante?.Nome">
+                                @if (temPlacar)
+                                {
+                                    <b>@j.PlacarCasa–@j.PlacarVisitante</b>
+                                    if (temPenaltis) { <small>pên. @j.PenaltisCasa–@j.PenaltisVisitante</small> }
+                                }
+                                else
+                                {
+                                    <b>@DateHelper.FormatarData(j.Data, "HH:mm")</b>
+                                }
+                            </a>
+                            <a class="cd-jogo-lado @(saldo > 0 ? "perdeu" : "")" asp-controller="Times" asp-action="Details" asp-route-id="@j.TimeVisitanteId" title="Ver @j.TimeVisitante?.Nome">
+                                @if (!string.IsNullOrEmpty(j.TimeVisitante?.EscudoUrl))
+                                {
+                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = j.TimeVisitante.EscudoUrl })" alt="" loading="lazy" />
+                                }
+                                <span>@j.TimeVisitante?.Nome</span>
+                            </a>
+                            <a class="cd-jogo-analisar" asp-controller="Jogos" asp-action="Analisar" asp-route-id="@j.Id">Analisar</a>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>

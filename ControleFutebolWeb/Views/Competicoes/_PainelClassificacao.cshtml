@@ -34,6 +34,20 @@
         return null;
     }
 
+    // Forma e casa/fora por time (CompeticaoResumoHelper.Recortes); nulo = tabela simples
+    var recortes = ViewData["Recortes"] as Dictionary<int, ControleFutebolWeb.Models.ViewModels.RecortesTime>;
+    var temRecortes = recortes is { Count: > 0 };
+
+    static int Aprov(ControleFutebolWeb.Models.Classificacao c) =>
+        c.Jogos > 0 ? (int)Math.Round(c.Pontos / (double)(c.Jogos * 3) * 100) : 0;
+
+    // O que js/competicao-detalhes.js troca na linha ao escolher Em casa ou Fora
+    string Linha(ControleFutebolWeb.Models.Classificacao c, string forma) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        pos = c.Posicao, j = c.Jogos, v = c.Vitorias, e = c.Empates, d = c.Derrotas, gp = c.GolsPro,
+        sg = c.SaldoGols, aprov = Aprov(c), pts = c.Pontos, forma,
+    });
+
     var legenda = new List<(string Cor, string Rotulo)>();
     if (!temZonas) legenda.Add((CorTopo, "Líder"));
     if (topo > 0) legenda.Add((CorTopo, comp!.ZonaTopoRotulo ?? (topo == 1 ? "Campeão" : $"{topo} primeiros")));
@@ -43,7 +57,16 @@
     if (rebaix > 0) legenda.Add((CorRebaix, "Rebaixamento"));
 }
 
-<div class="cd-tablewrap">
+<div>
+@if (temRecortes)
+{
+    <div class="cd-escolha" data-recorte-tabela>
+        <button type="button" data-recorte="geral" aria-pressed="true">Geral</button>
+        <button type="button" data-recorte="casa" aria-pressed="false">Em casa</button>
+        <button type="button" data-recorte="fora" aria-pressed="false">Fora</button>
+    </div>
+}
+<div class="cd-tablewrap @(temRecortes ? "com-forma" : "")">
     <div class="cd-cols">
         <span></span>
         <span>#</span>
@@ -56,15 +79,17 @@
         <span class="cd-opc">GP</span>
         <span>SG</span>
         <span class="cd-opc">%</span>
+        @if (temRecortes) { <span class="cd-opc">Últimos 5</span> }
         <span>Pts</span>
     </div>
     @foreach (var c in Model)
     {
         var zc = ZonaCor(c.Posicao);
-        var aprov = c.Jogos > 0 ? (int)Math.Round(c.Pontos / (double)(c.Jogos * 3) * 100) : 0;
-        <div class="cd-row">
+        var aprov = Aprov(c);
+        var r = temRecortes ? recortes!.GetValueOrDefault(c.TimeId) : null;
+        <div class="cd-row" data-geral="@(r == null ? null : Linha(c, r.Forma))" data-casa="@(r == null ? null : Linha(r.Casa, r.FormaCasa))" data-fora="@(r == null ? null : Linha(r.Fora, r.FormaFora))">
             <div class="cd-zonebar" style="background:@(zc ?? "transparent");"></div>
-            <span class="cd-pos">@c.Posicao</span>
+            <span class="cd-pos" data-v="pos">@c.Posicao</span>
             <a class="cd-escudo" asp-controller="Times" asp-action="Details" asp-route-id="@c.Time?.Id" title="Ver @c.Time?.Nome">
                 @if (!string.IsNullOrEmpty(c.Time?.EscudoUrl))
                 {
@@ -74,24 +99,28 @@
             <div style="min-width:0;">
                 <a asp-controller="Times" asp-action="Details" asp-route-id="@c.Time?.Id" class="cd-nome">@c.Time?.Nome</a>
             </div>
-            <span class="cd-cell">@c.Jogos</span>
-            <span class="cd-cell cd-opc">@c.Vitorias</span>
-            <span class="cd-cell cd-opc">@c.Empates</span>
-            <span class="cd-cell cd-opc">@c.Derrotas</span>
-            <span class="cd-cell cd-opc">@c.GolsPro</span>
-            <span class="cd-sg @(c.SaldoGols > 0 ? "pos" : c.SaldoGols < 0 ? "neg" : "")">@(c.SaldoGols > 0 ? "+" : "")@c.SaldoGols</span>
+            <span class="cd-cell" data-v="j">@c.Jogos</span>
+            <span class="cd-cell cd-opc" data-v="v">@c.Vitorias</span>
+            <span class="cd-cell cd-opc" data-v="e">@c.Empates</span>
+            <span class="cd-cell cd-opc" data-v="d">@c.Derrotas</span>
+            <span class="cd-cell cd-opc" data-v="gp">@c.GolsPro</span>
+            <span data-v="sg" class="cd-sg @(c.SaldoGols > 0 ? "pos" : c.SaldoGols < 0 ? "neg" : "")">@(c.SaldoGols > 0 ? "+" : "")@c.SaldoGols</span>
             <div class="cd-aprov cd-opc" title="Aproveitamento: @aprov% dos pontos disputados">
-                <span>@(aprov)%</span>
+                <span data-v="aprov">@(aprov)%</span>
                 <div class="cd-aprov-bar"><div style="width:@(aprov)%;"></div></div>
             </div>
+            @if (temRecortes)
+            {
+                <span class="cd-forma cd-opc" data-v="forma">@foreach (var letra in r?.Forma ?? "") {<i class="@char.ToLowerInvariant(letra)">@letra</i>}</span>
+            }
             <div class="cd-pts">
-                <span class="@(c.Posicao == 1 ? "lider" : "")">@c.Pontos</span>
+                <span data-v="pts" class="@(c.Posicao == 1 ? "lider" : "")">@c.Pontos</span>
             </div>
         </div>
     }
     @if (legenda.Count > 0)
     {
-        <div class="cd-legend">
+        <div class="cd-legend cd-legend-zonas">
             @foreach (var (cor, rotulo) in legenda)
             {
                 <div class="cd-legend-item"><div class="cd-legend-dot" style="background:@cor;"></div><span>@rotulo</span></div>
@@ -109,4 +138,5 @@
             pontos › @string.Join(" › ", criteriosDesempate.Select(c => CriteriosDesempateHelper.RotuloDe(c).ToLowerInvariant()))
         </div>
     }
+</div>
 </div>

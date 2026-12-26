@@ -11,6 +11,10 @@ namespace ControleFutebolWeb.Models.ViewModels
         /// <summary>Painel Jogos da coluna lateral: a temporada, uma rodada por vez.</summary>
         public PainelJogosRodadasViewModel PainelJogos { get; set; } = new();
         public List<Jogo> JogosRealizados { get; set; } = new();
+        /// <summary>Campeão, líder ou fase em andamento, no topo da página.</summary>
+        public DestaqueCompeticao? Destaque { get; set; }
+        /// <summary>Forma recente e números em casa e fora de cada time da Classificacao.</summary>
+        public Dictionary<int, RecortesTime> Recortes { get; set; } = new();
 
         // Preenchido quando a competição tem fases declaradas (CompeticaoFase);
         // vazio = comportamento de fase única guiado por Tipo.
@@ -21,10 +25,22 @@ namespace ControleFutebolWeb.Models.ViewModels
     public class FaseDetalheViewModel
     {
         public CompeticaoFase Fase { get; set; } = null!;
+        public List<Jogo> JogosClassificacao { get; set; } = new();
+        public Dictionary<int, RecortesTime> Recortes { get; set; } = new();
         public List<Classificacao> Classificacao { get; set; } = new();       // PONTOS_CORRIDOS
         public List<GrupoViewModel> Grupos { get; set; } = new();             // GRUPOS
         public List<FaseMataMataViewModel> FasesMataMata { get; set; } = new(); // MATA_MATA / JOGO_UNICO
     }
+
+    /// <param name="Time">Nulo quando o destaque é a fase, e não um time.</param>
+    public record DestaqueCompeticao(Time? Time, string Texto, string Legenda);
+
+    /// <summary>
+    /// Um time na tabela em casa e fora. As formas são os últimos 5 resultados, do mais
+    /// antigo ao mais novo ("VVEDV").
+    /// </summary>
+    public record RecortesTime(
+        Classificacao Casa, Classificacao Fora, string Forma, string FormaCasa, string FormaFora);
 
     public class GrupoViewModel
     {

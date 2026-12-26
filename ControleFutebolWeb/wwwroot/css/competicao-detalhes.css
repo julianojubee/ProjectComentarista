@@ -1,0 +1,159 @@
+/* Página da competição (/Competicoes/Detalhes): topo, escolhas, jogos por rodada e fase
+   do mata-mata. Carregado depois do <style> da página, que guarda a tabela, os grupos e
+   o que depende da cor escolhida (--cd-acento). */
+
+.cd-root [hidden] { display: none !important; }
+
+/* ── Topo ── */
+.cd-root .cd-hero { padding: 26px 2.5rem 20px; }
+.cd-root .cd-hero-inner { z-index: 2; gap: 14px 20px; }
+.cd-root .cd-kicker { margin-bottom: 4px; }
+.cd-root .cd-hero h1 { font-size: 2.6rem; margin: 0; }
+/* Logos de competição são feitos para fundo claro (o da Champions é azul-escuro) */
+.cd-root .cd-hero-icon { background: #f8fafc; }
+.cd-root .cd-hero-actions { gap: 8px; margin-left: auto; }
+.cd-root .cd-hero-actions form { margin: 0; }
+.cd-root .cd-pill { min-height: 38px; font-size: .88rem; }
+.cd-hero-temporada select {
+    min-height: 38px; padding: 0 30px 0 12px; appearance: none; cursor: pointer;
+    background: rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 15px;
+    border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+    color: #e7e5df; font: 600 .88rem 'Barlow', Arial, sans-serif;
+}
+.cd-hero-temporada option { background: #1a1a1a; color: #e7e5df; }
+.cd-root .cd-mais-menu { left: auto; right: 0; }
+
+.cd-resumo { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 32px; margin-top: 22px; }
+.cd-num { min-width: 0; }
+.cd-num a { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; }
+.cd-num a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.cd-num img { width: 32px; height: 32px; margin: -2px 0; object-fit: contain; }
+.cd-num b { font: 800 2.3rem/1.05 'Barlow Condensed', Arial, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.cd-num b small { font-size: .55em; font-weight: 600; color: rgba(255,255,255,.72); }
+.cd-num > span { display: block; font-size: .95rem; color: rgba(255,255,255,.76); }
+.cd-num-destaque b { color: var(--cd-acento); }
+
+.cd-mando { position: relative; z-index: 1; margin-top: 16px; }
+.cd-mando-barra { display: flex; gap: 2px; height: 7px; }
+.cd-mando-barra span { flex: 0 1 0; border-radius: 2px; }
+.cd-mando-barra .casa, .cd-mando-legenda .casa::before { background: #22c55e; }
+.cd-mando-barra .empate, .cd-mando-legenda .empate::before { background: #94a3b8; }
+.cd-mando-barra .fora, .cd-mando-legenda .fora::before { background: #fb923c; }
+.cd-mando-legenda { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; font-size: .9rem; color: rgba(255,255,255,.76); }
+.cd-mando-legenda span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+
+/* ── Abas e escolhas ── */
+.cd-root .cd-tabs { scrollbar-width: none; }
+.cd-root .cd-tabs::-webkit-scrollbar { display: none; }
+.cd-root .cd-tab-btn { padding: 13px 0; margin-right: 26px; font-size: 1rem; color: var(--text-muted); }
+.cd-root .cd-tab-btn:hover, .cd-root .cd-tab-btn.active { color: var(--text-strong); }
+.cd-root .cd-tab-btn.active { font-weight: 600; border-bottom-width: 3px; }
+
+.cd-layout > * { min-width: 0; }
+.cd-escolha { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.cd-escolha button {
+    flex: 0 0 auto; min-height: 38px; padding: 0 14px;
+    background: var(--p-1); border: 1px solid var(--line-strong); border-radius: 8px;
+    color: var(--text-strong); font: 600 .92rem 'Barlow', Arial, sans-serif; cursor: pointer;
+}
+.cd-escolha button:hover { border-color: var(--text-muted); }
+.cd-escolha button[aria-pressed="true"] { background: var(--text-strong); border-color: var(--text-strong); color: var(--p-0); }
+
+/* ── Tabela: forma recente e recorte casa/fora ── */
+.cd-forma { display: flex; justify-content: center; gap: 3px; }
+.cd-forma i { width: 18px; border-radius: 4px; font: 700 .72rem/18px 'Barlow', Arial, sans-serif; text-align: center; }
+.cd-forma .v { background: rgba(34,197,94,.18); color: var(--ok); }
+.cd-forma .e { background: var(--p-3); color: var(--text-muted); }
+.cd-forma .d { background: rgba(239,68,68,.16); color: var(--bad); }
+/* As zonas valem para a classificação geral, não para a tabela de casa ou de fora */
+.cd-tablewrap.recorte .cd-zonebar, .cd-tablewrap.recorte .cd-legend { visibility: hidden; }
+.cd-tablewrap.recorte .cd-legend { display: none !important; }
+@media (min-width: 769px) {
+    .cd-tablewrap.com-forma .cd-cols, .cd-tablewrap.com-forma .cd-row {
+        grid-template-columns: 4px 34px 28px minmax(0, 1fr) 32px 32px 32px 32px 32px 40px 50px 108px 52px;
+    }
+}
+
+/* ── Jogos por rodada ── */
+.cd-jogos { max-width: 860px; margin: 0 auto; }
+.cd-jogos-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.cd-jogos-nav { display: flex; align-items: center; gap: 6px; }
+.cd-jogos-nav button, .cd-jogos-topo select {
+    height: 42px; background: var(--p-1); border: 1px solid var(--line-strong); border-radius: 8px;
+    color: var(--text-strong); font: 600 1rem 'Barlow', Arial, sans-serif; cursor: pointer;
+}
+.cd-jogos-nav button { width: 42px; font-size: 1.4rem; line-height: 1; }
+.cd-jogos-nav button:disabled { opacity: .4; cursor: default; }
+.cd-jogos-topo select { max-width: 100%; padding: 0 12px; }
+.cd-jogos-nav select { min-width: 200px; }
+.cd-rodada h3 { display: none; margin: 0 0 6px; font: 700 1.1rem 'Barlow Condensed', Arial, sans-serif; color: var(--text-strong); }
+.por-clube .cd-rodada h3 { display: block; }
+.por-clube .cd-rodada { margin-bottom: 18px; }
+.cd-dia { margin-bottom: 18px; }
+.por-clube .cd-dia { margin-bottom: 0; }
+.cd-dia h4 { margin: 0 0 6px; font: 500 .9rem 'Barlow', Arial, sans-serif; color: var(--text-muted); }
+.cd-dia h4::first-letter { text-transform: uppercase; }
+.cd-jogo {
+    display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 76px; align-items: center; gap: 8px;
+    min-height: 52px; padding: 4px 14px; border-top: 1px solid var(--line-soft);
+}
+.cd-dia .cd-jogo:last-child { border-bottom: 1px solid var(--line-soft); }
+.cd-jogo:hover { background: var(--p-1); }
+.cd-jogo-lado { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 1rem; font-weight: 600; color: var(--text-strong); }
+.cd-jogo-lado.casa { justify-content: flex-end; text-align: right; }
+.cd-jogo-lado span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-jogo-lado:hover span { text-decoration: underline; }
+.cd-jogo-lado.perdeu { font-weight: 500; }
+.cd-jogo-lado.perdeu span { color: var(--text-muted); }
+.cd-jogo-lado img { flex: 0 0 auto; width: 24px; height: 24px; object-fit: contain; }
+.cd-jogo-placar { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; }
+.cd-jogo-placar b { font: 800 1.35rem/1.1 'Barlow Condensed', Arial, sans-serif; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.cd-jogo-placar.marcado b { font-size: 1.1rem; font-weight: 600; color: var(--text-muted); }
+.cd-jogo-placar small { font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
+.cd-jogo-analisar { justify-self: end; font-size: .88rem; font-weight: 600; color: var(--text-muted); }
+.cd-jogo-analisar:hover { color: var(--gold-ink); text-decoration: underline; }
+
+/* ── Mata-mata ── */
+.cd-mm-datas { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 12px; border-top: 1px solid var(--line-soft); font-size: .82rem; color: var(--text-muted); }
+.cd-root .cd-mm-classificado span { font-size: .82rem; }
+.uma-fase .cd-mm-inner { display: block; min-width: 0; }
+.uma-fase .cd-mm-fase-col { display: none; }
+.uma-fase .cd-mm-fase-col.ativa { display: block; }
+.uma-fase .cd-mm-fase-wrap { width: auto; }
+.uma-fase .cd-mm-connector { display: none; }
+.uma-fase .cd-mm-confrontos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; padding: 0; }
+.uma-fase .cd-mm-fase-nome { padding: 0 0 12px; text-align: left; font-size: 1.25rem; color: var(--text-strong); }
+
+/* ── Celular ── */
+@media (max-width: 768px) {
+    .cd-root .cd-hero { padding: 18px 16px 16px; }
+    .cd-root .cd-hero-inner { gap: 12px; }
+    .cd-root .cd-hero-inner > div:nth-child(2) { flex-basis: 0 !important; min-width: 0 !important; }
+    .cd-root .cd-hero h1 { font-size: 1.8rem; }
+    .cd-root .cd-hero-actions { width: 100%; margin-left: 0; gap: 6px; }
+    .cd-root .cd-pill, .cd-hero-temporada select { min-height: 44px; padding-left: 11px; padding-right: 11px; }
+    .cd-hero-temporada select { padding-right: 28px; }
+    .cd-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; margin-top: 16px; }
+    .cd-num b { font-size: 1.7rem; }
+    .cd-num-nome b, .cd-num-destaque b { font-size: 1.4rem; }
+    .cd-num img { width: 26px; height: 26px; }
+    .cd-num > span { font-size: .88rem; }
+    .cd-mando-legenda { gap: 4px 10px; font-size: .8rem; }
+    .cd-mando-legenda span::before { margin-right: 4px; }
+    .cd-root .cd-tabs { padding: 0 16px; }
+    .cd-root .cd-tab-btn { margin-right: 22px; }
+    .cd-root .cd-content { padding: 16px 16px 40px; }
+    .cd-escolha button { min-height: 44px; }
+    .cd-escolha[data-fases] { flex-wrap: nowrap; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
+    .cd-escolha[data-fases]::-webkit-scrollbar { display: none; }
+    .cd-tablewrap.com-forma.completa .cd-cols, .cd-tablewrap.com-forma.completa .cd-row {
+        grid-template-columns: 4px 26px 24px 130px 32px 32px 32px 32px 32px 40px 56px 108px 46px; min-width: 680px;
+    }
+    .cd-jogos-nav, .cd-jogos-topo > select { width: 100%; }
+    .cd-jogos-nav select { flex: 1; min-width: 0; }
+    .cd-jogos-nav button, .cd-jogos-topo select { height: 44px; }
+    .cd-jogo { grid-template-columns: minmax(0, 1fr) 66px minmax(0, 1fr); gap: 4px; padding: 4px 0; }
+    .cd-jogo-lado { gap: 7px; min-height: 44px; font-size: .95rem; }
+    .cd-jogo-lado img { width: 22px; height: 22px; }
+    .cd-jogo-analisar { display: none; }
+}

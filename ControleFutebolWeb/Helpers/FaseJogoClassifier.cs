@@ -53,6 +53,11 @@ namespace ControleFutebolWeb.Helpers
             if (TerminaEmNumero.IsMatch(nome))
                 return FaseCategoria.Liga;
 
+            // "2nd Qualifying Round" (preliminares da Champions): sem isto os jogos entravam na
+            // tabela da fase de liga. Fica depois do teste do número, que é rodada de liga.
+            if (nome.Contains("Qualifying", StringComparison.OrdinalIgnoreCase))
+                return FaseCategoria.MataMata;
+
             // Round desconhecido e sem número NÃO é assumido como eliminatório: importações
             // antigas gravavam em Jogo.Grupo o nome do "grupo" do standings, que em liga de
             // tabela única é o próprio nome da competição ("Bundesliga", "Serie A"...). Tratar
