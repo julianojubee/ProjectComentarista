@@ -153,6 +153,18 @@ namespace ControleFutebolWeb.Controllers
             return RedirectToAction("Index", "Servicos");
         }
 
+        // POST: /Admin/CorrigirGolsSofridos
+        // Backfill dos jogos importados enquanto a api-football mandava vazio o campo de
+        // gols sofridos (ver GolsSofridosHelper). Pode rodar de novo sem problema.
+        [HttpPost]
+        public async Task<IActionResult> CorrigirGolsSofridos()
+        {
+            var (goleiros, jogos) = await GolsSofridosHelper.CompletarAsync(_context);
+            _logger.LogInformation("[Admin] CorrigirGolsSofridos: {G} goleiros em {J} jogos.", goleiros, jogos);
+            TempData["Sucesso"] = $"Gols sofridos corrigidos: {goleiros} atuação(ões) de goleiro em {jogos} jogo(s).";
+            return RedirectToAction("Index", "Servicos");
+        }
+
         // POST: /Admin/AtualizarPlacarPenaltis
         // Backfill de jogos importados antes da correção que fazia a api-football
         // gravar cada cobrança em PenaltisDisputa mas nunca atualizava

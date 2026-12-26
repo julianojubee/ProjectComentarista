@@ -167,6 +167,23 @@
 
     <div class="srv-card">
         <div class="srv-header">
+            <span class="srv-nome">🧤 Corrigir gols sofridos dos goleiros</span>
+        </div>
+        <div class="srv-desc">
+            Desde setembro de 2026 a api-football manda vazio o campo de gols sofridos na
+            maioria dos jogos, e eles ficaram gravados como 0. Completa pelo placar e pelo
+            minuto dos gols, só onde está faltando. As notas dos goleiros nesses jogos mudam,
+            e o craque da partida é eleito de novo. Jogos novos já entram corrigidos.
+        </div>
+        <form method="post" asp-controller="Admin" asp-action="CorrigirGolsSofridos"
+              onsubmit="return confirm('Corrigir os gols sofridos dos goleiros em todos os jogos importados?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn-srv btn-reiniciar">🧤 Corrigir agora</button>
+        </form>
+    </div>
+
+    <div class="srv-card">
+        <div class="srv-header">
             <span class="srv-nome">🥅 Atualizar placar de pênaltis</span>
         </div>
         <div class="srv-desc">

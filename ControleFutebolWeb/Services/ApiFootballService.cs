@@ -3499,6 +3499,9 @@ namespace ControleFutebolWeb.Services
                 }
 
                 await context.SaveChangesAsync(ct);
+
+                // A fonte deixou de mandar os gols sofridos na maioria dos jogos.
+                await GolsSofridosHelper.CompletarAsync(context, new[] { jogo.Id }, ct);
             }
             catch (Exception ex)
             {

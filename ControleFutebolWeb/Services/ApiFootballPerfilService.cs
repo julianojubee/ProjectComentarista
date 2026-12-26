@@ -130,6 +130,7 @@ namespace ControleFutebolWeb.Services
             }
             vm.CompeticaoSelecionada = IdCompeticao(escolhida.Season, escolhida.S);
             vm.TemporadaSelecionada = escolhida.Season.ToString(CultureInfo.InvariantCulture);
+            await CompletarGolsSofridosAsync(idApi, escolhida.Season, escolhida.S, ct);
             vm.Grupos = MontarGrupos(escolhida.S);
 
             // Percentis (e com eles o radar): a api-football não os publica, então
@@ -429,6 +430,27 @@ namespace ControleFutebolWeb.Services
                 .ToList();
         }
 
+        /// <summary>
+        /// O total de gols sofridos da temporada também vem baixo da fonte (ver
+        /// GolsSofridosHelper). Os jogos do site são parte da temporada, então a soma
+        /// deles é um mínimo: se passar do número da fonte, vale a soma.
+        /// </summary>
+        private async Task CompletarGolsSofridosAsync(
+            long idApi, int season, AfPlayerSeasonStats s, CancellationToken ct)
+        {
+            if (!string.Equals(s.Games.Position, "Goalkeeper", StringComparison.OrdinalIgnoreCase) || s.League.Id <= 0)
+                return;
+
+            var noSite = await _context.EstatisticasJogador
+                .Where(e => e.Jogador.IdApi == idApi && e.Fonte == FonteEstatistica.ApiFootball
+                         && e.Jogo.Temporada == season
+                         && e.Jogo.Competicao != null && e.Jogo.Competicao.IdApi == s.League.Id
+                         // A fonte separa por clube quem trocou de time no meio da temporada.
+                         && (e.Jogo.TimeCasa.IdApi == s.Team.Id || e.Jogo.TimeVisitante.IdApi == s.Team.Id))
+                .SumAsync(e => e.GolsSofridos, ct);
+            if (noSite > (s.Goals.Conceded ?? 0)) s.Goals.Conceded = noSite;
+        }
+
         private static List<GrupoMetricasFotMob> MontarGrupos(AfPlayerSeasonStats s)
         {
             var minutos = s.Games.Minutes ?? 0;
@@ -705,6 +727,7 @@ namespace ControleFutebolWeb.Services
                         .ThenByDescending(s => s.Games.Minutes ?? 0)
                         .First();
 
+                    await CompletarGolsSofridosAsync(idApi, season, principal, ct);
                     await PreencherMomentoTemporadaAsync(vm, season, principal, ct);
                     break;
                 }
