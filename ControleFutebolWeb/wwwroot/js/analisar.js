@@ -10,54 +10,6 @@
    (onclick="abrirModalEvento()" e afins) que chamam estas funções pelo nome.
    Envolver o arquivo num IIFE ou carregá-lo como módulo quebraria todos. */
 
-        function toggleToolbarEventos() {
-            var toolbar = document.getElementById('mbToolbar');
-            var icon = document.getElementById('mbToolbarToggleIcon');
-            var aberto = toolbar.style.display !== 'none';
-            toolbar.style.display = aberto ? 'none' : '';
-            icon.style.transform = aberto ? 'rotate(0deg)' : 'rotate(180deg)';
-            document.getElementById('mbToolbarToggle').setAttribute('aria-expanded', String(!aberto));
-        }
-
-        function toggleOutrosEventos() {
-            var tl = document.getElementById('mbTimelineOutros');
-            var icon = document.getElementById('mbOutrosToggleIcon');
-            var aberto = tl.style.display !== 'none';
-            tl.style.display = aberto ? 'none' : '';
-            icon.style.transform = aberto ? 'rotate(0deg)' : 'rotate(180deg)';
-            document.getElementById('mbOutrosToggle').setAttribute('aria-expanded', String(!aberto));
-        }
-
-        function toggleEstatisticasPanel() {
-            var painel = document.getElementById('painelEstatisticas');
-            var icon = document.getElementById('mbEstatisticasToggleIcon');
-            var escalacao = document.getElementById('painelEscalacao');
-            if (!painel) return;
-            var aberto = painel.style.display !== 'none';
-            painel.style.display = aberto ? 'none' : '';
-            if (!aberto) escalacao.style.display = 'none';
-            else escalacao.style.display = '';
-            // Esconde junto o cabeçalho da prancheta (ferramentas, fases, formações),
-            // que fica fora do #painelEscalacao — ver .an-root.vendo-estatisticas
-            document.querySelector('.an-root')?.classList.toggle('vendo-estatisticas', !aberto);
-            icon.style.transform = aberto ? 'rotate(0deg)' : 'rotate(180deg)';
-            document.getElementById('mbEstatisticasToggle').setAttribute('aria-expanded', String(!aberto));
-            // Sincroniza com o tab btn legado
-            if (document.getElementById('tabBtnEstatisticas')) {
-                document.getElementById('tabBtnEstatisticas').classList.toggle('active', !aberto);
-            }
-        }
-
-    function mostrarPainel(painel) {
-        var estatisticas = painel === 'estatisticas';
-        document.getElementById('painelEscalacao').style.display = estatisticas ? 'none' : '';
-        document.getElementById('painelEstatisticas').style.display = estatisticas ? '' : 'none';
-        if (estatisticas) {
-            document.getElementById('tabBtnEscalacaoInicial').classList.remove('active');
-            document.getElementById('tabBtnEscalacaoFinal').classList.remove('active');
-        }
-    }
-
     // ── Estado global ──────────────────────────────────────────────────────
     const usados = { casa: new Set(), vis: new Set() };
 
@@ -102,8 +54,6 @@
         textarea.style.height = 'auto';
         textarea.style.height = `${textarea.scrollHeight}px`;
         if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
-        // A barra .pr-salvar sai da frente via CSS (.obs-box:focus-within + .pr-salvar):
-        // nada de rolar a tela à força a cada tecla.
     }
 
     function adicionarLinhaObsTag(obs) {
@@ -298,15 +248,20 @@
     // atacante lá em cima está perto da área adversária), então a posição é a
     // real: qualquer jogador vai para qualquer ponto, e os dois layouts mostram
     // sempre a mesma coisa. As coordenadas gravadas não mudam de significado.
-    // Listas e bancos vão junto para as laterais/rodapé. Tudo continua dentro
-    // do form, então Salvar, setas, notas e fases táticas nem ficam sabendo.
+    // Cabeçalhos e bancos vão junto. Os elencos ficam na coluna da direita e só
+    // vêm para as laterais do campo na transmissão. Tudo continua dentro do form, então Salvar, setas, notas e fases táticas nem ficam sabendo.
     const LAYOUT_PECAS = [
-        ['listaPainelCasa', 'listaCasa'],
+        ['cabCampoCasa', 'cabCasa'],
         ['campoCasa', null],
         ['campoVisitante', null],
         ['bancoWrapCasa', 'bancoCasa'],
-        ['listaPainelVis', 'listaVis'],
+        ['cabCampoVis', 'cabVis'],
         ['bancoWrapVis', 'bancoVis'],
+    ];
+    // Elencos: só mudam de lugar no modo transmissão (toggleTransmissaoAnalise)
+    const TRANSMISSAO_PECAS = [
+        ['listaPainelCasa', 'listaCasa'],
+        ['listaPainelVis', 'listaVis'],
     ];
     const layoutMarcadores = new Map(); // peça → comentário no lugar original
 
@@ -341,10 +296,26 @@
         if (unico === layoutUnicoAtivo()) return;
         if (!unico && emTransmissaoAnalise()) toggleTransmissaoAnalise();
 
-        LAYOUT_PECAS.forEach(([id, slot]) => {
+        moverPecas(LAYOUT_PECAS, casca, unico);
+
+        casca.hidden = !unico;
+        ladoALado.hidden = unico;
+        root.classList.toggle('layout-unico', unico);
+        if (!inicial) {
+            limparOrigemSeta();
+            desenharTodasSetas();
+        }
+
+        try { localStorage.setItem('analisar.layout', unico ? 'unico' : 'lado'); } catch (e) { /* anônima */ }
+    }
+
+    // Leva cada peça para o slot dela na casca (deixando um marcador no lugar
+    // original) ou devolve tudo.
+    function moverPecas(pecas, casca, levar) {
+        pecas.forEach(([id, slot]) => {
             const el = document.getElementById(id);
             if (!el) return; // banco só existe com o banco de reservas ligado
-            if (unico) {
+            if (levar) {
                 const marca = document.createComment('layout:' + id);
                 el.before(marca);
                 layoutMarcadores.set(el, marca);
@@ -357,16 +328,6 @@
                 if (marca) { marca.replaceWith(el); layoutMarcadores.delete(el); }
             }
         });
-
-        casca.hidden = !unico;
-        ladoALado.hidden = unico;
-        root.classList.toggle('layout-unico', unico);
-        if (!inicial) {
-            limparOrigemSeta();
-            desenharTodasSetas();
-        }
-
-        try { localStorage.setItem('analisar.layout', unico ? 'unico' : 'lado'); } catch (e) { /* anônima */ }
     }
     window.trocarLayoutAnalise = trocarLayoutAnalise;
 
@@ -501,10 +462,8 @@
         }
 
         const posEl = document.querySelector(`.posicao-drop[data-index='${index}']`);
-        const nomePosicao = posEl.dataset.posicao;
         const circleClass = isCasa ? 'player-circle-casa' : 'player-circle-vis';
         posEl.innerHTML = `
-            <span>${nomePosicao}</span>
             ${htmlCirculoCampo(jogadorId, jogadorNumero, circleClass)}
             <div class="player-name">${escHtml(jogadorNome)}</div>`;
         posEl.appendChild(criarBotaoInfo(jogadorId));
@@ -543,10 +502,11 @@
         card.className = 'reserva-card';
         card.id = `reserva-${time}-card-${idx}`;
         const bancoCircleClass = time === 'casa' ? 'player-circle-casa' : 'player-circle-vis';
+        card.dataset.jogadorId = jogadorId;
         card.innerHTML = `
-            <span class="rem-btn" onclick="removerReserva('${time}', ${idx})">×</span>
-            <div class="player-circle ${bancoCircleClass}" style="width:28px;height:28px;font-size:11px;">${jogadorNumero}</div>
-            <div style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#fff;text-shadow:1px 1px 2px #000;">${escHtml(jogadorNome)}</div>`;
+            <button type="button" class="rem-btn" aria-label="Tirar das reservas" title="Tirar das reservas" onclick="removerReserva('${time}', ${idx})">×</button>
+            <div class="player-circle ${bancoCircleClass}">${jogadorNumero}</div>
+            <div class="reserva-nome">${escHtml(jogadorNome)}</div>`;
         card.appendChild(criarBotaoInfo(jogadorId));
         banco.appendChild(card);
 
@@ -627,9 +587,16 @@
             .forEach(el => el.remove());
     }
 
+    // Só se mexe na escalação com "Editar escalação" ligado ou na transmissão,
+    // que tem os próprios botões de elenco e de salvar.
+    function podeEditarCampo() {
+        return document.querySelector('.an-root')?.classList.contains('editando') === true || emTransmissaoAnalise();
+    }
+
     // ── Mover posição dentro do campo ─────────────────────────────────────
     function dragPosicao(ev, index) {
-        if (modoSeta) { ev.preventDefault(); return; } // no modo seta o clique seleciona, não arrasta
+        // No modo seta o clique seleciona, não arrasta; fora da edição o campo é só leitura
+        if (modoSeta || !podeEditarCampo()) { ev.preventDefault(); return; }
         draggingPosicao   = true;
         posicaoArrastando = index;
         ev.dataTransfer.setData("text/plain", index);
@@ -872,6 +839,8 @@
         casca.classList.remove('an-elencos-abertos', 'an-obs-aberta');
         try { sessionStorage.removeItem('analisar.transmissao.elencos'); } catch (e) { /* anônima */ }
 
+        moverPecas(TRANSMISSAO_PECAS, casca, ligar);
+
         // Observações do jogo: na transmissão o #obsBox mora embaixo do campo
         // (escondido até o 📝); saindo, volta ao lugar dele no form.
         const obs = document.getElementById('obsBox');
@@ -1081,6 +1050,11 @@
         const c = corDaNota(nf);
         btn.style.background = c.bg;
         btn.style.color = c.fg;
+        // Com nota, o botão mostra a própria nota e fica sempre à vista; sem nota é o
+        // "+", que só aparece no jogador apontado ou selecionado (analisar-tela.css)
+        btn.classList.toggle('com-nota', nf !== null);
+        btn.textContent = nf === null ? '+' : nf.toFixed(1).replace('.', ',');
+        window.atualizarCartao?.();
     }
 
     function atualizarTodasCoresAvaliacao() {
@@ -1267,8 +1241,9 @@
 
     // ══ Dados vindos do servidor ══════════════════════════════════════════
     const jogoIdPlacar  = ANALISAR.jogoId;
-    const placarCasaIni = ANALISAR.placarCasaInicial;
-    const placarVisIni  = ANALISAR.placarVisitanteInicial;
+    // Placar gravado no jogo (null enquanto não foi salvo). O que aparece na tela
+    // sai de placarNaTela(), que sem placar gravado soma os gols lançados.
+    const placarOficial = { casa: ANALISAR.placarCasaInicial, vis: ANALISAR.placarVisitanteInicial };
 
     const jogadoresCasaLista = ANALISAR.jogadoresCasa;
     const jogadoresVisLista = ANALISAR.jogadoresVisitante;
@@ -1276,6 +1251,8 @@
     // ══ Estado local ══════════════════════════════════════════════════════
     let eventoAtualTipo  = 'gol';   // 'gol' | 'amarelo' | 'vermelho'
     let eventoAtualTime  = 'casa';  // 'casa' | 'vis'
+
+    const eventosJogo    = [];      // gols, cartões, substituições… na ordem do jogo
 
     // ══ Carregar eventos ao abrir página ═════════════════════════════════
     (async function carregarEventos() {
@@ -1290,6 +1267,7 @@
                     id: g.id, tipo: 'gol',
                     time: g.timeCasaId ? 'casa' : 'vis',
                     minuto: g.minuto, acrescimo: 0,
+                    jogadorId: g.jogadorId,
                     nomeJogador: g.nomeJogador,
                     nomeAssistencia: g.nomeAssistencia || null,
                     isContra: g.contra
@@ -1302,6 +1280,7 @@
                     id: c.id, tipo: c.tipo.toLowerCase() === 'vermelho' ? 'vermelho' : 'amarelo',
                     time: c.timeCasaId ? 'casa' : 'vis',
                     minuto: c.minuto, acrescimo: 0,
+                    jogadorId: c.jogadorId,
                     nomeJogador: c.nomeJogador
                 });
             });
@@ -1312,6 +1291,8 @@
                     id: 'sub_' + s.id, tipo: 'substituicao',
                     time: s.timeCasaId ? 'casa' : 'vis',
                     minuto: s.minuto, acrescimo: 0,
+                    jogadorId: s.entrouId,
+                    saiuId: s.saiuId,
                     nomeJogador: s.nomeEntrou,
                     nomeSaiu: s.nomeSaiu || null
                 });
@@ -1323,6 +1304,7 @@
                     id: 'pp_' + p.id, tipo: 'penaltiPerdido',
                     time: p.timeCasaId ? 'casa' : 'vis',
                     minuto: p.minuto, acrescimo: 0,
+                    jogadorId: p.jogadorId,
                     nomeJogador: p.nomeJogador
                 });
             });
@@ -1353,7 +1335,7 @@
         const placar = (placarCasa != null && placarVis != null) ? ` (${placarCasa}-${placarVis})` : '';
 
         box.innerHTML = `
-            <div class="mb-pen-head">PÊNALTIS${placar}</div>
+            <h3 class="mb-pen-head">Disputa de pênaltis${placar}</h3>
             <div class="mb-pen-cols">
                 <div class="mb-pen-col casa">${casa.map(linha).join('')}</div>
                 <div class="mb-pen-col vis">${vis.map(linha).join('')}</div>
@@ -1362,51 +1344,52 @@
     }
 
     // ══ Modal de Evento ═══════════════════════════════════════════════════
-    function abrirModalEvento(tipo, time) {
-        eventoAtualTipo = tipo;
-        eventoAtualTime = time;
-
-        const isGol = tipo === 'gol';
-        const nomeTime = time === 'casa'
-            ? ANALISAR.timeCasaNome
-            : ANALISAR.timeVisitanteNome;
-
-        const icones = { gol: '⚽', amarelo: '🟨', vermelho: '🟥' };
-        const cores  = { gol: '#4ade80', amarelo: '#fde047', vermelho: '#f87171' };
-
-        document.getElementById('mev-titulo').textContent =
-            `Registrar ${isGol ? 'Gol' : 'Cartão'} — ${nomeTime}`;
-
-        document.getElementById('mev-tipo-badge-wrap').innerHTML = `
-            <div class="mev-tipo-badge" style="background:${cores[tipo]}22; color:${cores[tipo]}; border:1px solid ${cores[tipo]}44;">
-                ${icones[tipo]} ${tipo.charAt(0).toUpperCase() + tipo.slice(1)} — ${escHtml(nomeTime)}
-            </div>`;
-
-        // Assistência só para gol
-        document.getElementById('mev-assistencia-wrap').style.display = isGol ? '' : 'none';
-        document.getElementById('mev-tipo-cartao-wrap').style.display = isGol ? 'none' : '';
-        if (!isGol) {
-            document.getElementById('mev-tipo-cartao').value =
-                tipo === 'vermelho' ? 'Vermelho' : 'Amarelo';
-        }
-
-        // Preenche selects de jogadores
-        const lista = time === 'casa' ? jogadoresCasaLista : jogadoresVisLista;
-        const sel   = document.getElementById('mev-jogador');
-        const selA  = document.getElementById('mev-assistencia');
-
-        sel.innerHTML  = '<option value="">Selecione...</option>';
-        selA.innerHTML = '<option value="">Nenhuma</option>';
-        lista.forEach(j => {
-            sel.innerHTML  += `<option value="${j.id}">${escHtml(j.nome)}</option>`;
-            selA.innerHTML += `<option value="${j.id}">${escHtml(j.nome)}</option>`;
+    // Elenco para os selects do modal. Na fase FINAL a lista do servidor traz só
+    // reservas e quem saiu, então quem está em campo entra pelos dados da tela.
+    function elencoDoTime(time) {
+        const lista = (time === 'casa' ? jogadoresCasaLista : jogadoresVisLista).slice();
+        const ids = new Set(lista.map(j => String(j.id)));
+        document.querySelectorAll(`.posicao-drop[data-campo="${time}"][data-temjogador="1"]`).forEach(slot => {
+            const id = hiddenJogadorDoSlot(slot.dataset.index)?.value;
+            if (!id || ids.has(id)) return;
+            ids.add(id);
+            lista.push({ id: parseInt(id, 10), nome: slot.querySelector('.player-name')?.textContent.trim() || '?' });
         });
+        return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }
+
+    // jogadorId: já vem escolhido quando o evento sai do cartão do jogador
+    function abrirModalEvento(tipo, time, jogadorId) {
+        trocarTipoEvento(tipo);
+        trocarTimeEvento(time);
+        if (jogadorId) document.getElementById('mev-jogador').value = String(jogadorId);
 
         document.getElementById('mev-minuto').value    = '';
         document.getElementById('mev-acrescimo').value = '';
 
         document.getElementById('modal-evento').style.display = 'flex';
         document.getElementById('mev-minuto').focus();
+    }
+
+    function marcarEscolha(grupoId, atributo, valor) {
+        document.querySelectorAll(`#${grupoId} button`).forEach(b =>
+            b.setAttribute('aria-pressed', String(b.dataset[atributo] === valor)));
+    }
+
+    function trocarTipoEvento(tipo) {
+        eventoAtualTipo = tipo;
+        marcarEscolha('mev-tipos', 'tipo', tipo);
+        document.getElementById('mev-titulo').textContent = tipo === 'gol' ? 'Registrar gol' : 'Registrar cartão';
+        // Assistência só para gol
+        document.getElementById('mev-assistencia-wrap').style.display = tipo === 'gol' ? '' : 'none';
+    }
+
+    function trocarTimeEvento(time) {
+        eventoAtualTime = time;
+        marcarEscolha('mev-times', 'time', time);
+        const opcoes = elencoDoTime(time).map(j => `<option value="${j.id}">${escHtml(j.nome)}</option>`).join('');
+        document.getElementById('mev-jogador').innerHTML = '<option value="">Selecione...</option>' + opcoes;
+        document.getElementById('mev-assistencia').innerHTML = '<option value="">Nenhuma</option>' + opcoes;
     }
 
     function fecharModalEvento() {
@@ -1418,7 +1401,7 @@
         const acrescimo  = parseInt(document.getElementById('mev-acrescimo').value) || 0;
         const jogadorId  = parseInt(document.getElementById('mev-jogador').value) || 0;
         const assistId   = parseInt(document.getElementById('mev-assistencia').value) || 0;
-        const tipoCartao = document.getElementById('mev-tipo-cartao').value;
+        const tipoCartao = eventoAtualTipo === 'vermelho' ? 'Vermelho' : 'Amarelo';
 
         if (!jogadorId) { alert('Selecione um jogador.'); return; }
         if (!minuto)    { alert('Informe o minuto.'); return; }
@@ -1458,12 +1441,11 @@
 
             // Atualiza placar na tela (retornado pelo endpoint)
             if (data.placarCasa !== undefined) {
-                document.getElementById('placarCasaBox').textContent = data.placarCasa;
-                document.getElementById('placarVisBox').textContent  = data.placarVis;
+                definirPlacarOficial(data.placarCasa, data.placarVis);
             }
 
             // Encontra nome do jogador
-            const lista = isCasa ? jogadoresCasaLista : jogadoresVisLista;
+            const lista = elencoDoTime(eventoAtualTime);
             const nomeJ = lista.find(j => j.id === jogadorId)?.nome || '?';
             const nomeA = assistId
                 ? lista.find(j => j.id === assistId)?.nome || null
@@ -1473,6 +1455,7 @@
                 id: data.id, tipo: eventoAtualTipo,
                 time: eventoAtualTime,
                 minuto, acrescimo,
+                jogadorId,
                 nomeJogador: nomeJ,
                 nomeAssistencia: nomeA,
                 isContra: false
@@ -1485,58 +1468,63 @@
         }
     }
 
-    // ══ Placar da placa do campo único / transmissão ══════════════════════
+    // ══ Placar na tela ════════════════════════════════════════════════════
     // O placar oficial do jogo (PlacarCasa/PlacarVisitante) só é gravado no fim:
-    // com ele preenchido o sistema entende o jogo como encerrado. Durante a
-    // partida, então, a placa conta os gols já lançados na timeline (cada gol
-    // já vem com o lado em que conta, contra incluído). Nada disso é salvo: é
-    // só o que aparece na placa.
-    function atualizarPlacarUnico() {
-        const golsCasa = document.getElementById('anUnicoGolsCasa');
-        const golsVis = document.getElementById('anUnicoGolsVis');
-        if (!golsCasa || !golsVis) return;
+    // com ele preenchido o sistema entende o jogo como encerrado. Sem ele, o topo
+    // da página e a placa da transmissão contam os gols já lançados (cada gol já
+    // vem com o lado em que conta, contra incluído). Nada disso é salvo.
+    function placarNaTela() {
+        if (placarOficial.casa != null && placarOficial.vis != null) return { ...placarOficial, oficial: true };
 
-        const oficialCasa = parseInt(document.getElementById('placarCasaBox')?.textContent, 10);
-        const oficialVis = parseInt(document.getElementById('placarVisBox')?.textContent, 10);
-        let casa, vis;
-        if (!isNaN(oficialCasa) && !isNaN(oficialVis)) {
-            casa = oficialCasa; vis = oficialVis;
-        } else {
-            const tl = document.getElementById('mbTimelineGols');
-            casa = tl ? tl.querySelectorAll('.mb-event.casa').length : 0;
-            vis = tl ? tl.querySelectorAll('.mb-event.vis').length : 0;
-            // Placar parcial da última leitura da api-football (de 15 em 15 min):
-            // vale o que estiver mais adiantado, ele ou os gols já lançados aqui
-            const av = ANALISAR.aoVivo || {};
-            if (av.placarCasa != null) casa = Math.max(casa, av.placarCasa);
-            if (av.placarVis != null) vis = Math.max(vis, av.placarVis);
-            // Sem gol e antes do início: fica só o ×, sem um 0 × 0 de jogo que nem começou
-            const comecou = ANALISAR.inicioJogoMs != null && Date.now() >= ANALISAR.inicioJogoMs;
-            if (casa === 0 && vis === 0 && !comecou) { casa = ''; vis = ''; }
-        }
-        golsCasa.textContent = casa;
-        golsVis.textContent = vis;
-        atualizarAutoresUnico();
-        document.getElementById('anUnicoPlacar')?.classList.toggle('com-placar', casa !== '');
+        const gols = lado => eventosJogo.filter(e => e.tipo === 'gol' && e.time === lado).length;
+        // Placar parcial da última leitura da api-football (de 15 em 15 min):
+        // vale o que estiver mais adiantado, ele ou os gols já lançados aqui
+        const av = ANALISAR.aoVivo || {};
+        const casa = Math.max(gols('casa'), av.placarCasa ?? 0);
+        const vis = Math.max(gols('vis'), av.placarVis ?? 0);
+        // Sem gol e antes do início: não inventa um 0 × 0 de jogo que nem começou
+        const comecou = ANALISAR.inicioJogoMs != null && Date.now() >= ANALISAR.inicioJogoMs;
+        if (casa === 0 && vis === 0 && !comecou) return { casa: null, vis: null, oficial: false };
+        return { casa, vis, oficial: false };
     }
 
-    // Autores dos gols embaixo do nome de cada time: um por jogador, com os
-    // minutos juntos ("Raphael Veiga 12', 40'"), na ordem do primeiro gol. Gol
-    // contra fica no lado em que contou, marcado como contra. Só os gols
-    // lançados na timeline têm nome (o placar parcial da API vem sem autor).
+    function definirPlacarOficial(casa, vis) {
+        placarOficial.casa = casa;
+        placarOficial.vis = vis;
+        atualizarPlacares();
+    }
+
+    function atualizarPlacares() {
+        const p = placarNaTela();
+        [['placarCasaBox', p.casa], ['placarVisBox', p.vis]].forEach(([id, valor]) => {
+            const box = document.getElementById(id);
+            box.textContent = valor ?? '–';
+            box.title = p.oficial || valor == null ? 'Editar placar' : 'Soma dos gols lançados. Clique para gravar o placar';
+        });
+
+        document.getElementById('anUnicoGolsCasa').textContent = p.casa ?? '';
+        document.getElementById('anUnicoGolsVis').textContent = p.vis ?? '';
+        document.getElementById('anUnicoPlacar').classList.toggle('com-placar', p.casa != null);
+        atualizarAutoresUnico();
+        atualizarRelogioUnico();
+    }
+
+    // Autores dos gols embaixo do nome de cada time na placa: um por jogador, com
+    // os minutos juntos ("Raphael Veiga 12', 40'"), na ordem do primeiro gol. Gol
+    // contra fica no lado em que contou, marcado como contra. Só os gols lançados
+    // têm nome (o placar parcial da API vem sem autor).
     function atualizarAutoresUnico() {
-        const tl = document.getElementById('mbTimelineGols');
         [['casa', 'anUnicoAutoresCasa'], ['vis', 'anUnicoAutoresVis']].forEach(function ([lado, id]) {
             const alvo = document.getElementById(id);
             if (!alvo) return;
             const porJogador = new Map();
-            (tl ? Array.from(tl.querySelectorAll('.mb-event.' + lado)) : []).forEach(function (ev) {
-                const chave = (ev.dataset.nome || '?') + (ev.dataset.contra ? '|contra' : '');
-                if (!porJogador.has(chave)) porJogador.set(chave, { nome: ev.dataset.nome || '?', contra: !!ev.dataset.contra, minutos: [] });
-                porJogador.get(chave).minutos.push(ev.dataset.minuto || '');
+            eventosJogo.filter(e => e.tipo === 'gol' && e.time === lado).forEach(function (ev) {
+                const chave = (ev.nomeJogador || '?') + (ev.isContra ? '|contra' : '');
+                if (!porJogador.has(chave)) porJogador.set(chave, { nome: ev.nomeJogador || '?', contra: !!ev.isContra, minutos: [] });
+                porJogador.get(chave).minutos.push(minutoDoEvento(ev));
             });
             alvo.innerHTML = Array.from(porJogador.values()).map(function (a) {
-                return '<span>' + escHtml(a.nome) + ' ' + escHtml(a.minutos.filter(Boolean).join(', ')) +
+                return '<span>' + escHtml(a.nome) + ' ' + escHtml(a.minutos.join(', ')) +
                     (a.contra ? ' <i>(contra)</i>' : '') + '</span>';
             }).join('');
         });
@@ -1552,7 +1540,7 @@
     const RELOGIO_PARADO = { HT: 'Intervalo', BT: 'Intervalo da prorrogação', P: 'Pênaltis', SUSP: 'Suspenso', INT: 'Interrompido' };
 
     function textoRelogioUnico() {
-        const temOficial = !isNaN(parseInt(document.getElementById('placarCasaBox')?.textContent, 10));
+        const temOficial = placarOficial.casa != null;
         const inicio = ANALISAR.inicioJogoMs;
         const agora = Date.now();
         if (temOficial || inicio == null || agora < inicio || agora > inicio + 150 * 60000) return '';
@@ -1589,74 +1577,66 @@
         if (el.textContent !== texto) el.textContent = texto;
         el.hidden = !texto;
     }
-    atualizarRelogioUnico();
+    atualizarPlacares();
     setInterval(atualizarRelogioUnico, 30000);
 
-    // Recalcula sozinho quando entra/sai gol da timeline ou o placar muda
-    (function observarPlacarUnico() {
-        const obs = new MutationObserver(function () { atualizarPlacarUnico(); atualizarRelogioUnico(); });
-        ['mbTimelineGols', 'placarCasaBox', 'placarVisBox'].forEach(function (id) {
-            const el = document.getElementById(id);
-            if (el) obs.observe(el, { childList: true, characterData: true, subtree: true });
-        });
-        atualizarPlacarUnico();
-    })();
-
-    // ══ Timeline de eventos ═══════════════════════════════════════════════
-    function adicionarEventoNaTimeline(ev) {
-        const tl = ev.tipo === 'gol'
-            ? document.getElementById('mbTimelineGols')
-            : document.getElementById('mbTimelineOutros');
-        const icones = { gol: '⚽', amarelo: '🟨', vermelho: '🟥', substituicao: '🔄', penaltiPerdido: '🚫' };
-        const icon   = ev.isContra ? '🔴⚽' : icones[ev.tipo] || '📌';
-        const minStr = ev.acrescimo > 0 ? `${ev.minuto}+${ev.acrescimo}'` : `${ev.minuto}'`;
-        const assistStr = ev.nomeAssistencia
-            ? `<small>Assist.: ${escHtml(ev.nomeAssistencia)}</small>` : '';
-        const subStr = ev.tipo === 'substituicao' && ev.nomeSaiu
-            ? `<small>↓ ${escHtml(ev.nomeSaiu)}</small>` : '';
-        const ppStr = ev.tipo === 'penaltiPerdido'
-            ? `<small>Pênalti perdido</small>` : '';
-
-        const isSub = ev.tipo === 'substituicao';
-        // Pênalti perdido vem da importação e não tem endpoint de remoção manual.
-        const semDel = isSub || ev.tipo === 'penaltiPerdido';
-        const delBtn = semDel ? '' : `<button class="mb-event-del"
-                    onclick="removerEvento(this, '${ev.tipo}', ${ev.id || 0})"
-                    title="Remover">×</button>`;
-
-        const div = document.createElement('div');
-        div.className = `mb-event ${ev.time}${isSub ? ' mb-event-sub' : ''}`;
-        div.dataset.eventoId   = ev.id   || '';
-        div.dataset.eventoTipo = ev.tipo || '';
-        // Lidos pela placa do campo único (autores dos gols embaixo do nome)
-        div.dataset.nome   = ev.nomeJogador || '';
-        div.dataset.minuto = minStr;
-        div.dataset.contra = ev.isContra ? '1' : '';
-        div.innerHTML = `
-            <span class="mb-event-min">${minStr}</span>
-            <span class="mb-event-icon">${icon}</span>
-            <div class="mb-event-text">
-                <strong>${isSub ? '↑ ' : ''}${escHtml(ev.nomeJogador || '?')}</strong>
-                ${assistStr}${subStr}${ppStr}
-            </div>
-            ${delBtn}`;
-
-        // Insere ordenado por minuto
-        const todos = Array.from(tl.children);
-        const minAtual = ev.minuto * 100 + (ev.acrescimo || 0);
-        let inserido = false;
-        for (const el of todos) {
-            const m = parseInt(el.querySelector('.mb-event-min')?.textContent) || 0;
-            if (minAtual < m * 100) {
-                tl.insertBefore(div, el);
-                inserido = true;
-                break;
-            }
-        }
-        if (!inserido) tl.appendChild(div);
+    // ══ Eventos do jogo ═══════════════════════════════════════════════════
+    // Uma lista só, em ordem de minuto, na coluna da direita; os gols aparecem
+    // também embaixo do placar.
+    function minutoDoEvento(ev) {
+        return ev.acrescimo > 0 ? `${ev.minuto}+${ev.acrescimo}'` : `${ev.minuto}'`;
     }
 
-    async function removerEvento(btn, tipo, id) {
+    function descricaoDoEvento(ev) {
+        switch (ev.tipo) {
+            case 'gol': return ev.isContra ? 'Gol contra'
+                : ev.nomeAssistencia ? `Gol. Assistência de ${ev.nomeAssistencia}` : 'Gol';
+            case 'amarelo': return 'Cartão amarelo';
+            case 'vermelho': return 'Cartão vermelho';
+            case 'substituicao': return ev.nomeSaiu ? `Entrou no lugar de ${ev.nomeSaiu}` : 'Entrou';
+            case 'penaltiPerdido': return 'Pênalti perdido';
+            default: return '';
+        }
+    }
+
+    function adicionarEventoNaTimeline(ev) {
+        eventosJogo.push(ev);
+        eventosJogo.sort((a, b) => (a.minuto * 100 + (a.acrescimo || 0)) - (b.minuto * 100 + (b.acrescimo || 0)));
+        renderizarEventos();
+    }
+
+    function renderizarEventos() {
+        const nomes = { casa: ANALISAR.timeCasaNome, vis: ANALISAR.timeVisitanteNome };
+        const escudos = { casa: ANALISAR.abertura.escudoCasa, vis: ANALISAR.abertura.escudoVis };
+
+        document.getElementById('anEventos').innerHTML = eventosJogo.map(ev => {
+            // Substituição e pênalti perdido vêm da importação e não têm remoção manual
+            const remover = ['gol', 'amarelo', 'vermelho'].includes(ev.tipo) && ev.id
+                ? `<button type="button" class="an-ev-del" onclick="removerEvento('${ev.tipo}', ${ev.id})"
+                           aria-label="Remover: ${escAttr(descricaoDoEvento(ev))} de ${escAttr(ev.nomeJogador || '?')}" title="Remover">×</button>` : '';
+            const escudo = escudos[ev.time]
+                ? `<img src="${escAttr(escudos[ev.time])}" alt="${escAttr(nomes[ev.time])}" title="${escAttr(nomes[ev.time])}">` : '';
+            return `<li class="an-ev ${ev.tipo}">
+                <span class="an-ev-min">${minutoDoEvento(ev)}</span>
+                <div class="an-ev-texto"><strong>${escHtml(ev.nomeJogador || '?')}</strong><span>${escHtml(descricaoDoEvento(ev))}</span></div>
+                ${escudo}${remover}</li>`;
+        }).join('');
+        document.getElementById('anEventosVazio').hidden = eventosJogo.length > 0;
+
+        const gols = eventosJogo.filter(e => e.tipo === 'gol');
+        document.getElementById('mbGols').hidden = gols.length === 0;
+        [['casa', 'mbGolsCasa'], ['vis', 'mbGolsVis']].forEach(([lado, id]) => {
+            document.getElementById(id).innerHTML = gols.filter(g => g.time === lado).map(g => {
+                const extra = g.isContra ? 'gol contra' : g.nomeAssistencia;
+                return `<li>${minutoDoEvento(g)} ${escHtml(g.nomeJogador || '?')}${extra ? ` <span>(${escHtml(extra)})</span>` : ''}</li>`;
+            }).join('');
+        });
+
+        atualizarPlacares();
+        window.aoMudarEventos?.(); // bolas no campo e cartão do jogador (analisar-tela.js)
+    }
+
+    async function removerEvento(tipo, id) {
         if (!id || !confirm('Remover este evento?')) return;
 
         const url = tipo === 'gol' ? `/Jogos/RemoverGol?id=${id}` : `/Jogos/RemoverCartao?id=${id}`;
@@ -1667,11 +1647,12 @@
 
             // Atualiza placar
             if (data.placarCasa !== undefined) {
-                document.getElementById('placarCasaBox').textContent = data.placarCasa;
-                document.getElementById('placarVisBox').textContent  = data.placarVis;
+                definirPlacarOficial(data.placarCasa, data.placarVis);
             }
 
-            btn.closest('.mb-event').remove();
+            const i = eventosJogo.findIndex(e => e.tipo === tipo && e.id === id);
+            if (i >= 0) eventosJogo.splice(i, 1);
+            renderizarEventos();
         } catch (e) {
             alert('Erro de conexão.');
         }
@@ -1700,8 +1681,7 @@
             const data = await resp.json();
             if (!resp.ok) { alert(data.erro || 'Erro.'); return; }
 
-            document.getElementById('placarCasaBox').textContent = data.placarCasa;
-            document.getElementById('placarVisBox').textContent  = data.placarVis;
+            definirPlacarOficial(data.placarCasa, data.placarVis);
             document.getElementById('modal-placar').style.display = 'none';
         } catch (e) {
             alert('Erro de conexão.');
@@ -1733,11 +1713,7 @@
             return;
         }
 
-        // Atualiza visual
-        // O visual (marca e cor) sai da classe .feito no analisar.css
-        document.getElementById('anStatus').classList.toggle('feito', analisado === 1);
-        document.getElementById('statusLabel').textContent =
-            analisado === 1 ? 'Jogo analisado' : 'Aguardando análise';
+        document.getElementById('mbAnalisado').hidden = analisado !== 1;
     } catch (e) {
         checkbox.checked = !checkbox.checked;
         alert('Erro de conexão.');
@@ -2573,7 +2549,7 @@
     function salvarScrollEscalacao() {
         sessionStorage.setItem(ESCALACAO_SCROLL_KEY, String(window.scrollY));
     }
-    document.querySelectorAll('#tabsEscalacao a.nav-link').forEach(a => {
+    document.querySelectorAll('#tabsEscalacao a').forEach(a => {
         a.addEventListener('click', salvarScrollEscalacao);
     });
 

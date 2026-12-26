@@ -154,7 +154,6 @@
         outline-offset: 2px;
     }
 
-
     /* .heatmap-overlay mora em site.css (compartilhada com Estatisticas.cshtml) */
 
     body.modo-seta .campo { cursor: crosshair; }
@@ -344,7 +343,6 @@
         z-index: 10;
         pointer-events: all;
     }
-
 
     .posicao-drop *:not(.btn-avaliar):not(.btn-info-jogador):not(.sub-chip-in):not(.card-amarelo-badge):not(.capitao-badge):not(.craque-badge) {
         pointer-events: none;
@@ -560,61 +558,6 @@
         margin-bottom: 8px;
     }
 
-    .obs-row {
-        display: grid;
-        grid-template-columns: 180px 1fr;
-        gap: 8px;
-        margin-bottom: 8px;
-        align-items: start;
-    }
-
-    .obs-team-pick {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .obs-team-icon {
-        width: 20px;
-        height: 20px;
-        object-fit: contain;
-        border-radius: 50%;
-        border: 1px solid var(--line-strong);
-        background: var(--p-2);
-    }
-
-    .obs-row textarea {
-        width: 100%;
-        min-height: 38px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        padding: 8px 10px;
-        font-size: 13px;
-        resize: none;
-        overflow: hidden;
-        line-height: 1.35;
-        background: var(--p-0);
-        color: var(--text);
-    }
-    .obs-row textarea:focus { border-color: #d4a520; outline: none; }
-
-    .obs-actions {
-        display: flex;
-        gap: 8px;
-        margin-top: 6px;
-    }
-
-    .obs-btn {
-        border: 1px solid var(--line-strong);
-        background: var(--p-2);
-        color: var(--text-muted);
-        border-radius: 8px;
-        padding: 5px 9px;
-        font-size: 12px;
-        cursor: pointer;
-    }
-    .obs-btn:hover { border-color: #d4a520; color: var(--gold-ink); }
-
     .obs-tag-row {
         display: flex;
         align-items: flex-start;
@@ -675,55 +618,6 @@
         padding: 0 4px;
     }
 
-    .cf-comp-hero {
-        position: relative;
-        border-radius: 14px;
-        padding: 1.5rem 1.6rem;
-        margin-bottom: 1rem;
-        overflow: hidden;
-        background: linear-gradient(135deg, #0b5f2a 0%, #1f8f45 55%, #0d6d30 100%);
-    }
-
-    .cf-comp-hero::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        opacity: 0.12;
-        background-image: radial-gradient(circle at 50% 50%, transparent 28%, #fff 28.5%, #fff 29.2%, transparent 29.8%), linear-gradient(90deg, transparent 49.5%, #fff 49.5%, #fff 50.5%, transparent 50.5%), linear-gradient(transparent 49.5%, #fff 49.5%, #fff 50.5%, transparent 50.5%);
-    }
-
-    .cf-comp-hero-content {
-        position: relative;
-        z-index: 1;
-    }
-
-    .cf-comp-badge {
-        display: inline-block;
-        background: rgba(255, 255, 255, 0.16);
-        color: #e6f7eb;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.8px;
-        text-transform: uppercase;
-        padding: 4px 11px;
-        border-radius: 999px;
-        margin-bottom: 0.55rem;
-    }
-
-    .cf-comp-title {
-        color: #fff;
-        font-size: 1.35rem;
-        font-weight: 700;
-        margin: 0 0 0.2rem;
-    }
-
-    .cf-comp-title-wrap {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 0.2rem;
-    }
-
     .cf-comp-logo {
         width: 34px;
         height: 34px;
@@ -733,11 +627,6 @@
         padding: 2px;
     }
 
-    .cf-comp-sub {
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 0.92rem;
-        margin: 0;
-    }
     /* ── Placar board ───────────────────────────────────────
        Placar de estádio: as cores das camisas (as mesmas do seletor das
        escalações, que mudam ao vivo) emolduram as laterais, e o traçado do
@@ -882,14 +771,6 @@
         flex-wrap: wrap;
         padding: .9rem 1rem 0;
     }
-    .mb-meta-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        color: rgba(255,255,255,0.62);
-        font-size: 0.85rem;
-    }
-    .mb-meta-icon { font-size: 1rem; }
 
     /* ── Disputa de pênaltis ──────────────────────────────── */
     .mb-pen-result {
@@ -949,248 +830,10 @@
     }
     .mb-pen-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* ── Barra de ações ─────────────────────────────────────
-       Faixa no pé do placar, em grupos separados por um fio: registrar
-       (dourado, a única ação cheia), o que mostrar na tela (liga/desliga),
-       análises em janela e, encostado à direita, compartilhar. */
-    .mb-acoes {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px 0;
-        margin: 1.1rem -1.75rem -1.1rem;
-        padding: .7rem 1.25rem;
-        border-top: 1px solid rgba(255,255,255,.08);
-        background: rgba(0,0,0,.22);
-    }
-
-    .mb-acoes-grupo {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 2px;
-        padding: 0 .6rem;
-    }
-
-        .mb-acoes-grupo + .mb-acoes-grupo {
-            border-left: 1px solid rgba(255,255,255,.1);
-        }
-
-        .mb-acoes-grupo.fim {
-            margin-left: auto;
-        }
-
-    .mb-acao {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 10px;
-        border: 1px solid transparent;
-        border-radius: 7px;
-        background: transparent;
-        color: rgba(255,255,255,.72);
-        font: 600 13px/1.2 'Barlow', Arial, sans-serif;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: background-color .15s, color .15s;
-    }
-
-        .mb-acao:hover {
-            background: rgba(255,255,255,.08);
-            color: #fff;
-        }
-
-        .mb-acao:focus-visible,
         .mb-score-box:focus-visible {
             outline: 2px solid #d4a520;
             outline-offset: 2px;
         }
-
-        .mb-acao.primaria {
-            background: #d4a520;
-            color: #141414;
-            font-weight: 700;
-        }
-
-            .mb-acao.primaria:hover {
-                background: #e2b42c;
-            }
-
-        /* Liga/desliga ligado: o painel correspondente está aberto */
-        .mb-acao.alterna[aria-expanded="true"] {
-            background: rgba(212,165,32,.14);
-            border-color: rgba(212,165,32,.45);
-            color: #f3d27a;
-        }
-
-    .mb-acao-seta {
-        font-size: 11px;
-        opacity: .7;
-        transition: transform .15s;
-    }
-
-    .mb-toolbar {
-        display: flex;
-        gap: 8px;
-        justify-content: center;
-        margin-top: .6rem;
-        flex-wrap: wrap;
-    }
-
-    .mb-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 13px;
-        border-radius: 999px;
-        border: 1px solid rgba(255,255,255,.18);
-        background: rgba(255,255,255,.07);
-        color: rgba(255,255,255,.8);
-        font-size: 12px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: background .15s, color .15s, border-color .15s;
-    }
-
-        .mb-btn:hover {
-            background: rgba(255,255,255,.16);
-            color: #fff;
-        }
-
-        .mb-btn.gol {
-            border-color: rgba(34,197,94,.5);
-            color: var(--ok);
-        }
-
-            .mb-btn.gol:hover {
-                background: rgba(34,197,94,.15);
-            }
-
-        .mb-btn.cartao-amarelo {
-            border-color: rgba(250,204,21,.5);
-            color: #fde047;
-        }
-
-            .mb-btn.cartao-amarelo:hover {
-                background: rgba(250,204,21,.12);
-            }
-
-        .mb-btn.cartao-vermelho {
-            border-color: rgba(239,68,68,.5);
-            color: var(--bad);
-        }
-
-            .mb-btn.cartao-vermelho:hover {
-                background: rgba(239,68,68,.12);
-            }
-
-    /* ── Timeline de eventos ─────────────────────────────── */
-    .mb-timeline {
-        margin-top: .85rem;
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        max-height: 220px;
-        overflow-y: auto;
-        padding-right: 4px;
-    }
-
-        .mb-timeline::-webkit-scrollbar {
-            width: 4px;
-        }
-
-        .mb-timeline::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        .mb-timeline::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,.2);
-            border-radius: 4px;
-        }
-
-    .mb-event {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 5px 8px;
-        border-radius: 8px;
-        background: rgba(255,255,255,.05);
-        font-size: 12px;
-        color: var(--text-2);
-        transition: background .15s;
-        position: relative;
-    }
-
-        .mb-event:hover {
-            background: rgba(255,255,255,.09);
-        }
-
-        .mb-event.casa {
-            flex-direction: row;
-        }
-
-        .mb-event.vis {
-            flex-direction: row-reverse;
-            text-align: right;
-        }
-
-    .mb-event-min {
-        font-size: 11px;
-        font-weight: 700;
-        color: rgba(255,255,255,.45);
-        min-width: 28px;
-        flex-shrink: 0;
-    }
-
-    .mb-event-icon {
-        font-size: 14px;
-        flex-shrink: 0;
-    }
-
-    .mb-event-text {
-        flex: 1;
-        line-height: 1.3;
-    }
-
-        .mb-event-text strong {
-            color: var(--text-strong);
-            font-weight: 600;
-        }
-
-        .mb-event-text small {
-            color: rgba(255,255,255,.4);
-            font-size: 11px;
-            display: block;
-        }
-
-    .mb-event-del {
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: rgba(239,68,68,.25);
-        color: var(--bad);
-        border: none;
-        cursor: pointer;
-        font-size: 11px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        opacity: 0;
-        transition: opacity .15s;
-    }
-
-    .mb-event:hover .mb-event-del {
-        opacity: 1;
-    }
-
-    .mb-event-sub {
-        opacity: 0.82;
-        border-left: 3px solid #22c55e;
-    }
-    .mb-event-sub .mb-event-text small {
-        color: var(--bad-2);
-    }
 
     /* ── Modal de evento ─────────────────────────────────── */
     #modal-evento {
@@ -1364,7 +1007,6 @@
     @media (max-width: 767.98px) {
         .an-root { padding: 16px 12px 32px; }
 
-        /* Abas de escalação viram trilho horizontal rolável */
         .an-root #tabsEscalacao {
             flex-wrap: nowrap;
             overflow-x: auto;
@@ -1372,10 +1014,6 @@
         }
         .an-root #tabsEscalacao .nav-link { white-space: nowrap; }
 
-        /* Placar compacto: ver "Topo no celular" no fim do arquivo */
-
-        /* Observações: rótulo do time em cima, textarea embaixo */
-        .obs-row { grid-template-columns: 1fr; }
         .obs-tag-input { min-width: 0; }
     }
 
@@ -1937,80 +1575,6 @@
     .pgj-obs-form button:hover { background:#c49918; }
     .pgj-obs-form textarea { width:100%; padding:10px 12px; background:var(--p-0); border:1px solid var(--line-strong); border-radius:8px; color:var(--text); font-size:.85rem; outline:none; line-height:1.6; resize:none; box-sizing:border-box; }
 
-/* ── Selo de origem da escalação (barra de status da análise) ───────────── */
-.an-selo-esc {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: var(--p-2);
-    white-space: nowrap;
-}
-
-.an-selo-esc.ok {
-    border-color: rgba(34, 197, 94, 0.45);
-    background: rgba(34, 197, 94, 0.10);
-}
-
-/* Um dos times sem escalação da API, ou nenhum: mesmo alerta em tons diferentes */
-.an-selo-esc.parcial {
-    border-color: rgba(245, 158, 11, 0.45);
-    background: rgba(245, 158, 11, 0.10);
-}
-
-.an-selo-esc.alerta {
-    border-color: rgba(239, 68, 68, 0.5);
-    background: rgba(239, 68, 68, 0.12);
-}
-
-.an-selo-esc-icone { font-size: 16px; line-height: 1; }
-
-/* Selo compacto: só o veredito. A explicação vive no title (hover) e no texto
-   para leitor de tela, para a barra de ações não ser ocupada por um parágrafo
-   que na maioria das partidas só diz "está tudo certo". */
-.an-selo-esc-x {
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--bad);
-}
-
-.an-selo-esc-logo {
-    height: 20px;
-    width: auto;
-    max-width: 60px;
-    object-fit: contain;
-    display: block;
-}
-
-/* Some quando o arquivo do logo não está em wwwroot/Images/fontes/. */
-.an-selo-esc-fallback {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: .02em;
-    color: var(--text-muted);
-}
-
-.an-selo-esc-texto { display: flex; flex-direction: column; gap: 1px; }
-
-.an-selo-esc-titulo {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-
-.an-selo-esc.ok .an-selo-esc-titulo { color: var(--ok); }
-.an-selo-esc.parcial .an-selo-esc-titulo { color: var(--warn); }
-.an-selo-esc.alerta .an-selo-esc-titulo { color: var(--bad); }
-
-.an-selo-esc-sub {
-    font-size: 11px;
-    color: var(--text-dim);
-}
-
-
 /* ── Layout "Mesmo campo" (seletor 🧭 layout) ───────────────────────────
    Os dois times frente a frente num campo horizontal, como /creators/escalacao.
    Não há campo novo: trocarLayoutAnalise (analisar.js) leva #campoCasa e
@@ -2275,144 +1839,6 @@ html.an-transmissao-aberta, html.an-transmissao-aberta body { overflow: hidden; 
     .an-unico-bancos { grid-template-columns: 1fr; }
 }
 
-/* ── Linha do tempo como súmula ──────────────────────────────────────────
-   Mandante na metade esquerda, visitante na direita, como as colunas de uma
-   súmula. No celular volta a ocupar a largura toda. */
-@media (min-width: 768px) {
-    .mb-timeline .mb-event {
-        width: calc(50% - 8px);
-    }
-    .mb-timeline .mb-event.vis {
-        align-self: flex-end;
-    }
-}
-
-.mb-event-min {
-    font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-    font-size: 13px;
-    color: rgba(255,255,255,.55);
-    font-variant-numeric: tabular-nums;
-}
-
-/* ── Status da análise + ferramentas de dados ─────────────────────────── */
-.an-status {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 16px;
-    margin-bottom: 1rem;
-    padding: .7rem .9rem;
-    background: var(--p-1);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-}
-
-/* O checkbox fica invisível; a marca redonda é o controle que se vê */
-.an-status-marca {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
-    padding: 4px 10px 4px 4px;
-    border-radius: 10px;
-    cursor: pointer;
-    user-select: none;
-    color: inherit !important;
-}
-.an-status-marca:hover { background: var(--p-3); }
-
-.an-status-marca input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-}
-
-.an-status-check {
-    flex-shrink: 0;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px dashed var(--line-strong);
-    display: grid;
-    place-items: center;
-    transition: background-color .15s, border-color .15s;
-}
-
-.an-status-marca input:focus-visible + .an-status-check {
-    outline: 2px solid #d4a520;
-    outline-offset: 2px;
-}
-
-.an-status.feito .an-status-check {
-    border: 2px solid var(--ok-2);
-    background: var(--ok-2);
-}
-.an-status.feito .an-status-check::after {
-    content: "";
-    width: 11px;
-    height: 6px;
-    border-left: 2.5px solid #fff;
-    border-bottom: 2.5px solid #fff;
-    transform: translateY(-2px) rotate(-45deg);
-}
-
-.an-status-texto { display: flex; flex-direction: column; gap: 1px; }
-
-.an-status-titulo {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-strong);
-}
-.an-status.feito .an-status-titulo { color: var(--ok); }
-
-.an-status-dica {
-    font-size: 12px;
-    color: var(--text-dim);
-}
-.an-status.feito .an-status-dica { display: none; }
-
-.an-dados {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-}
-.an-dados form { margin: 0; }
-
-.an-dados-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 11px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-2);
-    font: 600 13px/1.2 'Barlow', Arial, sans-serif;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color .15s, color .15s, border-color .15s;
-}
-.an-dados-btn:hover {
-    background: var(--p-2);
-    border-color: var(--line);
-    color: var(--text-strong);
-}
-.an-dados-btn.perigo:hover {
-    background: var(--bad-surface);
-    border-color: transparent;
-    color: var(--bad);
-}
-.an-dados-btn:focus-visible {
-    outline: 2px solid #d4a520;
-    outline-offset: 2px;
-}
-
-/* O selo encerra o grupo: ele diz de onde vieram os dados que os botões mexem */
-.an-dados .an-selo-esc { margin-left: 6px; }
-
 /* ── Campo vazio: convite para montar a escalação ─────────────────────── */
 .an-vazio {
     display: flex;
@@ -2458,156 +1884,13 @@ html.an-transmissao-aberta, html.an-transmissao-aberta body { overflow: hidden; 
     .mb-score { gap: 4px; }
     .mb-score-box { min-width: 46px; height: 56px; font-size: 2.5rem; padding: 0 6px; }
     .mb-score-sep { font-size: 1.3rem; }
-    .mb-acoes { margin: .9rem -.9rem -.9rem; padding: .6rem .5rem; }
-    .mb-acoes-grupo { padding: 0 .3rem; }
-    .mb-acoes-grupo + .mb-acoes-grupo { border-left: none; }
-    .mb-acoes-grupo.fim { margin-left: 0; }
-    .an-dados { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .mb-acao, .mb-acao-seta, .mb-score-box, .an-status-check { transition: none; }
+    .mb-score-box { transition: none; }
 }
 
 /* ══ Prancheta: ferramentas, fases, formações, campo e salvar ══════════════ */
-
-/* Faixa de ferramentas: grupos separados por um fio, nova fase à direita */
-.pr-barra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 0;
-    margin-bottom: .75rem;
-    padding: 6px;
-    background: var(--p-1);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-}
-
-.pr-grupo {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 0 10px;
-}
-.pr-grupo:first-child { padding-left: 2px; }
-.pr-grupo + .pr-grupo { border-left: 1px solid var(--line); }
-
-.pr-nova-fase { margin-left: auto; }
-.pr-barra .pr-nova-fase { border-left: none; padding-right: 2px; }
-
-.pr-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-2);
-    font: 600 13px/1.2 'Barlow', Arial, sans-serif;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color .15s, border-color .15s, color .15s;
-}
-.pr-btn:hover { background: var(--p-2); border-color: var(--line); color: var(--text-strong); }
-.pr-btn:focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
-
-.pr-btn.destaque { background: #d4a520; color: #141414; }
-.pr-btn.destaque:hover { background: #e2b42c; border-color: transparent; }
-
-/* Modo setas ligado: mesmo amarelo das setas desenhadas no campo */
-#btnModoSeta.pr-btn.ativo { background: #facc15; border-color: #facc15; color: #111; }
-
-/* Rótulo + select lado a lado, rótulo em texto comum (sem emoji, sem caixa alta) */
-.an-root .pr-campo {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-dim) !important;
-}
-.an-root .pr-campo .form-select { width: auto; min-width: 0; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
-
-.pr-status { font-size: 12px; color: var(--text-dim); }
-.pr-status:empty { display: none; }
-
-.an-root .pr-nova-fase #faseNome { width: 210px; font-size: 13px; }
-.an-root .pr-minuto {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0;
-    font-size: 12px;
-    color: var(--text-dim) !important;
-}
-.an-root .pr-minuto input { width: 58px; font-size: 13px; text-align: right; }
-
-.pr-dica {
-    flex-basis: 100%;
-    margin: 2px 4px 0;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: rgba(250,204,21,.12);
-    color: var(--text-2);
-    font-size: 12px;
-}
-
-/* Abas de fase: coladas na faixa das formações, que fecha o cabeçalho do campo */
-.pr-fases { margin-bottom: 0; }
-.an-root .pr-fases .nav-tabs { border-bottom: 1px solid var(--line); }
-
-/* Formações: a do mandante sobre o campo da esquerda, a do visitante na direita */
-.pr-formacoes {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 24px;
-    padding: 10px 0 12px;
-}
-.pr-formacao {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    min-width: 0;
-}
-.pr-formacao.vis { justify-content: flex-end; }
-
-.pr-formacao-cor {
-    flex-shrink: 0;
-    width: 10px;
-    height: 22px;
-    border-radius: 3px;
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,.2);
-}
-.pr-formacao.casa .pr-formacao-cor { background: var(--cor-camisa-casa); }
-.pr-formacao.vis .pr-formacao-cor { background: var(--cor-camisa-vis); order: 3; }
-
-.an-root .pr-formacao label {
-    margin: 0;
-    font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--text-strong) !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.an-root .pr-formacao.vis label { order: 2; }
-.an-root .pr-formacao.vis .form-select { order: 1; }
-
-.an-root .pr-formacao .form-select {
-    width: auto;
-    font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif !important;
-    font-size: 1.05rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    padding-top: 2px;
-    padding-bottom: 2px;
-}
 
 /* Gramado: faixas de corte alternadas, como um campo de verdade. As marcações
    ficam um pouco mais nítidas para aparecer sobre as faixas. */
@@ -2632,28 +1915,6 @@ html.an-transmissao-aberta, html.an-transmissao-aberta body { overflow: hidden; 
 }
 .an-root .jog-panel-header img { width: 18px; height: 18px; }
 
-/* Treinador, acima do elenco */
-.jog-treinador {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-    padding: 6px 8px;
-    background: var(--p-1);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-}
-.jog-treinador-foto {
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    object-fit: cover;
-}
-.jog-treinador-foto.vazia { display: grid; place-items: center; font-size: 16px; background: var(--p-3); }
-.jog-treinador-rot { font-size: 11px; color: var(--text-dim); line-height: 1.1; }
-.jog-treinador-nome { font-size: 13px; font-weight: 600; color: var(--text-strong); line-height: 1.2; }
-
 /* Banco: painel sólido; o tracejado só aparece quando há algo sendo arrastado */
 .an-root .banco {
     border: 1px solid var(--line);
@@ -2668,80 +1929,6 @@ html.an-transmissao-aberta, html.an-transmissao-aberta body { overflow: hidden; 
     font-size: 13px;
     font-weight: 600;
     color: var(--text-2);
-}
-
-/* Salvar: barra grudada no pé da janela enquanto a prancheta está visível */
-.pr-salvar {
-    position: sticky;
-    bottom: 12px;
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 8px 8px 8px 16px;
-    background: #0e1722;
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 12px;
-    box-shadow: 0 6px 20px rgba(0,0,0,.25);
-}
-.pr-salvar-aba {
-    margin-right: auto;
-    font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #f2f5fa;
-}
-.pr-salvar-limpar,
-.pr-salvar-ok {
-    padding: 8px 16px;
-    border-radius: 8px;
-    font: 700 13px/1.2 'Barlow', Arial, sans-serif;
-    white-space: nowrap;
-    cursor: pointer;
-}
-.pr-salvar-limpar {
-    border: 1px solid transparent;
-    background: transparent;
-    color: rgba(255,255,255,.7);
-}
-.pr-salvar-limpar:hover { background: rgba(239,68,68,.16); color: #fca5a5; }
-.pr-salvar-ok { border: none; background: #d4a520; color: #141414; padding-left: 22px; padding-right: 22px; }
-.pr-salvar-ok:hover { background: #e2b42c; }
-.pr-salvar-limpar:focus-visible,
-.pr-salvar-ok:focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
-
-/* Digitando nas observações (logo acima da barra), a barra solta do pé da
-   janela e volta ao lugar dela, embaixo da caixa: texto grande nunca fica
-   por trás. Sticky -> static não muda o fluxo, então a página não pula. */
-.obs-box:focus-within + .pr-salvar { position: static; }
-
-/* Na transmissão a casca vira uma camada da janela: a barra fica de fora */
-html.an-transmissao-aberta .pr-salvar { display: none; }
-
-@media (max-width: 991.98px) {
-    .pr-nova-fase { margin-left: 0; }
-    .pr-barra .pr-nova-fase { padding-left: 10px; }
-}
-
-@media (max-width: 767.98px) {
-    .pr-barra { padding: 8px; }
-    .pr-grupo { padding: 0 4px; }
-    .pr-grupo + .pr-grupo { border-left: none; border-top: 1px solid var(--line); padding-top: 8px; width: 100%; }
-    .an-root .pr-nova-fase #faseNome { flex: 1; width: auto; min-width: 0; }
-    .pr-formacoes { grid-template-columns: 1fr; }
-    .pr-formacao.vis { justify-content: flex-start; }
-    .pr-formacao.vis .pr-formacao-cor { order: 0; }
-    .an-root .pr-formacao.vis label { order: 1; }
-    .an-root .pr-formacao.vis .form-select { order: 2; }
-    .pr-salvar { bottom: 8px; padding: 6px; }
-    .pr-salvar-aba { display: none; }
-    .pr-salvar-ok { margin-left: auto; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .pr-btn { transition: none; }
 }
 
 /* ══ Painel de estatísticas (botão 📊 Estatísticas do placar) ═════════════
@@ -2885,9 +2072,4 @@ html.an-transmissao-aberta .pr-salvar { display: none; }
     .est-posse-num { font-size: 1.9rem; }
 }
 
-/* Com o painel de estatísticas aberto, o cabeçalho da prancheta sai junto com
-   o campo (toggleEstatisticasPanel liga a classe). */
-.an-root.vendo-estatisticas .pr-barra,
-.an-root.vendo-estatisticas .pr-fases,
-.an-root.vendo-estatisticas .pr-formacoes,
 .an-root.vendo-estatisticas .an-vazio { display: none; }

@@ -11,7 +11,8 @@ namespace ControleFutebolWeb.Helpers
     /// porque quem pontuou foi o visitante.
     /// </param>
     public record GolResumo(
-        int Id, int Minuto, string NomeJogador, string? NomeAssistencia, bool Contra, bool EhCasa);
+        int Id, int Minuto, string NomeJogador, string? NomeAssistencia, bool Contra, bool EhCasa,
+        int JogadorId = 0);
 
     /// <summary>
     /// A regra de "de quem é este gol e quem deu a assistência" — a mesma da timeline da
@@ -57,9 +58,41 @@ namespace ControleFutebolWeb.Helpers
                     g.Contra,
                     // Gol contra troca o lado: quem marcou no próprio gol pontuou para o
                     // adversário.
-                    LadoJogadorHelper.EhDoTimeDaCasa(g.Jogador, jogo, atuacoes) != g.Contra));
+                    LadoJogadorHelper.EhDoTimeDaCasa(g.Jogador, jogo, atuacoes) != g.Contra,
+                    g.JogadorId));
 
             return resumo;
+        }
+
+        /// <summary>
+        /// Soma um gol novo ao placar do jogo. Com placar gravado, é ele mais um; sem
+        /// placar, parte dos gols já lançados naquele lado. O outro lado não é preenchido:
+        /// com os dois gravados o sistema entende o jogo como encerrado.
+        /// </summary>
+        /// <param name="golsLancados">Gols do jogo antes do novo.</param>
+        public static void SomarAoPlacar(Jogo jogo, IEnumerable<GolResumo> golsLancados, bool contaParaCasa)
+        {
+            var atual = contaParaCasa ? jogo.PlacarCasa : jogo.PlacarVisitante;
+            var novo = (atual ?? golsLancados.Count(g => g.EhCasa == contaParaCasa)) + 1;
+
+            if (contaParaCasa) jogo.PlacarCasa = novo;
+            else jogo.PlacarVisitante = novo;
+        }
+
+        /// <summary>
+        /// Tira do placar um gol removido. Sem placar gravado daquele lado não há o que
+        /// descontar: ele continua vazio e a tela mostra a soma dos gols que restaram.
+        /// </summary>
+        public static void DescontarDoPlacar(Jogo jogo, bool contouParaCasa)
+        {
+            if (contouParaCasa)
+            {
+                if (jogo.PlacarCasa.HasValue) jogo.PlacarCasa = Math.Max(0, jogo.PlacarCasa.Value - 1);
+            }
+            else if (jogo.PlacarVisitante.HasValue)
+            {
+                jogo.PlacarVisitante = Math.Max(0, jogo.PlacarVisitante.Value - 1);
+            }
         }
 
         /// <summary>

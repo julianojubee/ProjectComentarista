@@ -100,6 +100,7 @@ namespace ControleFutebolWeb.Controllers
                 {
                     id = g.Id,
                     minuto = g.Minuto,
+                    jogadorId = g.JogadorId,
                     nomeJogador = g.NomeJogador,
                     nomeAssistencia = g.NomeAssistencia,
                     contra = g.Contra,
@@ -111,6 +112,7 @@ namespace ControleFutebolWeb.Controllers
                     id = c.Id,
                     minuto = c.Minuto,
                     tipo = c.Tipo,
+                    jogadorId = c.JogadorId,
                     nomeJogador = c.Jogador?.Nome,
                     // Mesmo critério de lado dos gols: escalação do jogo primeiro.
                     timeCasaId = LadoJogadorHelper.EhDoTimeDaCasa(c.Jogador, jogo, ladosEscalacao)
@@ -121,6 +123,8 @@ namespace ControleFutebolWeb.Controllers
                 {
                     id = s.Id,
                     minuto = s.Minuto,
+                    entrouId = s.JogadorEntrouId,
+                    saiuId = s.JogadorSaiuId,
                     nomeEntrou = s.JogadorEntrou?.Nome,
                     nomeSaiu = s.JogadorSaiu?.Nome,
                     timeCasaId = s.IsTimeCasa ? (int?)jogo.TimeCasaId : null
@@ -130,6 +134,7 @@ namespace ControleFutebolWeb.Controllers
                 {
                     id = p.Id,
                     minuto = p.Minuto,
+                    jogadorId = p.JogadorId,
                     nomeJogador = p.Jogador?.Nome,
                     timeCasaId = p.IsTimeCasa ? (int?)jogo.TimeCasaId : null
                 }),
@@ -170,6 +175,24 @@ namespace ControleFutebolWeb.Controllers
             var jogo = await _context.Jogos.FindAsync(req.JogoId);
             if (jogo == null) return NotFound(new { erro = "Jogo não encontrado." });
 
+            // Gol contra conta para o adversário de quem marcou.
+            bool contaParaCasa = req.IsTimeCasa != req.Contra;
+
+            // Sem placar gravado (gols importados, jogo em andamento) a conta parte dos
+            // gols já lançados. Consulta antes de incluir o novo, para não contá-lo duas vezes.
+            var golsLancados = new List<GolResumo>();
+            if ((contaParaCasa ? jogo.PlacarCasa : jogo.PlacarVisitante) == null)
+            {
+                var gols = await _context.Gols.AsNoTracking()
+                    .Include(g => g.Jogador)
+                    .Where(g => g.JogoId == jogo.Id)
+                    .ToListAsync();
+                var escalacoes = await LadoJogadorHelper
+                    .EscalacoesDosEventos(_context, new[] { jogo.Id }, gols.Select(g => g.JogadorId))
+                    .ToListAsync();
+                golsLancados = GolResumoHelper.Montar(jogo, gols, Array.Empty<Assistencia>(), escalacoes);
+            }
+
             var gol = new Gol
             {
                 JogoId = req.JogoId,
@@ -189,21 +212,7 @@ namespace ControleFutebolWeb.Controllers
                 });
             }
 
-            // Recalcula placar contando os gols no banco + o novo
-            if (!req.Contra)
-            {
-                if (req.IsTimeCasa)
-                    jogo.PlacarCasa = (jogo.PlacarCasa ?? 0) + 1;
-                else
-                    jogo.PlacarVisitante = (jogo.PlacarVisitante ?? 0) + 1;
-            }
-            else // gol contra: ponto vai para o adversário
-            {
-                if (req.IsTimeCasa)
-                    jogo.PlacarVisitante = (jogo.PlacarVisitante ?? 0) + 1;
-                else
-                    jogo.PlacarCasa = (jogo.PlacarCasa ?? 0) + 1;
-            }
+            GolResumoHelper.SomarAoPlacar(jogo, golsLancados, contaParaCasa);
 
             await _context.SaveChangesAsync();
 
@@ -241,10 +250,7 @@ namespace ControleFutebolWeb.Controllers
             // Gol contra conta para o adversário de quem marcou.
             bool contouParaCasa = autorEhDaCasa != gol.Contra;
 
-            if (contouParaCasa)
-                jogo.PlacarCasa = Math.Max(0, (jogo.PlacarCasa ?? 1) - 1);
-            else
-                jogo.PlacarVisitante = Math.Max(0, (jogo.PlacarVisitante ?? 1) - 1);
+            GolResumoHelper.DescontarDoPlacar(jogo, contouParaCasa);
 
             _context.Gols.Remove(gol);
 

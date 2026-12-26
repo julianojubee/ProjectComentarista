@@ -2,7 +2,6 @@
 @removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @using ControleFutebolWeb.Helpers
 @using System.Text.Json
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
     // Título da aba do navegador: app na frente + confronto, para diferenciar
     // várias análises abertas ao mesmo tempo (ex.: "Análise de Craque - Nova Zelândia x Bélgica").
@@ -48,6 +47,19 @@
     var expulsosVisitante = ExpulsosDoTime(Model.EscalacoesVisitante, Model.ReservasVisitante, Model.JogadoresVisitante);
     var idsExpulsosCasa = expulsosCasa.Select(j => j.Id).ToHashSet();
     var idsExpulsosVisitante = expulsosVisitante.Select(j => j.Id).ToHashSet();
+
+    // Técnico: aparece no cabeçalho do campo. Algumas importações também o gravam como
+    // jogador do elenco (sem número); nesse caso ele não entra na lista de quem pode jogar.
+    var treinadorCasa = Model.TreinadorCasa as ControleFutebolWeb.Models.Treinador;
+    var treinadorVis = Model.TreinadorVisitante as ControleFutebolWeb.Models.Treinador;
+    bool EhOTecnico(Jogador j, ControleFutebolWeb.Models.Treinador? t) =>
+        t != null && j.NumeroCamisa == null
+        && string.Equals(j.Nome?.Trim(), t.Nome?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    string? EscudoSrc(Time? t) => string.IsNullOrEmpty(t?.EscudoUrl)
+        ? null : Url.Action("Imagem", "MediaProxy", new { url = t.EscudoUrl });
+    var escudoCasa = EscudoSrc(Model.Jogo.TimeCasa);
+    var escudoVis = EscudoSrc(Model.Jogo.TimeVisitante);
 
     var golsPorJogador = (Model.GolsPorJogador as Dictionary<int, int>) ?? new Dictionary<int, int>();
     var assistsPorJogador = (Model.AssistsPorJogador as Dictionary<int, int>) ?? new Dictionary<int, int>();
@@ -209,6 +221,9 @@
     <link rel="stylesheet" href="~/css/jogador-tooltip.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/matchup.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/analisar.css" asp-append-version="true" />
+    @* Organização da tela (placar, abas, ferramentas, colunas e celular). Fica à
+       parte porque analisar.css também serve à análise pública. *@
+    <link rel="stylesheet" href="~/css/analisar-tela.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/abertura-jogo.css" asp-append-version="true" />
 }
 
@@ -358,22 +373,7 @@
     })();
 </script>
 
-@if (Model.Jogo.CompeticaoId == 1)
-{
-    <div class="cf-comp-hero theme-dark-zone">
-        <div class="cf-comp-hero-content">
-            <span class="cf-comp-badge">Competição nacional</span>
-            <div class="cf-comp-title-wrap">
-                <img src="~/images/background/campeonatobrasileiro.png" alt="Escudo Campeonato Brasileiro" class="cf-comp-logo" />
-                <h2 class="cf-comp-title">Campeonato Brasileiro</h2>
-            </div>
-            <p class="cf-comp-sub">Análise tática da partida com foco em escalação inicial e final.</p>
-        </div>
-    </div>
-}
-
-
-<!-- ══ PLACAR BOARD ══════════════════════════════════════════════════════ -->
+<!-- ══ PLACAR ══════════════════════════════════════════════════════════ -->
 <div class="match-board theme-dark-zone">
     <div class="mb-scoreline">
         <!-- Time Casa -->
@@ -410,6 +410,12 @@
         </div>
     </div>
 
+    @* Autores dos gols, cada um embaixo do seu time (renderizarEventos, no analisar.js) *@
+    <div class="mb-gols" id="mbGols" hidden>
+        <ul id="mbGolsCasa" aria-label="Gols do @Model.Jogo.TimeCasa?.Nome"></ul>
+        <ul id="mbGolsVis" aria-label="Gols do @Model.Jogo.TimeVisitante?.Nome"></ul>
+    </div>
+
     @if (Model.Jogo.PenaltisCasa.HasValue && Model.Jogo.PenaltisVisitante.HasValue)
     {
         var casaVenceuPen = Model.Jogo.PenaltisCasa > Model.Jogo.PenaltisVisitante;
@@ -420,300 +426,55 @@
         </div>
     }
 
-    <!-- Disputa de pênaltis (preenchida via JS quando houver) -->
-    <div class="mb-penaltis" id="mbPenaltis" style="display:none;"></div>
-
     @* Local da partida: o que a fonte informou ou, na falta dele, o estádio do
        mandante cadastrado no time (EstadioJogoHelper). *@
     @{ var localJogo = EstadioJogoHelper.Local(Model.Jogo); }
-    @if (!string.IsNullOrWhiteSpace(localJogo) || !string.IsNullOrWhiteSpace(Model.Jogo.Arbitro))
-    {
-        <div class="mb-meta">
-            @if (!string.IsNullOrWhiteSpace(localJogo))
-            {
-                <span class="mb-meta-item" title="@(EstadioJogoHelper.DoMandante(Model.Jogo) ? "Estádio do mandante — o local não veio da fonte" : null)">
-                    <span class="mb-meta-icon">🏟️</span>
-                    <span>@localJogo</span>
-                </span>
-            }
-            @if (!string.IsNullOrWhiteSpace(Model.Jogo.Arbitro))
-            {
-                <span class="mb-meta-item">
-                    <span class="mb-meta-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle">
-                            <!-- cabeça -->
-                            <circle cx="12" cy="5.5" r="3" fill="rgba(255,255,255,0.85)"/>
-                            <!-- corpo listrado preto e branco (árbitro) -->
-                            <path d="M7 10 Q7 8.5 12 8.5 Q17 8.5 17 10 L17 18 Q17 19 16 19 L8 19 Q7 19 7 18 Z" fill="rgba(255,255,255,0.85)"/>
-                            <rect x="7" y="11.5" width="10" height="2" fill="rgba(0,0,0,0.45)"/>
-                            <rect x="7" y="15" width="10" height="2" fill="rgba(0,0,0,0.45)"/>
-                            <!-- pernas -->
-                            <path d="M9 19 L8.5 23 L10.5 23 L12 20.5 L13.5 23 L15.5 23 L15 19 Z" fill="rgba(255,255,255,0.85)"/>
-                        </svg>
-                    </span>
-                    <span>@Model.Jogo.Arbitro</span>
-                </span>
-            }
-        </div>
-    }
-
-    <!-- Timeline de gols (sempre visível) -->
-    <div class="mb-timeline" id="mbTimelineGols"></div>
-
-    @* Barra de ações em grupos: registrar (ação principal), o que mostrar nesta
-       tela (liga/desliga — aria-expanded mantido pelos toggles do analisar.js),
-       as análises que abrem em janela e, no fim, compartilhar. *@
-    <div class="mb-acoes">
-        <div class="mb-acoes-grupo">
-            <button type="button" class="mb-acao primaria" id="mbToolbarToggle"
-                    onclick="toggleToolbarEventos()" aria-expanded="false" aria-controls="mbToolbar">
-                <span>➕ Adicionar evento</span>
-                <span class="mb-acao-seta" id="mbToolbarToggleIcon" aria-hidden="true">▾</span>
-            </button>
-        </div>
-        <div class="mb-acoes-grupo">
-            <button type="button" class="mb-acao alterna" id="mbOutrosToggle"
-                    onclick="toggleOutrosEventos()" aria-expanded="false" aria-controls="mbTimelineOutros">
-                <span>📋 Outros eventos</span>
-                <span class="mb-acao-seta" id="mbOutrosToggleIcon" aria-hidden="true">▾</span>
-            </button>
-            <button type="button" class="mb-acao alterna" id="mbEstatisticasToggle"
-                    onclick="toggleEstatisticasPanel()" aria-expanded="false" aria-controls="painelEstatisticas">
-                <span>📊 Estatísticas</span>
-                <span class="mb-acao-seta" id="mbEstatisticasToggleIcon" aria-hidden="true">▾</span>
-            </button>
-        </div>
-        <div class="mb-acoes-grupo">
-            <button type="button" class="mb-acao" id="mbH2HToggle" onclick="abrirH2H(@Model.Jogo.Id)"
-                    title="Os cinco confrontos mais recentes entre os dois times antes desta partida">⚔️ Últimos confrontos</button>
-            <button type="button" class="mb-acao" id="mbPreJogoToggle" onclick="abrirPreJogo(@Model.Jogo.Id)"
-                    title="Como os dois times chegam a esta partida: campanha, forma, match-up, desfalques e momento dos jogadores">🔍 Pré-jogo</button>
-            <button type="button" class="mb-acao" id="mbPosJogoToggle" onclick="abrirPosJogo(@Model.Jogo.Id)"
-                    title="Resumo depois do jogo: notas, escalação, estatísticas e observações">📝 Pós-jogo</button>
-            <button type="button" class="mb-acao" id="mbJogadasToggle" onclick="Jogadas.abrirModal(@Model.Jogo.Id)"
-                    title="Prancheta tática: desenhe passo a passo as jogadas de cada time e reproduza a animação">🎬 Jogadas</button>
-        </div>
-        <div class="mb-acoes-grupo fim">
-            <button type="button" class="mb-acao" id="mbCompartilharToggle" onclick="abrirCompartilhar(@Model.Jogo.Id)"
-                    title="Gera um link público, somente leitura, para mostrar esta análise a quem não tem conta no sistema">🔗 Compartilhar</button>
-        </div>
+    <div class="mb-meta">
+        @if (!string.IsNullOrWhiteSpace(Model.Jogo.Competicao?.Nome))
+        {
+            <span>@Model.Jogo.Competicao.Nome</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(localJogo))
+        {
+            <span title="@(EstadioJogoHelper.DoMandante(Model.Jogo) ? "Estádio do mandante: o local não veio da fonte" : null)">@localJogo</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Jogo.Arbitro))
+        {
+            <span>Árbitro: @Model.Jogo.Arbitro</span>
+        }
+        <span class="mb-analisado" id="mbAnalisado" hidden="@(!Model.Analisado)">Jogo analisado</span>
     </div>
-
-    <div class="mb-toolbar" id="mbToolbar" style="display:none;">
-        <button type="button" class="mb-btn gol"
-                onclick="abrirModalEvento('gol', 'casa')">
-            ⚽ Gol Mandante
-        </button>
-        <button type="button" class="mb-btn gol"
-                onclick="abrirModalEvento('gol', 'vis')">
-            ⚽ Gol Visitante
-        </button>
-        <button type="button" class="mb-btn cartao-amarelo"
-                onclick="abrirModalEvento('amarelo', 'casa')">
-            🟨 Cartão Casa
-        </button>
-        <button type="button" class="mb-btn cartao-amarelo"
-                onclick="abrirModalEvento('amarelo', 'vis')">
-            🟨 Cartão Visit.
-        </button>
-        <button type="button" class="mb-btn cartao-vermelho"
-                onclick="abrirModalEvento('vermelho', 'casa')">
-            🟥 Vermelho Casa
-        </button>
-        <button type="button" class="mb-btn cartao-vermelho"
-                onclick="abrirModalEvento('vermelho', 'vis')">
-            🟥 Vermelho Visit.
-        </button>
-    </div>
-
-    <div class="mb-timeline" id="mbTimelineOutros" style="display:none;"></div>
-
 </div>
 
-<!-- ── Status de Análise ───────────────────────────────────────────── -->
-@* Esquerda: o status é o próprio controle (o checkbox liga/desliga "analisado").
-   Direita: ferramentas que mexem nos dados importados + selo da origem deles. *@
-<div class="an-status @(Model.Analisado ? "feito" : "")" id="anStatus">
-    <label class="an-status-marca" title="Marcar/desmarcar jogo como analisado">
-        <input type="checkbox"
-               id="chkAnalisado"
-               @(Model.Analisado ? "checked" : "")
-               onchange="toggleAnalisado(this)" />
-        <span class="an-status-check" id="statusIcon" aria-hidden="true"></span>
-        <span class="an-status-texto">
-            <span class="an-status-titulo" id="statusLabel">@(Model.Analisado ? "Jogo analisado" : "Aguardando análise")</span>
-            <span class="an-status-dica">Marque depois de revisar a escalação final e os eventos</span>
-        </span>
-    </label>
-
-    <div class="an-dados">
-
-    @if (!string.IsNullOrWhiteSpace(Model.Jogo.LinkDetalhes))
-    {
-        <form id="formReimportar" asp-action="ReimportarEscalacao" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
-              method="post" style="margin:0;"
-              onsubmit="return confirm('Reimportar dados do jogo?\n\nIsso vai reimportar do zero a escalação (titulares/reservas), gols, cartões e assistências deste jogo, e recarregar a SUA escalação a partir da importação.\n\nSuas observações e notas já digitadas NÃO são alteradas.')">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="an-dados-btn"
-                    title="Apaga e reimporta escalação, gols e cartões deste jogo (não mexe nas suas observações)">
-                🔄 Reimportar dados
-            </button>
-        </form>
-    }
-
-    @* Devolve o jogo à lista de Serviços › Jogos sem estatísticas, que só mostra jogo
-       com algum bloco faltando — sem isso, uma importação ruim que preencheu os dois
-       blocos tira o jogo de lá e não há mais como reimportar da ESPN. *@
-    <form asp-action="LimparEstatisticas" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
-          method="post" style="margin:0;"
-          onsubmit="return confirm('Limpar as estatísticas importadas deste jogo?\n\nApaga as estatísticas de time e as de cada jogador, e o jogo volta a aparecer em Serviços › Jogos sem estatísticas, para você reimportar da ESPN.\n\nSuas notas, observações, escalação, gols e cartões NÃO são alterados.')">
-        @Html.AntiForgeryToken()
-        <button type="submit" class="an-dados-btn perigo"
-                title="Apaga só as estatísticas importadas, para poder reimportar da ESPN (não mexe em notas, observações nem escalação)">
-            🧹 Limpar estatísticas
-        </button>
-    </form>
-
-    @* Primeiro plano B quando a api-football não trouxe a partida: a ESPN costuma ter
-       o XI e as estatísticas de jogos que ela devolve vazios. Só aparece com a
-       competição mapeada em ligas-espn.json (ver AnalisarViewModel.EspnDisponivel) —
-       vem antes da "Última escalação" porque é dado de verdade, não chute. *@
-    @if (Model.EspnDisponivel)
-    {
-        var espnRotulo = Model.EspnSoComplementos ? "📊 Completar pela ESPN" : "🔎 Buscar ESPN";
-
-        var espnTitulo = Model.EspnSoComplementos
-            ? "A escalação já está importada — busca na ESPN as estatísticas e os lances que faltarem"
-            : "A API não trouxe este jogo — busca escalação, estatísticas e lances na ESPN";
-
-        @* Texto do confirm(): sem aspas simples, porque ele entra numa string JS
-           delimitada por aspas simples dentro de um atributo delimitado por aspas
-           duplas — escapar nos dois níveis só convida a erro. O \n vira a
-           sequência de escape do JS, não uma quebra de linha de verdade: quebra real
-           dentro da string invalida o handler inteiro. *@
-        var espnConfirma = Model.EspnSoComplementos
-            ? "Buscar na ESPN as estatísticas e os lances (gols, cartões, substituições) que faltarem neste jogo?\n\nA escalação NÃO é alterada, e nada que já esteja gravado é sobrescrito."
-            : "Buscar este jogo na ESPN?\n\nTraz a escalação dos times que ainda não têm importação (substituindo o chute que está em campo, e a aba Final é remontada) e, se faltarem, as estatísticas e os lances da partida. O time que já veio da API não é tocado.\n\nSuas notas e observações não são alteradas.";
-
-        <form asp-action="BuscarEscalacaoEspn" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
-              method="post" style="margin:0;"
-              onsubmit="return confirm('@Html.Raw(espnConfirma)')">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="an-dados-btn"
-                    title="@espnTitulo">
-                @espnRotulo
-            </button>
-        </form>
-    }
-
-    @* Plano B do "Reimportar" quando a API ainda não tem a escalação do jogo:
-       monta os dois times pela última escalação de cada um (ou pela escalação
-       padrão do time / formação vazia) — tudo editável em campo. *@
-    <form id="formUltimaEscalacao" asp-action="AplicarUltimaEscalacao" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
-          asp-route-faseEscalacao="@faseAtual" method="post" style="margin:0;"
-          onsubmit="return confirm('Carregar a última escalação dos dois times?\n\nUsa a escalação do último jogo de cada time (ou a escalação padrão do time, se ele não tiver jogo anterior).\n\nIsso SUBSTITUI a escalação que você tem nesta aba — os eventos e observações do jogo não são alterados.')">
-        @Html.AntiForgeryToken()
-        <button type="submit" class="an-dados-btn"
-                title="Sem escalação importada? Traz a última escalação de cada time (ou a padrão do time) para você ajustar">
-            👥 Última escalação
-        </button>
-    </form>
-
-
-    @* --- Selo de origem da escalação -------------------------------------
-       A escalação montada pela "última escalação" de cada time fica idêntica na
-       tela à que veio importada. Este selo diz de onde veio a que está em campo,
-       para o analista não descobrir no meio do jogo que estava errada.
-
-       Compacto de propósito: o texto longo ocupava metade da barra de ações em
-       toda partida, inclusive nas que estavam certas. O ícone dá o veredito de
-       relance (logo da fonte = confiável, ✕ vermelho = confira) e o title traz a
-       explicação inteira para quem parar o mouse em cima. *@
-    @{
-        var fonteCasa = Model.FonteEscalacaoCasa;
-        var fonteVis = Model.FonteEscalacaoVisitante;
-        var nomeCasa = Model.Jogo.TimeCasa?.Nome ?? "mandante";
-        var nomeVis = Model.Jogo.TimeVisitante?.Nome ?? "visitante";
-
-        // Um lado sem importação derruba o selo para alerta mesmo que o outro tenha
-        // vindo da API: metade do campo continua sendo chute.
-        var faltaAlgum = fonteCasa == null || fonteVis == null;
-        var seloClasse = !faltaAlgum ? "ok" : (fonteCasa != null || fonteVis != null ? "parcial" : "alerta");
-
-        string RotuloFonte(string? f) => f switch
-        {
-            FonteEscalacao.ApiFootball => "api-football",
-            FonteEscalacao.Espn => "ESPN",
-            FonteEscalacao.Transfermarkt => "Transfermarkt",
-            FonteEscalacao.Fpf => "súmula da FPF",
-            _ => "nenhuma fonte",
-        };
-
-        // Logos das fontes. O arquivo pode não estar em wwwroot/Images/fontes/ (o
-        // Transfermarkt não tem logo, e os outros dois dependem de alguém ter posto
-        // lá), então a existência é conferida aqui e o selo cai no rótulo em texto —
-        // resolver no servidor evita depender de onerror no <img>.
-        string? LogoFonte(string? f)
-        {
-            var arquivo = f switch
-            {
-                FonteEscalacao.ApiFootball => "apisports.png",
-                FonteEscalacao.Espn => "espn.png",
-                _ => null,
-            };
-            if (arquivo == null) return null;
-
-            var caminho = System.IO.Path.Combine(Env.WebRootPath, "Images", "fontes", arquivo);
-            return System.IO.File.Exists(caminho) ? $"/Images/fontes/{arquivo}" : null;
-        }
-
-        var fontesUsadas = new[] { fonteCasa, fonteVis }
-            .Where(f => f != null).Distinct().ToList();
-
-        var seloTitulo = !faltaAlgum
-            ? (fontesUsadas.Count == 1
-                ? $"Escalação importada da {RotuloFonte(fonteCasa)}"
-                : $"Escalação importada: {nomeCasa} da {RotuloFonte(fonteCasa)}, {nomeVis} da {RotuloFonte(fonteVis)}")
-            : (fonteCasa != null || fonteVis != null)
-                ? $"Escalação importada só do {(fonteCasa != null ? nomeCasa : nomeVis)} (da {RotuloFonte(fonteCasa ?? fonteVis)})"
-                : "Escalação NÃO importada de nenhuma fonte";
-
-        var seloSub = !faltaAlgum
-            ? (Model.EscalacaoEditada
-                ? "titulares alterados por você depois da importação"
-                : "titulares e reservas vieram do próprio jogo")
-            : (fonteCasa != null || fonteVis != null)
-                ? $"a do {(fonteCasa != null ? nomeVis : nomeCasa)} veio da última escalação — confira"
-                : "a da tela veio da última escalação de cada time — confira antes de analisar";
-    }
-    <div class="an-selo-esc @seloClasse" title="@seloTitulo — @seloSub">
-        @if (faltaAlgum)
-        {
-            <span class="an-selo-esc-x" aria-hidden="true">✕</span>
-        }
-        @foreach (var f in fontesUsadas)
-        {
-            var logo = LogoFonte(f);
-            if (logo != null)
-            {
-                <img class="an-selo-esc-logo" src="@logo" alt="@RotuloFonte(f)" />
-            }
-            else
-            {
-                <span class="an-selo-esc-fallback">@RotuloFonte(f)</span>
-            }
-        }
-        <span class="visually-hidden">@seloTitulo — @seloSub</span>
-    </div>
-    </div>
-</div>
+@* Escalação e Estatísticas trocam o conteúdo da página; as outras abrem a janela
+   de sempre por cima. *@
+<nav class="an-abas" aria-label="Partes da análise">
+    <button type="button" id="abaEscalacao" class="ativa" aria-pressed="true" onclick="mostrarAbaAnalise('escalacao')">Escalação</button>
+    <button type="button" id="abaEstatisticas" aria-pressed="false" onclick="mostrarAbaAnalise('estatisticas')">Estatísticas</button>
+    <button type="button" aria-haspopup="dialog" onclick="abrirPreJogo(@Model.Jogo.Id)"
+            title="Como os dois times chegam a esta partida: campanha, forma, match-up, desfalques e momento dos jogadores">Pré-jogo</button>
+    <button type="button" aria-haspopup="dialog" onclick="abrirPosJogo(@Model.Jogo.Id)"
+            title="Resumo depois do jogo: notas, escalação, estatísticas e observações">Pós-jogo</button>
+    <button type="button" aria-haspopup="dialog" onclick="abrirH2H(@Model.Jogo.Id)"
+            title="Os cinco confrontos mais recentes entre os dois times antes desta partida">Confrontos</button>
+    <button type="button" aria-haspopup="dialog" onclick="Jogadas.abrirModal(@Model.Jogo.Id)"
+            title="Prancheta tática: desenhe passo a passo as jogadas de cada time e reproduza a animação">Jogadas</button>
+</nav>
 
 <!-- ══ MODAL DE EVENTO ══════════════════════════════════════════════════ -->
 <div id="modal-evento">
     <div class="modal-evento-box">
         <h5 id="mev-titulo">Registrar Evento</h5>
 
-        <div id="mev-tipo-badge-wrap"></div>
+        <div class="mev-escolha" id="mev-tipos" role="group" aria-label="Tipo de evento">
+            <button type="button" data-tipo="gol" onclick="trocarTipoEvento('gol')">Gol</button>
+            <button type="button" data-tipo="amarelo" onclick="trocarTipoEvento('amarelo')">Amarelo</button>
+            <button type="button" data-tipo="vermelho" onclick="trocarTipoEvento('vermelho')">Vermelho</button>
+        </div>
+        <div class="mev-escolha" id="mev-times" role="group" aria-label="Time">
+            <button type="button" data-time="casa" onclick="trocarTimeEvento('casa')">@Model.Jogo.TimeCasa?.Nome</button>
+            <button type="button" data-time="vis" onclick="trocarTimeEvento('vis')">@Model.Jogo.TimeVisitante?.Nome</button>
+        </div>
 
         <div class="mev-row">
             <div class="mev-field">
@@ -737,14 +498,6 @@
             <label>Assistência (opcional)</label>
             <select id="mev-assistencia">
                 <option value="">Nenhuma</option>
-            </select>
-        </div>
-
-        <div class="mev-field" id="mev-tipo-cartao-wrap" style="display:none;">
-            <label>Tipo de Cartão</label>
-            <select id="mev-tipo-cartao">
-                <option value="Amarelo">🟨 Amarelo</option>
-                <option value="Vermelho">🟥 Vermelho</option>
             </select>
         </div>
 
@@ -785,6 +538,311 @@
         !((List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesCasa).Any(e => e.Jogador != null)
         && !((List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesVisitante).Any(e => e.Jogador != null);
 }
+
+@* Tudo da aba Escalação. No celular os blocos daqui de dentro são reordenados
+   pelo CSS (analisar-tela.css): campo, botões, jogador, ferramentas, reservas. *@
+<div id="anEscal" class="an-escal">
+
+    <div class="an-troca-time" role="group" aria-label="Time mostrado">
+        <button type="button" data-lado="casa" aria-pressed="true" onclick="mostrarLado('casa')">@Model.Jogo.TimeCasa?.Nome</button>
+        <button type="button" data-lado="vis" aria-pressed="false" onclick="mostrarLado('vis')">@Model.Jogo.TimeVisitante?.Nome</button>
+    </div>
+
+    <div class="an-ferr">
+        <div class="an-ferr-grupo an-ferr-campo">
+    <ul class="an-fases" id="tabsEscalacao" aria-label="Fase da escalação">
+        <li>
+            <a class="@(faseAtual == "INICIAL" ? "active" : "")" aria-current="@(faseAtual == "INICIAL" ? "page" : null)"
+               id="tabBtnEscalacaoInicial"
+               asp-action="Analisar"
+               asp-route-id="@Model.Jogo.Id"
+               asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
+               asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
+               asp-route-faseEscalacao="INICIAL">
+                Inicial
+            </a>
+        </li>
+        @for (int fi = 0; fi < fasesTaticas.Count; fi++)
+        {
+            var f = fasesTaticas[fi];
+            var fim = fi < fasesTaticas.Count - 1 ? (int?)(fasesTaticas[fi + 1].MinutoInicio - 1) : null;
+            var faixa = fim.HasValue ? $"{f.MinutoInicio}'–{fim}'" : $"{f.MinutoInicio}'→";
+            var rotulo = string.IsNullOrWhiteSpace(f.Nome) ? faixa : $"{f.Nome} ({faixa})";
+            <li>
+                <a class="@(faseAtual == f.Chave ? "active" : "")" aria-current="@(faseAtual == f.Chave ? "page" : null)"
+                   asp-action="Analisar"
+                   asp-route-id="@Model.Jogo.Id"
+                   asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
+                   asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
+                   asp-route-faseEscalacao="@f.Chave"
+                   title="Fase tática (@faixa)">
+                    @rotulo
+                    @if (faseAtual == f.Chave)
+                    {
+                        <span class="an-fase-excluir"
+                              onclick="event.preventDefault(); excluirFaseTatica('@f.Chave');"
+                              title="Excluir esta fase">&times;</span>
+                    }
+                </a>
+            </li>
+        }
+        <li>
+            <a class="@(faseAtual == "FINAL" ? "active" : "")" aria-current="@(faseAtual == "FINAL" ? "page" : null)"
+               id="tabBtnEscalacaoFinal"
+               asp-action="Analisar"
+               asp-route-id="@Model.Jogo.Id"
+               asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
+               asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
+               asp-route-faseEscalacao="FINAL">
+                Final
+            </a>
+        </li>
+    </ul>
+
+            <button type="button" id="btnModoSeta" class="an-btn"
+                    onclick="toggleModoSeta()"
+                    title="Ligue, clique num jogador e depois no ponto do campo para onde ele se movimentou. Clique duplo numa seta para removê-la.">
+                <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M7 4h9v9" /></svg>
+                Setas
+            </button>
+            <button type="button" id="btnMapaCalor" class="an-btn" onclick="abrirMapaCalor()">
+                <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="3" /></svg>
+                Mapa de calor
+            </button>
+
+            @* Só o jeito de ver: nada daqui é salvo na escalação *@
+            <details class="an-menu">
+                <summary class="an-btn">
+                    <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h5" /></svg>
+                    Exibição
+                </summary>
+                <div class="an-menu-painel">
+                    <label class="an-menu-campo" for="campoVisual">
+                        <span>Jogadores</span>
+                        <select id="campoVisual" class="form-select form-select-sm"
+                                onchange="trocarVisualCampo(this.value)">
+                            <option value="numero">Números</option>
+                            <option value="foto">Fotos</option>
+                        </select>
+                    </label>
+                    @* É o MESMO DOM nos dois layouts: trocarLayoutAnalise só reposiciona
+                       campos e bancos; salvar, setas, notas e substituições não mudam. *@
+                    <label class="an-menu-campo" for="layoutAnalise">
+                        <span>Campos</span>
+                        <select id="layoutAnalise" class="form-select form-select-sm"
+                                onchange="trocarLayoutAnalise(this.value)">
+                            <option value="lado">Lado a lado</option>
+                            <option value="unico">Mesmo campo</option>
+                        </select>
+                    </label>
+                    @* Temporada dos números do tooltip de info (ℹ) do jogador. Padrão = a do
+                       jogo; trocar recarrega só esses dados, sem recarregar a escalação. *@
+                    <label class="an-menu-campo" for="tooltipTemporada"
+                           title="De qual temporada vêm os gols, assistências, jogos como titular e as médias por jogo mostrados no ℹ dos jogadores.">
+                        <span>Temporada do ℹ</span>
+                        <select id="tooltipTemporada" class="form-select form-select-sm"
+                                onchange="trocarTemporadaTooltip(this.value)">
+                        @foreach (var t in Model.TemporadasTooltip)
+                        {
+                            <option value="@t" selected="@(t == Model.TemporadaTooltip)">@t@(t == Model.Jogo.Temporada ? " (jogo)" : "")</option>
+                        }
+                        <option value="0" selected="@(Model.TemporadaTooltip == 0)">Todas</option>
+                        </select>
+                    </label>
+                    <span id="tooltipTemporadaStatus" class="an-menu-status"></span>
+                    <div class="an-menu-campo">
+                        <span>Cor da camisa</span>
+                        <span class="an-menu-cores">
+                            <input type="color" class="jog-cor-camisa" data-lado="casa" value="#dc3545"
+                                   aria-label="Cor da camisa do @Model.Jogo.TimeCasa?.Nome" title="@Model.Jogo.TimeCasa?.Nome"
+                                   oninput="anSetCorCamisa('casa', this.value)" />
+                            <input type="color" class="jog-cor-camisa" data-lado="vis" value="#0d6efd"
+                                   aria-label="Cor da camisa do @Model.Jogo.TimeVisitante?.Nome" title="@Model.Jogo.TimeVisitante?.Nome"
+                                   oninput="anSetCorCamisa('vis', this.value)" />
+                            <button type="button" class="an-link" onclick="restaurarCoresCamisa()">Cores originais</button>
+                        </span>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <div class="an-ferr-grupo an-ferr-acoes">
+            <button type="button" class="an-btn principal an-so-celular an-so-vendo" onclick="abrirModalEvento('gol', ladoAtual())">
+                <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                Evento
+            </button>
+            <button type="button" class="an-btn an-so-largo" onclick="abrirCompartilhar(@Model.Jogo.Id)"
+                    title="Gera um link público, somente leitura, para mostrar esta análise a quem não tem conta no sistema">
+                <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12V3M6.5 6 10 2.8 13.5 6M4 10v6.5h12V10" /></svg>
+                Compartilhar
+            </button>
+            <button type="button" class="an-btn contorno an-so-vendo" id="btnEditarEscalacao" onclick="entrarEdicao()">
+                <span class="an-so-largo">Editar escalação</span><span class="an-so-celular">Editar</span>
+            </button>
+            <button type="button" class="an-btn an-so-editando" onclick="cancelarEdicao()">Cancelar</button>
+            <button type="submit" form="formSalvarEscalacao" class="an-btn principal an-so-editando">
+                <span class="an-so-largo">Salvar escalação</span><span class="an-so-celular">Salvar</span>
+            </button>
+
+            <details class="an-menu direita">
+                <summary class="an-btn" aria-label="Mais opções">
+                    <svg class="an-ico cheio" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>
+                    <span class="an-so-largo">Mais</span>
+                </summary>
+                <div class="an-menu-painel">
+                    <label class="an-menu-marca" title="Marque depois de revisar a escalação final e os eventos">
+                        <input type="checkbox"
+                               id="chkAnalisado"
+                               @(Model.Analisado ? "checked" : "")
+                               onchange="toggleAnalisado(this)" />
+                        <span>Jogo analisado</span>
+                    </label>
+                    <button type="button" class="an-menu-item an-so-celular" onclick="abrirCompartilhar(@Model.Jogo.Id)">Compartilhar</button>
+
+                    <div class="an-menu-grupo">
+    @if (!string.IsNullOrWhiteSpace(Model.Jogo.LinkDetalhes))
+    {
+        <form id="formReimportar" asp-action="ReimportarEscalacao" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
+              method="post"
+              onsubmit="return confirm('Reimportar dados do jogo?\n\nIsso vai reimportar do zero a escalação (titulares/reservas), gols, cartões e assistências deste jogo, e recarregar a SUA escalação a partir da importação.\n\nSuas observações e notas já digitadas NÃO são alteradas.')">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="an-menu-item"
+                    title="Apaga e reimporta escalação, gols e cartões deste jogo (não mexe nas suas observações)">
+                Reimportar dados
+            </button>
+        </form>
+    }
+    @* Primeiro plano B quando a api-football não trouxe a partida: a ESPN costuma ter
+       o XI e as estatísticas de jogos que ela devolve vazios. Só aparece com a
+       competição mapeada em ligas-espn.json (ver AnalisarViewModel.EspnDisponivel) —
+       vem antes da "Última escalação" porque é dado de verdade, não chute. *@
+    @if (Model.EspnDisponivel)
+    {
+        var espnRotulo = Model.EspnSoComplementos ? "Completar pela ESPN" : "Buscar na ESPN";
+
+        var espnTitulo = Model.EspnSoComplementos
+            ? "A escalação já está importada — busca na ESPN as estatísticas e os lances que faltarem"
+            : "A API não trouxe este jogo — busca escalação, estatísticas e lances na ESPN";
+
+        @* Texto do confirm(): sem aspas simples, porque ele entra numa string JS
+           delimitada por aspas simples dentro de um atributo delimitado por aspas
+           duplas — escapar nos dois níveis só convida a erro. O \n vira a
+           sequência de escape do JS, não uma quebra de linha de verdade: quebra real
+           dentro da string invalida o handler inteiro. *@
+        var espnConfirma = Model.EspnSoComplementos
+            ? "Buscar na ESPN as estatísticas e os lances (gols, cartões, substituições) que faltarem neste jogo?\n\nA escalação NÃO é alterada, e nada que já esteja gravado é sobrescrito."
+            : "Buscar este jogo na ESPN?\n\nTraz a escalação dos times que ainda não têm importação (substituindo o chute que está em campo, e a aba Final é remontada) e, se faltarem, as estatísticas e os lances da partida. O time que já veio da API não é tocado.\n\nSuas notas e observações não são alteradas.";
+
+        <form asp-action="BuscarEscalacaoEspn" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
+              method="post"
+              onsubmit="return confirm('@Html.Raw(espnConfirma)')">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="an-menu-item"
+                    title="@espnTitulo">
+                @espnRotulo
+            </button>
+        </form>
+    }
+    @* Plano B do "Reimportar" quando a API ainda não tem a escalação do jogo:
+       monta os dois times pela última escalação de cada um (ou pela escalação
+       padrão do time / formação vazia) — tudo editável em campo. *@
+    <form id="formUltimaEscalacao" asp-action="AplicarUltimaEscalacao" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
+          asp-route-faseEscalacao="@faseAtual" method="post"
+          onsubmit="return confirm('Carregar a última escalação dos dois times?\n\nUsa a escalação do último jogo de cada time (ou a escalação padrão do time, se ele não tiver jogo anterior).\n\nIsso SUBSTITUI a escalação que você tem nesta aba — os eventos e observações do jogo não são alterados.')">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="an-menu-item"
+                title="Sem escalação importada? Traz a última escalação de cada time (ou a padrão do time) para você ajustar">
+            Usar a última escalação
+        </button>
+    </form>
+    @* Devolve o jogo à lista de Serviços › Jogos sem estatísticas, que só mostra jogo
+       com algum bloco faltando — sem isso, uma importação ruim que preencheu os dois
+       blocos tira o jogo de lá e não há mais como reimportar da ESPN. *@
+    <form asp-action="LimparEstatisticas" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
+          method="post"
+          onsubmit="return confirm('Limpar as estatísticas importadas deste jogo?\n\nApaga as estatísticas de time e as de cada jogador, e o jogo volta a aparecer em Serviços › Jogos sem estatísticas, para você reimportar da ESPN.\n\nSuas notas, observações, escalação, gols e cartões NÃO são alterados.')">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="an-menu-item perigo"
+                title="Apaga só as estatísticas importadas, para poder reimportar da ESPN (não mexe em notas, observações nem escalação)">
+            Limpar estatísticas
+        </button>
+    </form>
+                    </div>
+
+                    <div class="an-menu-grupo">
+                        <span class="an-menu-titulo">Salvar o que está em campo como fase tática</span>
+                        <div class="an-menu-fase">
+                            <input type="text" id="faseNome" maxlength="60" placeholder="Nome, ex.: pressão alta"
+                                   aria-label="Nome da nova fase tática"
+                                   class="form-control form-control-sm" />
+                            <label title="Minuto em que a fase começa">
+                                <input type="number" id="faseMinuto" min="0" max="130" value="0"
+                                       aria-label="Minuto em que a fase começa"
+                                       class="form-control form-control-sm" />
+                                <span>min</span>
+                            </label>
+                        </div>
+                        <button type="button" class="an-menu-item" onclick="salvarFaseTatica()">Salvar como fase</button>
+                    </div>
+
+                    @* --- Origem da escalação ---------------------------------------------
+                       A escalação montada pela "última escalação" de cada time fica idêntica na
+                       tela à que veio importada. Este texto diz de onde veio a que está em campo;
+                       quando falta algum lado, o mesmo aviso aparece em cima dos campos. *@
+    @{
+        var fonteCasa = Model.FonteEscalacaoCasa;
+        var fonteVis = Model.FonteEscalacaoVisitante;
+        var nomeCasa = Model.Jogo.TimeCasa?.Nome ?? "mandante";
+        var nomeVis = Model.Jogo.TimeVisitante?.Nome ?? "visitante";
+
+        // Um lado sem importação já pede o aviso mesmo que o outro tenha
+        // vindo da API: metade do campo continua sendo chute.
+        var faltaAlgum = fonteCasa == null || fonteVis == null;
+
+        string RotuloFonte(string? f) => f switch
+        {
+            FonteEscalacao.ApiFootball => "api-football",
+            FonteEscalacao.Espn => "ESPN",
+            FonteEscalacao.Transfermarkt => "Transfermarkt",
+            FonteEscalacao.Fpf => "súmula da FPF",
+            _ => f ?? "nenhuma fonte",
+        };
+
+        var fontesUsadas = new[] { fonteCasa, fonteVis }
+            .Where(f => f != null).Distinct().ToList();
+
+        var seloTitulo = !faltaAlgum
+            ? (fontesUsadas.Count == 1
+                ? $"Escalação importada da {RotuloFonte(fonteCasa)}"
+                : $"Escalação importada: {nomeCasa} da {RotuloFonte(fonteCasa)}, {nomeVis} da {RotuloFonte(fonteVis)}")
+            : (fonteCasa != null || fonteVis != null)
+                ? $"Escalação importada só do {(fonteCasa != null ? nomeCasa : nomeVis)} (da {RotuloFonte(fonteCasa ?? fonteVis)})"
+                : "Escalação não importada de nenhuma fonte";
+
+        var seloSub = !faltaAlgum
+            ? (Model.EscalacaoEditada
+                ? "titulares alterados por você depois da importação"
+                : "titulares e reservas vieram do próprio jogo")
+            : (fonteCasa != null || fonteVis != null)
+                ? $"a do {(fonteCasa != null ? nomeVis : nomeCasa)} veio da última escalação, confira"
+                : "a da tela veio da última escalação de cada time, confira antes de analisar";
+    }
+                    <p class="an-menu-nota">@seloTitulo: @seloSub.</p>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <div id="modoSetaHint" class="an-aviso" style="display:none;">
+        Clique no jogador e depois no destino. Duplo clique numa seta a remove; Esc sai do modo setas.
+    </div>
+
+    @if (faltaAlgum && !semNenhumJogadorEmCampo)
+    {
+        <p class="an-aviso alerta">@seloTitulo: @seloSub.</p>
+    }
+
+
 @if (semNenhumJogadorEmCampo)
 {
     <div class="an-vazio">
@@ -801,177 +859,24 @@
         </button>
     </div>
 }
-
-<!-- ══ PRANCHETA: ferramentas, fases e formações ══════════════════════ -->
-@* Uma faixa só, em três grupos: ferramentas que agem no campo, como o campo é
-   exibido (nada disso é salvo na escalação) e, à direita, a criação de uma
-   nova fase tática a partir do que está em campo. *@
-<div class="pr-barra">
-    <div class="pr-grupo">
-        <button type="button" id="btnModoSeta" class="pr-btn"
-                onclick="toggleModoSeta()"
-                title="Ligue, clique num jogador e depois no ponto do campo para onde ele se movimentou. Clique duplo numa seta para removê-la.">
-            ➹ Setas
-        </button>
-        <button type="button" id="btnMapaCalor" class="pr-btn" onclick="abrirMapaCalor()">
-            🔥 Mapa de calor
-        </button>
-    </div>
-
-    <div class="pr-grupo">
-        @* Temporada dos números do tooltip de info (ℹ) do jogador. Padrão = a do jogo;
-           trocar recarrega só os dados do tooltip, sem recarregar a escalação. *@
-        <label class="pr-campo" for="tooltipTemporada"
-               title="De qual temporada vêm os gols, assistências, jogos como titular e as médias por jogo mostrados no tooltip ℹ dos jogadores.">
-            <span>Tooltip</span>
-            <select id="tooltipTemporada" class="form-select form-select-sm"
-                    onchange="trocarTemporadaTooltip(this.value)">
-                @foreach (var t in Model.TemporadasTooltip)
-                {
-                    <option value="@t" selected="@(t == Model.TemporadaTooltip)">@t@(t == Model.Jogo.Temporada ? " (jogo)" : "")</option>
-                }
-                <option value="0" selected="@(Model.TemporadaTooltip == 0)">Todas</option>
-            </select>
-        </label>
-        <span id="tooltipTemporadaStatus" class="pr-status"></span>
-        @* Como os titulares aparecem no campo: número da camisa (padrão) ou foto do
-           jogador com o número em badge. Só visual — a escolha fica no navegador. *@
-        <label class="pr-campo" for="campoVisual"
-               title="Como mostrar os jogadores em campo: o botão com o número da camisa ou a foto do jogador (com o número em badge).">
-            <span>Jogadores</span>
-            <select id="campoVisual" class="form-select form-select-sm"
-                    onchange="trocarVisualCampo(this.value)">
-                <option value="numero">Números</option>
-                <option value="foto">Fotos</option>
-            </select>
-        </label>
-        @* Dois jeitos de montar a análise: cada time no seu campinho vertical (lado a
-           lado, o original) ou os dois frente a frente num campo horizontal só, como
-           em /creators/escalacao. É o MESMO DOM — trocarLayoutAnalise só reposiciona
-           campos, listas e bancos; salvar, setas, notas e substituições não mudam. *@
-        <label class="pr-campo" for="layoutAnalise"
-               title="Como montar os campos: cada time no seu campo (lado a lado) ou os dois times frente a frente no mesmo campo.">
-            <span>Layout</span>
-            <select id="layoutAnalise" class="form-select form-select-sm"
-                    onchange="trocarLayoutAnalise(this.value)">
-                <option value="lado">Lado a lado</option>
-                <option value="unico">Mesmo campo</option>
-            </select>
-        </label>
-    </div>
-
-    <div class="pr-grupo pr-nova-fase">
-        <input type="text" id="faseNome" maxlength="60" placeholder="Nome da fase, ex.: pressão alta"
-               aria-label="Nome da nova fase tática"
-               class="form-control form-control-sm" />
-        <label class="pr-minuto" title="Minuto em que a fase começa">
-            <input type="number" id="faseMinuto" min="0" max="130" value="0"
-                   aria-label="Minuto em que a fase começa"
-                   class="form-control form-control-sm" />
-            <span>min</span>
-        </label>
-        <button type="button" class="pr-btn destaque" onclick="salvarFaseTatica()" title="Salva a escalação atual como uma fase tática no minuto informado">
-            Salvar como fase
-        </button>
-    </div>
-
-    <div id="modoSetaHint" class="pr-dica" style="display:none;">
-        Clique no jogador e depois no destino. Duplo clique numa seta a remove; Esc sai do modo setas.
-    </div>
-</div>
-
-<div class="pr-fases">
-    <ul class="nav nav-tabs" id="tabsEscalacao">
-        <li class="nav-item">
-            <a class="nav-link @(faseAtual == "INICIAL" ? "active" : "")"
-               id="tabBtnEscalacaoInicial"
-               asp-action="Analisar"
-               asp-route-id="@Model.Jogo.Id"
-               asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
-               asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
-               asp-route-faseEscalacao="INICIAL">
-                Escalação Inicial
-            </a>
-        </li>
-        @for (int fi = 0; fi < fasesTaticas.Count; fi++)
-        {
-            var f = fasesTaticas[fi];
-            var fim = fi < fasesTaticas.Count - 1 ? (int?)(fasesTaticas[fi + 1].MinutoInicio - 1) : null;
-            var faixa = fim.HasValue ? $"{f.MinutoInicio}'–{fim}'" : $"{f.MinutoInicio}'→";
-            var rotulo = string.IsNullOrWhiteSpace(f.Nome) ? faixa : $"{f.Nome} ({faixa})";
-            <li class="nav-item">
-                <a class="nav-link @(faseAtual == f.Chave ? "active" : "")"
-                   asp-action="Analisar"
-                   asp-route-id="@Model.Jogo.Id"
-                   asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
-                   asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
-                   asp-route-faseEscalacao="@f.Chave"
-                   title="Fase tática (@faixa)">
-                    @rotulo
-                    @if (faseAtual == f.Chave)
-                    {
-                        <span style="cursor:pointer; margin-left:6px; color:#dc3545;"
-                              onclick="event.preventDefault(); excluirFaseTatica('@f.Chave');"
-                              title="Excluir esta fase">&times;</span>
-                    }
-                </a>
-            </li>
-        }
-        <li class="nav-item">
-            <a class="nav-link @(faseAtual == "FINAL" ? "active" : "")"
-               id="tabBtnEscalacaoFinal"
-               asp-action="Analisar"
-               asp-route-id="@Model.Jogo.Id"
-               asp-route-formacaoCasaId="@Model.FormacaoCasaSelecionada"
-               asp-route-formacaoVisitanteId="@Model.FormacaoVisitanteSelecionada"
-               asp-route-faseEscalacao="FINAL">
-                Escalação Final
-            </a>
-        </li>
-    </ul>
-</div>
-
-@* Formações: cada uma em cima do campo do seu time, com a cor da camisa. São
+@* Formações: o seletor fica no cabeçalho de cada campo (atributo form=). São
    forms GET próprios (trocar recarrega a tela), por isso ficam fora do
    formSalvarEscalacao — form dentro de form não vale. *@
-<div class="pr-formacoes">
-    <form method="get" asp-action="Analisar" asp-controller="Jogos" class="pr-formacao casa">
+<form id="formFormacaoCasa" method="get" asp-action="Analisar" asp-controller="Jogos" hidden>
         <input type="hidden" name="id" value="@Model.Jogo.Id" />
         <input type="hidden" name="formacaoVisitanteId" value="@Model.FormacaoVisitanteSelecionada" />
         <input type="hidden" name="faseEscalacao" value="@faseAtual" />
-        <span class="pr-formacao-cor" aria-hidden="true"></span>
-        <label for="formacaoCasaSel">@Model.Jogo.TimeCasa.Nome</label>
-        @* requestSubmit (e não submit): dispara o listener de submit que serializa
-           as observações — submit() programático pulava a serialização e o post
-           vazio apagava as observações salvas. *@
-        <select id="formacaoCasaSel" name="formacaoCasaId" class="form-select form-select-sm"
-                title="Formação do @Model.Jogo.TimeCasa.Nome" onchange="this.form.requestSubmit()">
-            @foreach (var f in (IEnumerable<SelectListItem>)Model.FormacoesCasa)
-            {
-                <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option>
-            }
-        </select>
-    </form>
-    <form method="get" asp-action="Analisar" asp-controller="Jogos" class="pr-formacao vis">
+</form>
+<form id="formFormacaoVis" method="get" asp-action="Analisar" asp-controller="Jogos" hidden>
         <input type="hidden" name="id" value="@Model.Jogo.Id" />
         <input type="hidden" name="formacaoCasaId" value="@Model.FormacaoCasaSelecionada" />
         <input type="hidden" name="faseEscalacao" value="@faseAtual" />
-        <span class="pr-formacao-cor" aria-hidden="true"></span>
-        <label for="formacaoVisSel">@Model.Jogo.TimeVisitante.Nome</label>
-        <select id="formacaoVisSel" name="formacaoVisitanteId" class="form-select form-select-sm"
-                title="Formação do @Model.Jogo.TimeVisitante.Nome" onchange="this.form.requestSubmit()">
-            @foreach (var f in (IEnumerable<SelectListItem>)Model.FormacoesVisitante)
-            {
-                <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option>
-            }
-        </select>
-    </form>
-</div>
+</form>
 
 <div id="painelEscalacao">
 
 @{
-    // Barra de salvar: numa fase intermediária o LimparEscalacoes apaga a fase
+    // Limpar: numa fase intermediária o LimparEscalacoes apaga a fase
     // inteira (e volta para a Inicial); nas outras, esvazia o campo da aba,
     // importada inclusive. Fica fora dos <form>: o corpo de um tag helper é um
     // escopo próprio e o form do Limpar não enxergaria as variáveis.
@@ -991,9 +896,12 @@
     <input type="hidden" name="formacaoVisitanteId" value="@Model.FormacaoVisitanteSelecionada" />
     <input type="hidden" name="faseEscalacao" value="@faseAtual" />
 
+    <div class="an-corpo">
+    <div class="an-principal">
+
     @* Layout "Mesmo campo": casca vazia. trocarLayoutAnalise (analisar.js) move para
-       cá as listas, os dois campos e os bancos que moram no layout lado a lado
-       logo abaixo, e devolve tudo ao voltar. Continua dentro do form, então os
+       cá os cabeçalhos, os dois campos e os bancos que moram no layout lado a lado
+       logo abaixo, e devolve tudo ao voltar. As listas só vêm no modo transmissão. Continua dentro do form, então os
        hidden das escalações seguem sendo enviados no Salvar. *@
     <div id="anUnico" class="an-unico" hidden>
         <div class="an-unico-lista" data-slot="listaCasa"></div>
@@ -1029,6 +937,11 @@
                         title="Salva a escalação desta aba (a página recarrega e volta direto na transmissão)">💾 Salvar</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary an-so-transmissao" onclick="toggleTelaCheiaAnalise()"
                         title="Tela cheia do navegador (Esc sai dela)">⛶ Tela cheia</button>
+            </div>
+            @* Escudo, técnico e formação de cada time (fora da transmissão) *@
+            <div class="an-unico-cabs">
+                <div data-slot="cabCasa"></div>
+                <div data-slot="cabVis"></div>
             </div>
             <div class="an-unico-cab">
                 <div class="an-unico-time">
@@ -1081,569 +994,370 @@
         </div>
         <div class="an-unico-lista" data-slot="listaVis"></div>
     </div>
-
-    <div class="row" id="anLadoALado">
-
-        <!-- ===== TIME DA CASA ===== -->
-        <div class="col-md-6">
-            <div class="row">
-                <!-- Lista de jogadores -->
-                <div class="col-5 scroll-panel" id="listaPainelCasa">
-                    @{
-                        var treinadorCasa = Model.TreinadorCasa as ControleFutebolWeb.Models.Treinador;
-                    }
+    <div id="anLadoALado" class="an-lado-a-lado">
+        <section class="an-time casa">
+            <div class="an-campo-cab" id="cabCampoCasa">
+                @if (escudoCasa != null)
+                {
+                    <img src="@escudoCasa" alt="" />
+                }
+                <div class="an-campo-time">
+                    <h2>@Model.Jogo.TimeCasa?.Nome</h2>
                     @if (treinadorCasa != null)
                     {
-                        <div class="jog-treinador">
-                            @if (!string.IsNullOrWhiteSpace(treinadorCasa.FotoUrl))
-                            {
-                                <img src="@Url.FotoSrc(treinadorCasa.FotoUrl)"
-                                     alt="@treinadorCasa.Nome"
-                                     class="jog-treinador-foto" />
-                            }
-                            else
-                            {
-                                <span class="jog-treinador-foto vazia" aria-hidden="true">🧑‍💼</span>
-                            }
-                            <div>
-                                <div class="jog-treinador-rot">Treinador</div>
-                                <div class="jog-treinador-nome">@treinadorCasa.Nome</div>
-                            </div>
-                        </div>
+                        <span>Técnico: @treinadorCasa.Nome</span>
                     }
-                    <div class="jog-panel">
-                    <div class="jog-panel-header">
-                        @if (!string.IsNullOrEmpty(Model.Jogo.TimeCasa?.EscudoUrl))
-                        {
-                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Jogo.TimeCasa.EscudoUrl })" alt="" />
-                        }
-                        <span class="jog-nome">@Model.Jogo.TimeCasa?.Nome</span>
-                        <input type="color" class="jog-cor-camisa" data-lado="casa" value="#dc3545"
-                               title="Cor da camisa deste time (clique com o botão direito para voltar à cor original)"
-                               oninput="anSetCorCamisa('casa', this.value)"
-                               oncontextmenu="event.preventDefault(); anResetCorCamisa('casa', this)" />
-                        <button type="button" class="jog-btn-add" onclick="toggleFormNovoJogador('casa')"
-                                title="Cadastrar no elenco um jogador que a API ainda não trouxe">+</button>
-                    </div>
-                    <div class="jog-form-novo" id="formNovoJogadorCasa">
-                        <input type="text" class="jf-num" id="novoJogNumCasa" maxlength="3" inputmode="numeric" placeholder="Nº" />
-                        <input type="text" class="jf-nome" id="novoJogNomeCasa" placeholder="Nome do jogador"
-                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); criarJogadorNoTime('casa'); }" />
-                        <input type="text" class="jf-pos" id="novoJogPosCasa" maxlength="3" placeholder="Pos" title="Posição (opcional): GL, ZG, LD, LE, MC, AT" />
-                        <button type="button" onclick="criarJogadorNoTime('casa')">OK</button>
-                    </div>
-                    <input type="text" id="filtroCasa" class="filtro-jogador" placeholder="🔍 Buscar por nome ou número..." oninput="filtrarLista('listaCasa', this.value)" />
-                    <table class="table table-sm table-striped">
-                        <thead><tr><th></th><th>Nome</th><th>Pos</th></tr></thead>
-                        <tbody id="listaCasa">
-                            @* Expulsos primeiro: fora do campo, cinza e sem draggable *@
-                            @foreach (var jogador in expulsosCasa)
-                            {
-                                <tr class="jogador-row expulso" id="jogador-casa-@jogador.Id"
-                                    title="Expulso (cartão vermelho)">
-                                    <td>
-                                        <div style="position:relative;display:inline-block;">
-                                            <div class="player-circle player-circle-casa" style="width:28px;height:28px;font-size:11px;">
-                                                @(jogador.NumeroCamisa?.ToString() ?? "")
-                                            </div>
-                                            <span class="card-vermelho-badge-mini" title="Expulso (cartão vermelho)"></span>
-                                            <button type="button" class="btn-info-jogador"
-                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
-                                                    onmouseleave="esconderInfoJogador()">
-                                                ℹ
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
-                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
-                                    </td>
-                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
-                                </tr>
-                            }
-                            @foreach (var jogador in ((List<ControleFutebolWeb.Models.Jogador>)Model.JogadoresCasa)
-                                .Where(j => !idsExpulsosCasa.Contains(j.Id)))
-                            {
-                                <tr class="jogador-row"
-                                    id="jogador-casa-@jogador.Id"
-                                    draggable="true"
-                                    data-nome="@jogador.Nome"
-                                    data-numero="@jogador.NumeroCamisa"
-                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'casa')">
-                                    <td>
-                                        @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
-                                        <div style="position:relative;display:inline-block;">
-                                            <div class="player-circle player-circle-casa" style="width:28px;height:28px;font-size:11px;">
-                                                @(jogador.NumeroCamisa?.ToString() ?? "")
-                                            </div>
-                                            <button type="button" class="btn-info-jogador"
-                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
-                                                    onmouseleave="esconderInfoJogador()">
-                                                ℹ
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
-                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
-                                        @if (!faseEhInicial && jogadoresSairamCasa.Contains(jogador.Id))
-                                        {
-                                            <span class="sub-badge-out" title="Jogador saiu">↓</span>
-                                        }
-                                    </td>
-                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                    </div><!-- /.jog-panel -->
                 </div>
-
-                <!-- Campinho casa -->
-                <div class="col-7">
-                    <div id="campoCasa" class="campo theme-dark-zone"
-                         ondrop="dropNoCampo(event, 'campoCasa')"
-                         ondragover="allowDrop(event)">
-                        <div class="campo-linha-meio"></div>
-                        <div class="campo-circulo"></div>
-                        <div class="campo-area-sup"></div>
-                        <div class="campo-area-inf"></div>
-                        <div class="campo-gol-sup"></div>
-                        <div class="campo-gol-inf"></div>
-                        <svg class="setas-svg" data-campo-svg="campoCasa">
-                            <defs>
-                                <marker id="setaHeadCasa" markerWidth="12" markerHeight="10" refX="10" refY="5"
-                                        orient="auto" markerUnits="userSpaceOnUse">
-                                    <path d="M0,0 L12,5 L0,10 z" fill="#facc15" />
-                                </marker>
-                            </defs>
-                        </svg>
-                        @{
-                            var idxCasa = 0;
-                        }
-                        @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesCasa)
-                        {
-                            @* Expulso: a posição inteira some do campo (nem o slot vazio fica —
-                               ninguém entra no lugar dele, o time joga com um a menos) e ele
-                               passa para o topo da lista lateral. Os hidden continuam com o
-                               valor salvo: a escalação no banco não muda por causa do vermelho. *@
-                            bool expulsoCasa = !faseEhInicial && esc.Jogador != null
-                                               && Model.JogadoresComCartaoVermelho.Contains(esc.Jogador.Id);
-                            bool amareloCasa = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
-                            bool capitaoCasa = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
-                            bool craqueCasa = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
-                            if (!expulsoCasa)
-                            {
-                            <div class="posicao-drop"
-                                 data-index="casa_@idxCasa"
-                                 data-posicao="@AbreviarPosicao(esc.Posicao)"
-                                 data-posicao-full="@esc.Posicao"
-                                 data-campo="casa"
-                                 data-escid="@esc.Id"
-                                 data-temjogador="@(esc.Jogador != null ? "1" : "0")"
-                                 draggable="true"
-                                 ondragstart="dragPosicao(event, 'casa_@idxCasa')"
-                                 ondrop="dropEscalacao(event, 'casa_@idxCasa')"
-                                 ondragover="allowDrop(event)"
-                                 style="left:@Coord(esc.PosicaoX)%; top:@Coord(esc.PosicaoY)%;">
-                                @if (esc.Jogador != null)
-                                {
-                                    @* A foto vai sempre no HTML; quem decide entre foto e número
-                                       é a classe .campo-foto no .an-root (seletor "👤 campo"). *@
-                                    <div class="player-circle player-circle-casa @(string.IsNullOrEmpty(esc.Jogador.FotoUrl) ? "" : "tem-foto")">
-                                        @if (!string.IsNullOrEmpty(esc.Jogador.FotoUrl))
-                                        {
-                                            <img class="player-foto" src="@esc.Jogador.FotoUrl" alt="" loading="lazy" />
-                                        }
-                                        <span class="player-num">@(esc.Jogador.NumeroCamisa?.ToString() ?? "")</span>
-                                    </div>
-                                    @if (amareloCasa)
-                                    {
-                                        <span class="card-amarelo-badge" title="Cartão amarelo"></span>
-                                    }
-                                    @if (capitaoCasa)
-                                    {
-                                        <span class="capitao-badge" title="Capitão">C</span>
-                                    }
-                                    @if (craqueCasa)
-                                    {
-                                        <span class="craque-badge" title="@tituloCraque">👑</span>
-                                    }
-                                    @* Fora de .player-name: o overflow:hidden dela cortava a seta em nomes longos *@
-                                    @if (!faseEhInicial && jogadoresEntraramCasa.Contains(esc.Jogador.Id))
-                                    {
-                                        <span class="sub-chip-in" title="@TituloEntrou(esc.Jogador.Id)">↑</span>
-                                    }
-                                    <div class="player-name">@esc.Jogador.Nome</div>
-                                    <button type="button"
-                                            id="btn-avaliar-@esc.Jogador.Id"
-                                            class="btn-avaliar"
-                                            data-nome="@esc.Jogador.Nome"
-                                            onclick="abrirAvaliacao(@esc.Jogador.Id, this.dataset.nome, '@esc.Posicao', event)">
-                                        +
-                                    </button>
-                                    <button type="button" class="btn-info-jogador"
-                                            onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
-                                            onmouseleave="esconderInfoJogador()">
-                                        ℹ
-                                    </button>
-                                }
-                                else
-                                {
-                                    <div class="player-circle player-circle-empty"></div>
-                                }
-                            </div>
-                            }
-                            <input type="hidden" name="escalacaoCasa[@idxCasa].Id" value="@esc.Id" />
-                            <input type="hidden" name="escalacaoCasa[@idxCasa].PosicaoId" value="@esc.Id" />
-                            <input type="hidden" id="escalacaoCasa_@(idxCasa)__JogadorId" name="escalacaoCasa[@idxCasa].JogadorId" value="@esc.JogadorId" />
-                            <input type="hidden" id="escalacaoCasa_@(idxCasa)__PosicaoX" name="escalacaoCasa[@idxCasa].PosicaoX" value="@Coord(esc.PosicaoX)" />
-                            <input type="hidden" id="escalacaoCasa_@(idxCasa)__PosicaoY" name="escalacaoCasa[@idxCasa].PosicaoY" value="@Coord(esc.PosicaoY)" />
-                            idxCasa++;
-                        }
-                    </div>
-
-                    @if (mostrarBancoReservas)
+                <label for="formacaoCasaSel">Formação</label>
+                @* requestSubmit (e não submit): dispara os listeners de submit da página *@
+                <select id="formacaoCasaSel" name="formacaoCasaId" form="formFormacaoCasa" class="form-select form-select-sm"
+                        title="Formação do @Model.Jogo.TimeCasa?.Nome" onchange="this.form.requestSubmit()">
+                    @foreach (var f in (IEnumerable<SelectListItem>)Model.FormacoesCasa)
                     {
-                        <!-- Banco de reservas casa -->
-                        <div id="bancoWrapCasa">
-                        <div class="banco-label mt-2">🪑 Banco de reservas</div>
-                        <div id="bancoCasa" class="banco"
-                             ondrop="dropNoBanco(event, 'casa')"
-                             ondragover="allowDrop(event)">
-                            @{
-                                var idxResCasa = 0;
-                            }
-                            @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.ReservasCasa)
-                            {
-                                bool amareloResCasa = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
-                                bool capitaoResCasa = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
-                                bool craqueResCasa = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
-                                <div class="reserva-card" id="reserva-casa-card-@idxResCasa">
-                                    <span class="rem-btn" onclick="removerReserva('casa', @idxResCasa)">×</span>
-                                    <div class="player-circle player-circle-casa" style="width:28px;height:28px;font-size:11px;">
-                                        @(esc.Jogador?.NumeroCamisa?.ToString() ?? "")
-                                    </div>
-                                    @if (amareloResCasa)
-                                    {
-                                        <span class="card-amarelo-badge-mini" title="Cartão amarelo"></span>
-                                    }
-                                    @if (capitaoResCasa)
-                                    {
-                                        <span class="capitao-badge-mini" title="Capitão">C</span>
-                                    }
-                                    @if (craqueResCasa)
-                                    {
-                                        <span class="craque-badge-mini" title="@tituloCraque">👑</span>
-                                    }
-                                    @if (esc.Jogador != null)
-                                    {
-                                        <button type="button" class="btn-info-jogador"
-                                                onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
-                                                onmouseleave="esconderInfoJogador()">
-                                            ℹ
-                                        </button>
-                                    }
-                                    <div style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;">
-                                        @esc.Jogador?.Nome
-                                    </div>
-                                </div>
-                                <!-- inputs das reservas JÁ SALVAS ficam dentro do form principal -->
-                                <input type="hidden" name="reservasCasa[@idxResCasa].Id" value="@esc.Id" />
-                                <input type="hidden" id="reservaCasa_@(idxResCasa)__JogadorId" name="reservasCasa[@idxResCasa].JogadorId" value="@esc.JogadorId" />
-                                <input type="hidden" id="reservaCasa_@(idxResCasa)__PosicaoX" name="reservasCasa[@idxResCasa].PosicaoX" value="0" />
-                                <input type="hidden" id="reservaCasa_@(idxResCasa)__PosicaoY" name="reservasCasa[@idxResCasa].PosicaoY" value="0" />
-                                idxResCasa++;
-                            }
-                        </div>
-                        </div>
-                        <input type="hidden" id="totalReservasCasa" value="@idxResCasa" />
+                        <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option>
                     }
-                </div>
+                </select>
             </div>
-        </div>
-
-        <!-- ===== TIME VISITANTE ===== -->
-        <div class="col-md-6">
-            @* <h4>
-                <img src="@Model.Jogo.TimeVisitante.EscudoUrl" width="24" />
-                @Model.Jogo.TimeVisitante.Nome
-            </h4> *@
-            <div class="row">
-                <!-- Campinho visitante -->
-                <div class="col-7">
-                    <div id="campoVisitante" class="campo theme-dark-zone"
-                         ondrop="dropNoCampo(event, 'campoVisitante')"
-                         ondragover="allowDrop(event)">
-                        <div class="campo-linha-meio"></div>
-                        <div class="campo-circulo"></div>
-                        <div class="campo-area-sup"></div>
-                        <div class="campo-area-inf"></div>
-                        <div class="campo-gol-sup"></div>
-                        <div class="campo-gol-inf"></div>
-                        <svg class="setas-svg" data-campo-svg="campoVisitante">
-                            <defs>
-                                <marker id="setaHeadVis" markerWidth="12" markerHeight="10" refX="10" refY="5"
-                                        orient="auto" markerUnits="userSpaceOnUse">
-                                    <path d="M0,0 L12,5 L0,10 z" fill="#facc15" />
-                                </marker>
-                            </defs>
-                        </svg>
-                        @{
-                            var idxVis = 0;
-                        }
-                        @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesVisitante)
+            <div id="campoCasa" class="campo theme-dark-zone"
+                 ondrop="dropNoCampo(event, 'campoCasa')"
+                 ondragover="allowDrop(event)">
+                <div class="campo-linha-meio"></div>
+                <div class="campo-circulo"></div>
+                <div class="campo-area-sup"></div>
+                <div class="campo-area-inf"></div>
+                <div class="campo-gol-sup"></div>
+                <div class="campo-gol-inf"></div>
+                <svg class="setas-svg" data-campo-svg="campoCasa">
+                    <defs>
+                        <marker id="setaHeadCasa" markerWidth="12" markerHeight="10" refX="10" refY="5"
+                                orient="auto" markerUnits="userSpaceOnUse">
+                            <path d="M0,0 L12,5 L0,10 z" fill="#facc15" />
+                        </marker>
+                    </defs>
+                </svg>
+                @{
+                    var idxCasa = 0;
+                }
+                @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesCasa)
+                {
+                    @* Expulso: a posição inteira some do campo (nem o slot vazio fica —
+                       ninguém entra no lugar dele, o time joga com um a menos) e ele
+                       passa para o topo da lista lateral. Os hidden continuam com o
+                       valor salvo: a escalação no banco não muda por causa do vermelho. *@
+                    bool expulsoCasa = !faseEhInicial && esc.Jogador != null
+                                       && Model.JogadoresComCartaoVermelho.Contains(esc.Jogador.Id);
+                    bool amareloCasa = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
+                    bool capitaoCasa = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
+                    bool craqueCasa = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
+                    if (!expulsoCasa)
+                    {
+                    <div class="posicao-drop"
+                         data-index="casa_@idxCasa"
+                         data-posicao="@AbreviarPosicao(esc.Posicao)"
+                         data-posicao-full="@esc.Posicao"
+                         data-campo="casa"
+                         data-escid="@esc.Id"
+                         data-temjogador="@(esc.Jogador != null ? "1" : "0")"
+                         draggable="true"
+                         ondragstart="dragPosicao(event, 'casa_@idxCasa')"
+                         ondrop="dropEscalacao(event, 'casa_@idxCasa')"
+                         ondragover="allowDrop(event)"
+                         style="left:@Coord(esc.PosicaoX)%; top:@Coord(esc.PosicaoY)%;">
+                        @if (esc.Jogador != null)
                         {
-                            @* Ver comentário do campo da casa: a posição do expulso some do
-                               campo e ele vai para o topo da lista lateral. *@
-                            bool expulsoVis = !faseEhInicial && esc.Jogador != null
-                                              && Model.JogadoresComCartaoVermelho.Contains(esc.Jogador.Id);
-                            bool amareloVis = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
-                            bool capitaoVis = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
-                            bool craqueVis = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
-                            if (!expulsoVis)
-                            {
-                            <div class="posicao-drop"
-                                 data-index="vis_@idxVis"
-                                 data-posicao="@AbreviarPosicao(esc.Posicao)"
-                                 data-posicao-full="@esc.Posicao"
-                                 data-campo="vis"
-                                 data-escid="@esc.Id"
-                                 data-temjogador="@(esc.Jogador != null ? "1" : "0")"
-                                 draggable="true"
-                                 ondragstart="dragPosicao(event, 'vis_@idxVis')"
-                                 ondrop="dropEscalacao(event, 'vis_@idxVis')"
-                                 ondragover="allowDrop(event)"
-                                 style="left:@Coord(esc.PosicaoX)%; top:@Coord(esc.PosicaoY)%;">
-                                @if (esc.Jogador != null)
+                            @* A foto vai sempre no HTML; quem decide entre foto e número
+                               é a classe .campo-foto no .an-root (seletor "👤 campo"). *@
+                            <div class="player-circle player-circle-casa @(string.IsNullOrEmpty(esc.Jogador.FotoUrl) ? "" : "tem-foto")">
+                                @if (!string.IsNullOrEmpty(esc.Jogador.FotoUrl))
                                 {
-                                    <div class="player-circle player-circle-vis @(string.IsNullOrEmpty(esc.Jogador.FotoUrl) ? "" : "tem-foto")">
-                                        @if (!string.IsNullOrEmpty(esc.Jogador.FotoUrl))
-                                        {
-                                            <img class="player-foto" src="@esc.Jogador.FotoUrl" alt="" loading="lazy" />
-                                        }
-                                        <span class="player-num">@(esc.Jogador.NumeroCamisa?.ToString() ?? "")</span>
-                                    </div>
-                                    @if (amareloVis)
-                                    {
-                                        <span class="card-amarelo-badge" title="Cartão amarelo"></span>
-                                    }
-                                    @if (capitaoVis)
-                                    {
-                                        <span class="capitao-badge" title="Capitão">C</span>
-                                    }
-                                    @if (craqueVis)
-                                    {
-                                        <span class="craque-badge" title="@tituloCraque">👑</span>
-                                    }
-                                    @if (!faseEhInicial && jogadoresEntraramVisitante.Contains(esc.Jogador.Id))
-                                    {
-                                        <span class="sub-chip-in" title="@TituloEntrou(esc.Jogador.Id)">↑</span>
-                                    }
-                                    <div class="player-name">@esc.Jogador.Nome</div>
-                                    <button type="button"
-                                            id="btn-avaliar-@esc.Jogador.Id"
-                                            class="btn-avaliar"
-                                            data-nome="@esc.Jogador.Nome"
-                                            onclick="abrirAvaliacao(@esc.Jogador.Id, this.dataset.nome, '@esc.Posicao', event)">
-                                        +
-                                    </button>
-                                    <button type="button" class="btn-info-jogador"
-                                            onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
-                                            onmouseleave="esconderInfoJogador()">
-                                        ℹ
-                                    </button>
+                                    <img class="player-foto" src="@esc.Jogador.FotoUrl" alt="" loading="lazy" />
                                 }
-                                else
-                                {
-                                    <div class="player-circle player-circle-empty"></div>
-                                }
+                                <span class="player-num">@(esc.Jogador.NumeroCamisa?.ToString() ?? "")</span>
                             </div>
+                            @if (amareloCasa)
+                            {
+                                <span class="card-amarelo-badge" title="Cartão amarelo"></span>
                             }
-                            <input type="hidden" name="escalacaoVisitante[@idxVis].Id" value="@esc.Id" />
-                            <input type="hidden" name="escalacaoVisitante[@idxVis].PosicaoId" value="@esc.Id" />
-                            <input type="hidden" id="escalacaoVisitante_@(idxVis)__JogadorId" name="escalacaoVisitante[@idxVis].JogadorId" value="@esc.JogadorId" />
-                            <input type="hidden" id="escalacaoVisitante_@(idxVis)__PosicaoX" name="escalacaoVisitante[@idxVis].PosicaoX" value="@Coord(esc.PosicaoX)" />
-                            <input type="hidden" id="escalacaoVisitante_@(idxVis)__PosicaoY" name="escalacaoVisitante[@idxVis].PosicaoY" value="@Coord(esc.PosicaoY)" />
-                            idxVis++;
+                            @if (capitaoCasa)
+                            {
+                                <span class="capitao-badge" title="Capitão">C</span>
+                            }
+                            @if (craqueCasa)
+                            {
+                                <span class="craque-badge" title="@tituloCraque">👑</span>
+                            }
+                            @* Fora de .player-name: o overflow:hidden dela cortava a seta em nomes longos *@
+                            @if (!faseEhInicial && jogadoresEntraramCasa.Contains(esc.Jogador.Id))
+                            {
+                                <span class="sub-chip-in" title="@TituloEntrou(esc.Jogador.Id)">↑</span>
+                            }
+                            <div class="player-name">@esc.Jogador.Nome</div>
+                            <button type="button"
+                                    id="btn-avaliar-@esc.Jogador.Id"
+                                    class="btn-avaliar"
+                                    data-nome="@esc.Jogador.Nome"
+                                    onclick="abrirAvaliacao(@esc.Jogador.Id, this.dataset.nome, '@esc.Posicao', event)">
+                                +
+                            </button>
+                            <button type="button" class="btn-info-jogador"
+                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
+                                    onmouseleave="esconderInfoJogador()">
+                                ℹ
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="player-circle player-circle-empty"></div>
                         }
                     </div>
+                    }
+                    <input type="hidden" name="escalacaoCasa[@idxCasa].Id" value="@esc.Id" />
+                    <input type="hidden" name="escalacaoCasa[@idxCasa].PosicaoId" value="@esc.Id" />
+                    <input type="hidden" id="escalacaoCasa_@(idxCasa)__JogadorId" name="escalacaoCasa[@idxCasa].JogadorId" value="@esc.JogadorId" />
+                    <input type="hidden" id="escalacaoCasa_@(idxCasa)__PosicaoX" name="escalacaoCasa[@idxCasa].PosicaoX" value="@Coord(esc.PosicaoX)" />
+                    <input type="hidden" id="escalacaoCasa_@(idxCasa)__PosicaoY" name="escalacaoCasa[@idxCasa].PosicaoY" value="@Coord(esc.PosicaoY)" />
+                    idxCasa++;
+                }
+            </div>
 
-                    @if (mostrarBancoReservas)
+            @if (mostrarBancoReservas)
+            {
+                <!-- Banco de reservas casa -->
+                <div id="bancoWrapCasa">
+                <div class="banco-label">Reservas</div>
+                <div id="bancoCasa" class="banco"
+                     ondrop="dropNoBanco(event, 'casa')"
+                     ondragover="allowDrop(event)">
+                    @{
+                        var idxResCasa = 0;
+                    }
+                    @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.ReservasCasa)
                     {
-                        <!-- Banco de reservas visitante -->
-                        <div id="bancoWrapVis">
-                        <div class="banco-label mt-2">🪑 Banco de reservas</div>
-                        <div id="bancoVisitante" class="banco"
-                             ondrop="dropNoBanco(event, 'vis')"
-                             ondragover="allowDrop(event)">
-                            @{
-                                var idxResVis = 0;
-                            }
-                            @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.ReservasVisitante)
+                        bool amareloResCasa = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
+                        bool capitaoResCasa = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
+                        bool craqueResCasa = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
+                        <div class="reserva-card" id="reserva-casa-card-@idxResCasa" data-jogador-id="@esc.JogadorId">
+                            <button type="button" class="rem-btn" aria-label="Tirar @esc.Jogador?.Nome das reservas" title="Tirar das reservas" onclick="removerReserva('casa', @idxResCasa)">×</button>
+                            <div class="player-circle player-circle-casa">
+                                @(esc.Jogador?.NumeroCamisa?.ToString() ?? "")
+                            </div>
+                            @if (amareloResCasa)
                             {
-                                bool amareloResVis = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
-                                bool capitaoResVis = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
-                                bool craqueResVis = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
-                                <div class="reserva-card" id="reserva-vis-card-@idxResVis">
-                                    <span class="rem-btn" onclick="removerReserva('vis', @idxResVis)">×</span>
-                                    <div class="player-circle player-circle-vis" style="width:28px;height:28px;font-size:11px;">
-                                        @(esc.Jogador?.NumeroCamisa?.ToString() ?? "")
-                                    </div>
-                                    @if (amareloResVis)
-                                    {
-                                        <span class="card-amarelo-badge-mini" title="Cartão amarelo"></span>
-                                    }
-                                    @if (capitaoResVis)
-                                    {
-                                        <span class="capitao-badge-mini" title="Capitão">C</span>
-                                    }
-                                    @if (craqueResVis)
-                                    {
-                                        <span class="craque-badge-mini" title="@tituloCraque">👑</span>
-                                    }
-                                    @if (esc.Jogador != null)
-                                    {
-                                        <button type="button" class="btn-info-jogador"
-                                                onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
-                                                onmouseleave="esconderInfoJogador()">
-                                            ℹ
-                                        </button>
-                                    }
-                                    <div style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;">
-                                        @esc.Jogador?.Nome
-                                    </div>
-                                </div>
-                                <input type="hidden" name="reservasVisitante[@idxResVis].Id" value="@esc.Id" />
-                                <input type="hidden" id="reservaVis_@(idxResVis)__JogadorId" name="reservasVisitante[@idxResVis].JogadorId" value="@esc.JogadorId" />
-                                <input type="hidden" id="reservaVis_@(idxResVis)__PosicaoX" name="reservasVisitante[@idxResVis].PosicaoX" value="0" />
-                                <input type="hidden" id="reservaVis_@(idxResVis)__PosicaoY" name="reservasVisitante[@idxResVis].PosicaoY" value="0" />
-                                idxResVis++;
+                                <span class="card-amarelo-badge-mini" title="Cartão amarelo"></span>
                             }
+                            @if (capitaoResCasa)
+                            {
+                                <span class="capitao-badge-mini" title="Capitão">C</span>
+                            }
+                            @if (craqueResCasa)
+                            {
+                                <span class="craque-badge-mini" title="@tituloCraque">👑</span>
+                            }
+                            @if (esc.Jogador != null)
+                            {
+                                <button type="button" class="btn-info-jogador"
+                                        onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
+                                        onmouseleave="esconderInfoJogador()">
+                                    ℹ
+                                </button>
+                            }
+                            <div class="reserva-nome">
+                                @esc.Jogador?.Nome
+                            </div>
                         </div>
-                        </div>
-                        <input type="hidden" id="totalReservasVis" value="@idxResVis" />
+                        <!-- inputs das reservas JÁ SALVAS ficam dentro do form principal -->
+                        <input type="hidden" name="reservasCasa[@idxResCasa].Id" value="@esc.Id" />
+                        <input type="hidden" id="reservaCasa_@(idxResCasa)__JogadorId" name="reservasCasa[@idxResCasa].JogadorId" value="@esc.JogadorId" />
+                        <input type="hidden" id="reservaCasa_@(idxResCasa)__PosicaoX" name="reservasCasa[@idxResCasa].PosicaoX" value="0" />
+                        <input type="hidden" id="reservaCasa_@(idxResCasa)__PosicaoY" name="reservasCasa[@idxResCasa].PosicaoY" value="0" />
+                        idxResCasa++;
                     }
                 </div>
+                </div>
+                <input type="hidden" id="totalReservasCasa" value="@idxResCasa" />
+            }
+        </section>
 
-                <!-- Lista de jogadores visitante -->
-                <div class="col-5 scroll-panel" id="listaPainelVis">
-                    @{
-                        var treinadorVis = Model.TreinadorVisitante as ControleFutebolWeb.Models.Treinador;
-                    }
+        <section class="an-time vis">
+            <div class="an-campo-cab" id="cabCampoVis">
+                @if (escudoVis != null)
+                {
+                    <img src="@escudoVis" alt="" />
+                }
+                <div class="an-campo-time">
+                    <h2>@Model.Jogo.TimeVisitante?.Nome</h2>
                     @if (treinadorVis != null)
                     {
-                        <div class="jog-treinador">
-                            @if (!string.IsNullOrWhiteSpace(treinadorVis.FotoUrl))
+                        <span>Técnico: @treinadorVis.Nome</span>
+                    }
+                </div>
+                <label for="formacaoVisSel">Formação</label>
+                @* requestSubmit (e não submit): dispara os listeners de submit da página *@
+                <select id="formacaoVisSel" name="formacaoVisitanteId" form="formFormacaoVis" class="form-select form-select-sm"
+                        title="Formação do @Model.Jogo.TimeVisitante?.Nome" onchange="this.form.requestSubmit()">
+                    @foreach (var f in (IEnumerable<SelectListItem>)Model.FormacoesVisitante)
+                    {
+                        <option value="@f.Value" @(f.Selected ? "selected" : "")>@f.Text</option>
+                    }
+                </select>
+            </div>
+            <div id="campoVisitante" class="campo theme-dark-zone"
+                 ondrop="dropNoCampo(event, 'campoVisitante')"
+                 ondragover="allowDrop(event)">
+                <div class="campo-linha-meio"></div>
+                <div class="campo-circulo"></div>
+                <div class="campo-area-sup"></div>
+                <div class="campo-area-inf"></div>
+                <div class="campo-gol-sup"></div>
+                <div class="campo-gol-inf"></div>
+                <svg class="setas-svg" data-campo-svg="campoVisitante">
+                    <defs>
+                        <marker id="setaHeadVis" markerWidth="12" markerHeight="10" refX="10" refY="5"
+                                orient="auto" markerUnits="userSpaceOnUse">
+                            <path d="M0,0 L12,5 L0,10 z" fill="#facc15" />
+                        </marker>
+                    </defs>
+                </svg>
+                @{
+                    var idxVis = 0;
+                }
+                @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.EscalacoesVisitante)
+                {
+                    @* Ver comentário do campo da casa: a posição do expulso some do
+                       campo e ele vai para o topo da lista lateral. *@
+                    bool expulsoVis = !faseEhInicial && esc.Jogador != null
+                                      && Model.JogadoresComCartaoVermelho.Contains(esc.Jogador.Id);
+                    bool amareloVis = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
+                    bool capitaoVis = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
+                    bool craqueVis = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
+                    if (!expulsoVis)
+                    {
+                    <div class="posicao-drop"
+                         data-index="vis_@idxVis"
+                         data-posicao="@AbreviarPosicao(esc.Posicao)"
+                         data-posicao-full="@esc.Posicao"
+                         data-campo="vis"
+                         data-escid="@esc.Id"
+                         data-temjogador="@(esc.Jogador != null ? "1" : "0")"
+                         draggable="true"
+                         ondragstart="dragPosicao(event, 'vis_@idxVis')"
+                         ondrop="dropEscalacao(event, 'vis_@idxVis')"
+                         ondragover="allowDrop(event)"
+                         style="left:@Coord(esc.PosicaoX)%; top:@Coord(esc.PosicaoY)%;">
+                        @if (esc.Jogador != null)
+                        {
+                            <div class="player-circle player-circle-vis @(string.IsNullOrEmpty(esc.Jogador.FotoUrl) ? "" : "tem-foto")">
+                                @if (!string.IsNullOrEmpty(esc.Jogador.FotoUrl))
+                                {
+                                    <img class="player-foto" src="@esc.Jogador.FotoUrl" alt="" loading="lazy" />
+                                }
+                                <span class="player-num">@(esc.Jogador.NumeroCamisa?.ToString() ?? "")</span>
+                            </div>
+                            @if (amareloVis)
                             {
-                                <img src="@Url.FotoSrc(treinadorVis.FotoUrl)"
-                                     alt="@treinadorVis.Nome"
-                                     class="jog-treinador-foto" />
+                                <span class="card-amarelo-badge" title="Cartão amarelo"></span>
                             }
-                            else
+                            @if (capitaoVis)
                             {
-                                <span class="jog-treinador-foto vazia" aria-hidden="true">🧑‍💼</span>
+                                <span class="capitao-badge" title="Capitão">C</span>
                             }
-                            <div>
-                                <div class="jog-treinador-rot">Treinador</div>
-                                <div class="jog-treinador-nome">@treinadorVis.Nome</div>
+                            @if (craqueVis)
+                            {
+                                <span class="craque-badge" title="@tituloCraque">👑</span>
+                            }
+                            @if (!faseEhInicial && jogadoresEntraramVisitante.Contains(esc.Jogador.Id))
+                            {
+                                <span class="sub-chip-in" title="@TituloEntrou(esc.Jogador.Id)">↑</span>
+                            }
+                            <div class="player-name">@esc.Jogador.Nome</div>
+                            <button type="button"
+                                    id="btn-avaliar-@esc.Jogador.Id"
+                                    class="btn-avaliar"
+                                    data-nome="@esc.Jogador.Nome"
+                                    onclick="abrirAvaliacao(@esc.Jogador.Id, this.dataset.nome, '@esc.Posicao', event)">
+                                +
+                            </button>
+                            <button type="button" class="btn-info-jogador"
+                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
+                                    onmouseleave="esconderInfoJogador()">
+                                ℹ
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="player-circle player-circle-empty"></div>
+                        }
+                    </div>
+                    }
+                    <input type="hidden" name="escalacaoVisitante[@idxVis].Id" value="@esc.Id" />
+                    <input type="hidden" name="escalacaoVisitante[@idxVis].PosicaoId" value="@esc.Id" />
+                    <input type="hidden" id="escalacaoVisitante_@(idxVis)__JogadorId" name="escalacaoVisitante[@idxVis].JogadorId" value="@esc.JogadorId" />
+                    <input type="hidden" id="escalacaoVisitante_@(idxVis)__PosicaoX" name="escalacaoVisitante[@idxVis].PosicaoX" value="@Coord(esc.PosicaoX)" />
+                    <input type="hidden" id="escalacaoVisitante_@(idxVis)__PosicaoY" name="escalacaoVisitante[@idxVis].PosicaoY" value="@Coord(esc.PosicaoY)" />
+                    idxVis++;
+                }
+            </div>
+
+            @if (mostrarBancoReservas)
+            {
+                <!-- Banco de reservas visitante -->
+                <div id="bancoWrapVis">
+                <div class="banco-label">Reservas</div>
+                <div id="bancoVisitante" class="banco"
+                     ondrop="dropNoBanco(event, 'vis')"
+                     ondragover="allowDrop(event)">
+                    @{
+                        var idxResVis = 0;
+                    }
+                    @foreach (var esc in (List<ControleFutebolWeb.Models.Escalacao>)Model.ReservasVisitante)
+                    {
+                        bool amareloResVis = esc.Jogador != null && Model.JogadoresComCartaoAmarelo.Contains(esc.Jogador.Id);
+                        bool capitaoResVis = esc.Jogador != null && Model.JogadoresCapitao.Contains(esc.Jogador.Id);
+                        bool craqueResVis = esc.Jogador != null && Model.CraqueJogadorId == esc.Jogador.Id;
+                        <div class="reserva-card" id="reserva-vis-card-@idxResVis" data-jogador-id="@esc.JogadorId">
+                            <button type="button" class="rem-btn" aria-label="Tirar @esc.Jogador?.Nome das reservas" title="Tirar das reservas" onclick="removerReserva('vis', @idxResVis)">×</button>
+                            <div class="player-circle player-circle-vis">
+                                @(esc.Jogador?.NumeroCamisa?.ToString() ?? "")
+                            </div>
+                            @if (amareloResVis)
+                            {
+                                <span class="card-amarelo-badge-mini" title="Cartão amarelo"></span>
+                            }
+                            @if (capitaoResVis)
+                            {
+                                <span class="capitao-badge-mini" title="Capitão">C</span>
+                            }
+                            @if (craqueResVis)
+                            {
+                                <span class="craque-badge-mini" title="@tituloCraque">👑</span>
+                            }
+                            @if (esc.Jogador != null)
+                            {
+                                <button type="button" class="btn-info-jogador"
+                                        onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@esc.Jogador.Id])"
+                                        onmouseleave="esconderInfoJogador()">
+                                    ℹ
+                                </button>
+                            }
+                            <div class="reserva-nome">
+                                @esc.Jogador?.Nome
                             </div>
                         </div>
+                        <input type="hidden" name="reservasVisitante[@idxResVis].Id" value="@esc.Id" />
+                        <input type="hidden" id="reservaVis_@(idxResVis)__JogadorId" name="reservasVisitante[@idxResVis].JogadorId" value="@esc.JogadorId" />
+                        <input type="hidden" id="reservaVis_@(idxResVis)__PosicaoX" name="reservasVisitante[@idxResVis].PosicaoX" value="0" />
+                        <input type="hidden" id="reservaVis_@(idxResVis)__PosicaoY" name="reservasVisitante[@idxResVis].PosicaoY" value="0" />
+                        idxResVis++;
                     }
-                    <div class="jog-panel">
-                    <div class="jog-panel-header">
-                        @if (!string.IsNullOrEmpty(Model.Jogo.TimeVisitante?.EscudoUrl))
-                        {
-                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Jogo.TimeVisitante.EscudoUrl })" alt="" />
-                        }
-                        <span class="jog-nome">@Model.Jogo.TimeVisitante?.Nome</span>
-                        <input type="color" class="jog-cor-camisa" data-lado="vis" value="#0d6efd"
-                               title="Cor da camisa deste time (clique com o botão direito para voltar à cor original)"
-                               oninput="anSetCorCamisa('vis', this.value)"
-                               oncontextmenu="event.preventDefault(); anResetCorCamisa('vis', this)" />
-                        <button type="button" class="jog-btn-add" onclick="toggleFormNovoJogador('vis')"
-                                title="Cadastrar no elenco um jogador que a API ainda não trouxe">+</button>
-                    </div>
-                    <div class="jog-form-novo" id="formNovoJogadorVis">
-                        <input type="text" class="jf-num" id="novoJogNumVis" maxlength="3" inputmode="numeric" placeholder="Nº" />
-                        <input type="text" class="jf-nome" id="novoJogNomeVis" placeholder="Nome do jogador"
-                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); criarJogadorNoTime('vis'); }" />
-                        <input type="text" class="jf-pos" id="novoJogPosVis" maxlength="3" placeholder="Pos" title="Posição (opcional): GL, ZG, LD, LE, MC, AT" />
-                        <button type="button" onclick="criarJogadorNoTime('vis')">OK</button>
-                    </div>
-                    <input type="text" id="filtroVis" class="filtro-jogador" placeholder="🔍 Buscar por nome ou número..." oninput="filtrarLista('listaVisitante', this.value)" />
-                    <table class="table table-sm table-striped">
-                        <thead><tr><th></th><th>Nome</th><th>Pos</th></tr></thead>
-                        <tbody id="listaVisitante">
-                            @* Expulsos primeiro: fora do campo, cinza e sem draggable *@
-                            @foreach (var jogador in expulsosVisitante)
-                            {
-                                <tr class="jogador-row expulso" id="jogador-vis-@jogador.Id"
-                                    title="Expulso (cartão vermelho)">
-                                    <td>
-                                        <div style="position:relative;display:inline-block;">
-                                            <div class="player-circle player-circle-vis" style="width:28px;height:28px;font-size:11px;">
-                                                @(jogador.NumeroCamisa?.ToString() ?? "")
-                                            </div>
-                                            <span class="card-vermelho-badge-mini" title="Expulso (cartão vermelho)"></span>
-                                            <button type="button" class="btn-info-jogador"
-                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
-                                                    onmouseleave="esconderInfoJogador()">
-                                                ℹ
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
-                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
-                                    </td>
-                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
-                                </tr>
-                            }
-                            @foreach (var jogador in ((List<ControleFutebolWeb.Models.Jogador>)Model.JogadoresVisitante)
-                                .Where(j => !idsExpulsosVisitante.Contains(j.Id)))
-                            {
-                                <tr class="jogador-row"
-                                    id="jogador-vis-@jogador.Id"
-                                    draggable="true"
-                                    data-nome="@jogador.Nome"
-                                    data-numero="@jogador.NumeroCamisa"
-                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'vis')">
-                                    <td>
-                                        @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
-                                        <div style="position:relative;display:inline-block;">
-                                            <div class="player-circle player-circle-vis" style="width:28px;height:28px;font-size:11px;">
-                                                @(jogador.NumeroCamisa?.ToString() ?? "")
-                                            </div>
-                                            <button type="button" class="btn-info-jogador"
-                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
-                                                    onmouseleave="esconderInfoJogador()">
-                                                ℹ
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
-                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
-                                        @if (!faseEhInicial && jogadoresSairamVisitante.Contains(jogador.Id))
-                                        {
-                                            <span class="sub-badge-out" title="Jogador saiu">↓</span>
-                                        }
-                                    </td>
-                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                    </div><!-- /.jog-panel -->
                 </div>
-            </div>
-        </div>
-
+                </div>
+                <input type="hidden" id="totalReservasVis" value="@idxResVis" />
+            }
+        </section>
     </div>
 
     <div class="obs-box" id="obsBox">
-        <div class="obs-title">Observações do jogo (mandante, visitante, competição, jogador, marcos históricos…)</div>
+        <h2 class="obs-title">Observações do jogo</h2>
         <div id="obsTagList">
             @foreach (var o in Model.ObservacoesTag)
             {
@@ -1668,38 +1382,219 @@
                 </div>
             }
         </div>
-        <div class="obs-actions" style="flex-wrap:wrap;">
-            <select id="obsTagTipo" class="form-select form-select-sm" style="width:auto;" onchange="atualizarSeletorJogadorObs()">
+        <textarea id="obsTagTexto" class="form-control obs-tag-input" rows="2" aria-label="Texto da observação"
+                  oninput="autoResizeObsTagTexto(this)"
+                  placeholder="Escreva uma observação. Use @@ para mencionar um jogador"></textarea>
+        <div class="obs-linha">
+            <select id="obsTagTipo" aria-label="Sobre o que é a observação" class="form-select form-select-sm" onchange="atualizarSeletorJogadorObs()">
                 <option value="MANDANTE">Mandante (@Model.Jogo.TimeCasa.Nome)</option>
                 <option value="VISITANTE">Visitante (@Model.Jogo.TimeVisitante.Nome)</option>
                 <option value="COMPETICAO">Competição</option>
                 <option value="JOGADOR">Jogador</option>
                 <option value="MARCO">Marco histórico</option>
             </select>
-            <select id="obsTagJogador" class="form-select form-select-sm" style="width:auto; display:none;">
+            <select id="obsTagJogador" aria-label="Jogador da observação" class="form-select form-select-sm" style="display:none;">
                 <option value="">Selecione o jogador…</option>
                 @foreach (var j in Model.JogadoresEscalados)
                 {
                     <option value="@j.Id">@j.NomeExibicao</option>
                 }
             </select>
-            <textarea id="obsTagTexto" class="form-control form-control-sm obs-tag-input" rows="1"
-                      oninput="autoResizeObsTagTexto(this)"
-                      placeholder="Ex.: primeiro gol do jogador em mata-mata da competição / jogo mil do clube / título histórico após 41 anos… (use @@ para mencionar um jogador)"></textarea>
-            <button type="button" class="obs-btn" onclick="adicionarObservacaoTag()">+ Adicionar observação</button>
+            <button type="button" class="an-btn" onclick="adicionarObservacaoTag()">Adicionar observação</button>
         </div>
     </div>
 
-    @* Fica grudada no pé da janela enquanto a prancheta está na tela: dá pra
-       salvar sem rolar até o fim depois de mexer no campo. O Limpar pertence ao
-       form de baixo (atributo form=), só mora aqui para ficar junto do Salvar. *@
-    <div class="pr-salvar">
-        <span class="pr-salvar-aba">@rotuloAba</span>
-        <button type="submit" form="formLimparEscalacao" class="pr-salvar-limpar">
-            @(faseIntermediaria ? "Excluir fase" : "Limpar escalação")
-        </button>
-        <button type="submit" class="pr-salvar-ok">Salvar escalação</button>
-    </div>
+    </div><!-- /.an-principal -->
+
+    <aside class="an-lateral" aria-label="Jogador, elenco e eventos">
+        @* Preenchido ao clicar num jogador do campo ou das reservas (analisar-tela.js) *@
+        <div id="anCartao" class="an-cartao an-so-vendo vazio">
+            <p>Clique num jogador para ver os lances dele, avaliar, substituir ou registrar um evento.</p>
+        </div>
+
+        <div class="an-elenco an-so-editando">
+            <div class="an-elenco-times" role="group" aria-label="Elenco mostrado">
+                <button type="button" data-lado="casa" aria-pressed="true" onclick="mostrarLado('casa')">@Model.Jogo.TimeCasa?.Nome</button>
+                <button type="button" data-lado="vis" aria-pressed="false" onclick="mostrarLado('vis')">@Model.Jogo.TimeVisitante?.Nome</button>
+            </div>
+            <div class="scroll-panel" id="listaPainelCasa">
+                    <div class="jog-panel">
+                    <div class="jog-panel-header">
+                        <span class="jog-nome">Fora do jogo: @Model.Jogo.TimeCasa?.Nome</span>
+                        <button type="button" class="jog-btn-add" onclick="toggleFormNovoJogador('casa')"
+                                title="Cadastrar no elenco um jogador que a API ainda não trouxe" aria-label="Cadastrar jogador no elenco">+</button>
+                    </div>
+                    <div class="jog-form-novo" id="formNovoJogadorCasa">
+                        <input type="text" class="jf-num" id="novoJogNumCasa" maxlength="3" inputmode="numeric" placeholder="Nº" />
+                        <input type="text" class="jf-nome" id="novoJogNomeCasa" placeholder="Nome do jogador"
+                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); criarJogadorNoTime('casa'); }" />
+                        <input type="text" class="jf-pos" id="novoJogPosCasa" maxlength="3" placeholder="Pos" title="Posição (opcional): GL, ZG, LD, LE, MC, AT" />
+                        <button type="button" onclick="criarJogadorNoTime('casa')">OK</button>
+                    </div>
+                    <input type="text" id="filtroCasa" class="filtro-jogador" placeholder="Nome ou número" oninput="filtrarLista('listaCasa', this.value)" />
+                    <table class="an-elenco-tabela">
+                        <thead><tr><th></th><th>Nome</th><th>Pos</th></tr></thead>
+                        <tbody id="listaCasa">
+                            @* Expulsos primeiro: fora do campo, cinza e sem draggable *@
+                            @foreach (var jogador in expulsosCasa)
+                            {
+                                <tr class="jogador-row expulso" id="jogador-casa-@jogador.Id"
+                                    title="Expulso (cartão vermelho)">
+                                    <td>
+                                        <div style="position:relative;display:inline-block;">
+                                            <div class="player-circle player-circle-casa">
+                                                @(jogador.NumeroCamisa?.ToString() ?? "")
+                                            </div>
+                                            <span class="card-vermelho-badge-mini" title="Expulso (cartão vermelho)"></span>
+                                            <button type="button" class="btn-info-jogador"
+                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
+                                                    onmouseleave="esconderInfoJogador()">
+                                                ℹ
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
+                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
+                                    </td>
+                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
+                                </tr>
+                            }
+                            @foreach (var jogador in ((List<ControleFutebolWeb.Models.Jogador>)Model.JogadoresCasa)
+                                .Where(j => !idsExpulsosCasa.Contains(j.Id) && !EhOTecnico(j, treinadorCasa)))
+                            {
+                                <tr class="jogador-row"
+                                    id="jogador-casa-@jogador.Id"
+                                    draggable="true"
+                                    data-nome="@jogador.Nome"
+                                    data-numero="@jogador.NumeroCamisa"
+                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'casa')">
+                                    <td>
+                                        @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
+                                        <div style="position:relative;display:inline-block;">
+                                            <div class="player-circle player-circle-casa">
+                                                @(jogador.NumeroCamisa?.ToString() ?? "")
+                                            </div>
+                                            <button type="button" class="btn-info-jogador"
+                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
+                                                    onmouseleave="esconderInfoJogador()">
+                                                ℹ
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
+                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
+                                        @if (!faseEhInicial && jogadoresSairamCasa.Contains(jogador.Id))
+                                        {
+                                            <span class="sub-badge-out" title="Jogador saiu">↓</span>
+                                        }
+                                    </td>
+                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    </div><!-- /.jog-panel -->
+            </div>
+            <div class="scroll-panel" id="listaPainelVis">
+                    <div class="jog-panel">
+                    <div class="jog-panel-header">
+                        <span class="jog-nome">Fora do jogo: @Model.Jogo.TimeVisitante?.Nome</span>
+                        <button type="button" class="jog-btn-add" onclick="toggleFormNovoJogador('vis')"
+                                title="Cadastrar no elenco um jogador que a API ainda não trouxe" aria-label="Cadastrar jogador no elenco">+</button>
+                    </div>
+                    <div class="jog-form-novo" id="formNovoJogadorVis">
+                        <input type="text" class="jf-num" id="novoJogNumVis" maxlength="3" inputmode="numeric" placeholder="Nº" />
+                        <input type="text" class="jf-nome" id="novoJogNomeVis" placeholder="Nome do jogador"
+                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); criarJogadorNoTime('vis'); }" />
+                        <input type="text" class="jf-pos" id="novoJogPosVis" maxlength="3" placeholder="Pos" title="Posição (opcional): GL, ZG, LD, LE, MC, AT" />
+                        <button type="button" onclick="criarJogadorNoTime('vis')">OK</button>
+                    </div>
+                    <input type="text" id="filtroVis" class="filtro-jogador" placeholder="Nome ou número" oninput="filtrarLista('listaVisitante', this.value)" />
+                    <table class="an-elenco-tabela">
+                        <thead><tr><th></th><th>Nome</th><th>Pos</th></tr></thead>
+                        <tbody id="listaVisitante">
+                            @* Expulsos primeiro: fora do campo, cinza e sem draggable *@
+                            @foreach (var jogador in expulsosVisitante)
+                            {
+                                <tr class="jogador-row expulso" id="jogador-vis-@jogador.Id"
+                                    title="Expulso (cartão vermelho)">
+                                    <td>
+                                        <div style="position:relative;display:inline-block;">
+                                            <div class="player-circle player-circle-vis">
+                                                @(jogador.NumeroCamisa?.ToString() ?? "")
+                                            </div>
+                                            <span class="card-vermelho-badge-mini" title="Expulso (cartão vermelho)"></span>
+                                            <button type="button" class="btn-info-jogador"
+                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
+                                                    onmouseleave="esconderInfoJogador()">
+                                                ℹ
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
+                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
+                                    </td>
+                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
+                                </tr>
+                            }
+                            @foreach (var jogador in ((List<ControleFutebolWeb.Models.Jogador>)Model.JogadoresVisitante)
+                                .Where(j => !idsExpulsosVisitante.Contains(j.Id) && !EhOTecnico(j, treinadorVis)))
+                            {
+                                <tr class="jogador-row"
+                                    id="jogador-vis-@jogador.Id"
+                                    draggable="true"
+                                    data-nome="@jogador.Nome"
+                                    data-numero="@jogador.NumeroCamisa"
+                                    ondragstart="dragJogador(event, @jogador.Id, this.dataset.nome, this.dataset.numero, '', 'vis')">
+                                    <td>
+                                        @* position:relative ancora o ℹ no círculo (o <td> não serve de âncora) *@
+                                        <div style="position:relative;display:inline-block;">
+                                            <div class="player-circle player-circle-vis">
+                                                @(jogador.NumeroCamisa?.ToString() ?? "")
+                                            </div>
+                                            <button type="button" class="btn-info-jogador"
+                                                    onmouseenter="mostrarInfoJogador(this, DADOS_JOGADORES[@jogador.Id])"
+                                                    onmouseleave="esconderInfoJogador()">
+                                                ℹ
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <a class="jog-nome-link" draggable="false" title="Ver perfil de @jogador.Nome"
+                                           asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@jogador.Id">@jogador.Nome</a>
+                                        @if (!faseEhInicial && jogadoresSairamVisitante.Contains(jogador.Id))
+                                        {
+                                            <span class="sub-badge-out" title="Jogador saiu">↓</span>
+                                        }
+                                    </td>
+                                    <td>@AbreviarPosicao(jogador.Posicao)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    </div><!-- /.jog-panel -->
+            </div>
+            <p class="an-elenco-dica">Arraste para o campo ou para as reservas. Sem arrastar: clique na posição do campo e depois em quem entra.</p>
+            @* O Limpar pertence ao form de baixo (atributo form=) *@
+            <button type="submit" form="formLimparEscalacao" class="an-link perigo">@(faseIntermediaria ? "Excluir fase" : "Limpar escalação")</button>
+        </div>
+
+        <section class="an-eventos">
+            <h2>Eventos</h2>
+            <ol id="anEventos"></ol>
+            <p class="an-eventos-vazio" id="anEventosVazio">Nenhum evento registrado.</p>
+            <button type="button" class="an-btn principal an-so-largo" onclick="abrirModalEvento('gol', ladoAtual())">
+                <svg class="an-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                Adicionar evento
+            </button>
+            <!-- Disputa de pênaltis (preenchida via JS quando houver) -->
+            <div class="mb-penaltis" id="mbPenaltis" style="display:none;"></div>
+        </section>
+    </aside>
+    </div><!-- /.an-corpo -->
 </form>
 
 <form id="formLimparEscalacao" asp-action="LimparEscalacoes" asp-route-id="@Model.Jogo.Id" asp-route-faseEscalacao="@faseAtual" method="post"
@@ -1709,6 +1604,7 @@
 
 </div>
 <!-- fim #painelEscalacao -->
+</div><!-- /#anEscal -->
 
 <div id="painelEstatisticas" style="display:none;">
     @* Comparativo da partida. As cores são as das camisas (--cor-camisa-*), as
@@ -2039,6 +1935,8 @@
     <script src="~/js/abertura-jogo.js" asp-append-version="true"></script>
     <script src="~/js/gravacao-abertura.js" asp-append-version="true"></script>
     <script src="~/js/analisar.js" asp-append-version="true"></script>
+    @* Depois de analisar.js: seleção de jogador, modo de edição, abas e menus *@
+    <script src="~/js/analisar-tela.js" asp-append-version="true"></script>
 }
 
 
