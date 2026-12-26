@@ -1,0 +1,120 @@
+@{
+    ViewData["Title"] = "Editor de lance";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/editor-lance.css" asp-append-version="true" />
+}
+
+<div class="el-wrap" id="el-wrap">
+    <div class="el-topo">
+        <h1 class="el-titulo">Editor de lance</h1>
+        <span class="badge text-bg-warning">protótipo</span>
+        <span class="el-arquivo" id="el-arquivo-nome"></span>
+        <span class="el-espaco"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="el-desfazer" disabled>Desfazer</button>
+        <label class="btn btn-sm btn-outline-primary mb-0" for="el-arquivo">Abrir vídeo</label>
+        <input type="file" id="el-arquivo" accept="video/*" class="visually-hidden" />
+    </div>
+
+    <div class="el-grade">
+        <section class="el-coluna-video" aria-label="Vídeo">
+            <div class="el-palco" id="el-palco">
+                <video id="el-video" playsinline preload="auto"></video>
+                <canvas id="el-canvas"></canvas>
+                <label class="el-vazio" id="el-vazio" for="el-arquivo">
+                    <strong>Abra o vídeo do lance</strong>
+                    <span>Clique aqui ou arraste o arquivo. Ele fica no seu computador, nada é enviado ao site.</span>
+                </label>
+            </div>
+
+            <div class="el-controles" id="el-controles" inert>
+                <button type="button" class="btn btn-sm btn-primary" id="el-play">Tocar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-passo="-1" title="Quadro anterior (←)">−1 quadro</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-passo="1" title="Próximo quadro (→)">+1 quadro</button>
+                <span class="el-tempo"><span id="el-tempo">0:00,00</span> / <span id="el-duracao">0:00,00</span></span>
+                <span class="el-espaco"></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="el-inicio">Início aqui</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="el-fim">Fim aqui</button>
+                <button type="button" class="btn btn-sm btn-success" id="el-previa">Assistir resultado</button>
+            </div>
+
+            <div class="el-barras" id="el-barras" inert>
+                <div class="el-barra-rotulo">Vídeo inteiro</div>
+                <div class="el-barra" id="el-barra-tudo"><div class="el-trecho"></div><div class="el-agulha"></div></div>
+                <div class="el-barra-rotulo">Trecho <span id="el-trecho-txt"></span></div>
+                <div class="el-barra el-barra-clipe" id="el-barra-clipe"><div class="el-marcos"></div><div class="el-agulha"></div></div>
+            </div>
+        </section>
+
+        <aside class="el-painel" id="el-painel" inert>
+            <section>
+                <h2>Desenhar</h2>
+                <div class="el-ferramentas" role="group" aria-label="Ferramentas">
+                    <button type="button" data-ferramenta="mover" aria-pressed="true">Mover</button>
+                    <button type="button" data-ferramenta="coluna">Coluna de luz</button>
+                    <button type="button" data-ferramenta="anel">Anel no pé</button>
+                    <button type="button" data-ferramenta="nome">Nome</button>
+                    <button type="button" data-ferramenta="seta">Seta</button>
+                    <button type="button" data-ferramenta="linha">Linha</button>
+                    <button type="button" data-ferramenta="elipse">Elipse</button>
+                    <button type="button" data-ferramenta="area">Área</button>
+                </div>
+                <p class="el-dica" id="el-dica"></p>
+            </section>
+
+            <section id="el-props" hidden>
+                <h2 id="el-props-titulo">Marcação</h2>
+                <label class="el-linha" id="el-p-texto-linha">Texto
+                    <input type="text" id="el-p-texto" class="form-control form-control-sm" maxlength="40" />
+                </label>
+                <div class="el-linha">Cor
+                    <span class="el-cores" id="el-cores" role="group" aria-label="Cor"></span>
+                </div>
+                <label class="el-linha" id="el-p-larg-linha">Largura
+                    <input type="range" id="el-p-larg" class="form-range" />
+                </label>
+                <label class="el-check" id="el-p-trac-linha"><input type="checkbox" id="el-p-trac" /> Tracejada</label>
+                <label class="el-check" id="el-p-aberta-linha"><input type="checkbox" id="el-p-aberta" /> Só a linha, sem fechar a área</label>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="el-apagar">Apagar marcação</button>
+            </section>
+
+            <section>
+                <h2>Congelamentos</h2>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="el-congelar">Congelar neste quadro</button>
+                <ul class="el-paradas" id="el-paradas"></ul>
+            </section>
+
+            <section>
+                <h2>Exportar</h2>
+                <label class="el-linha">Formato
+                    <select id="el-formato" class="form-select form-select-sm">
+                        <option value="h">Horizontal 16:9 (YouTube, X)</option>
+                        <option value="v">Vertical 9:16, tela cheia</option>
+                        <option value="vi">Vertical 9:16, quadro inteiro</option>
+                    </select>
+                </label>
+                <label class="el-linha" id="el-pos-linha" hidden>Parte que aparece
+                    <input type="range" id="el-pos" class="form-range" min="0" max="1" step="0.01" value="0.5" />
+                </label>
+                <label class="el-check"><input type="checkbox" id="el-som" checked /> Manter o som do vídeo</label>
+                <button type="button" class="btn btn-primary w-100" id="el-exportar">Baixar MP4</button>
+                <p class="el-dica">Imagem de transmissão tem dono. Antes de publicar, confira se você pode usar o lance: a rede pode derrubar o post.</p>
+            </section>
+        </aside>
+    </div>
+
+    <div class="el-aviso" id="el-aviso" role="status" aria-live="polite" hidden></div>
+
+    <dialog class="el-progresso" id="el-progresso" aria-labelledby="el-progresso-txt">
+        <p id="el-progresso-txt">Gerando o vídeo…</p>
+        <progress id="el-progresso-barra" max="1" value="0"></progress>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="el-cancelar">Cancelar</button>
+    </dialog>
+</div>
+
+@section Scripts {
+    <script src="~/js/editor-lance-desenho.js" asp-append-version="true"></script>
+    <script src="~/js/editor-lance-exportar.js" asp-append-version="true"></script>
+    <script src="~/js/editor-lance.js" asp-append-version="true"></script>
+}

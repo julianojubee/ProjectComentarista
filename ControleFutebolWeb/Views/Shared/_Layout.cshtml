@@ -109,7 +109,7 @@
                         var _naHoje = _em("Jogos") && _acao.Equals("Hoje", StringComparison.OrdinalIgnoreCase);
                         var _naCompeticao = _em("Competicoes", "ChampionsLeague", "Libertadores", "SulAmericana", "CopaBrasil", "CopaDoMundo", "TabelaBrasileirao", "Tabela", "Nba");
                         var _noCadastro = !_naHoje && _em("Times", "Jogadores", "Treinadores", "Jogos", "Formacoes", "CriteriosNota");
-                        var _naFerramenta = _em("Simulador", "Transferencias", "Contratos", "Infos", "FutebolPeloMundo", "MarcacaoVideo");
+                        var _naFerramenta = _em("Simulador", "Transferencias", "Contratos", "Infos", "FutebolPeloMundo", "MarcacaoVideo", "EditorLance");
                         var _noAdmin = _em("Servicos", "TransfermarktLogs");
                     }
                     @* Só texto no nível de cima, e só o que se usa todo dia: o resto mora
@@ -217,6 +217,9 @@
                                 {
                                 <a class="dropdown-item" asp-controller="MarcacaoVideo" asp-action="Index">
                                     <span class="gold-ico">🎬</span> Marcação por vídeo
+                                </a>
+                                <a class="dropdown-item" asp-controller="EditorLance" asp-action="Index">
+                                    <span class="gold-ico">✏️</span> Editor de lance
                                 </a>
                                 }
                             </div>

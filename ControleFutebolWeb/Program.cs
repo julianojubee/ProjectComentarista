@@ -323,6 +323,9 @@ internal class Program
             // dela; em qualquer outra página o site continua sem poder carregar script
             // nem frame de origem externa.
             var telaDeVideo = context.Request.Path.StartsWithSegments("/MarcacaoVideo");
+            // O editor de lance (/EditorLance) também toca arquivo do disco, mas não usa
+            // o YouTube: ganha só o blob: e continua sem script nem frame de fora.
+            var tocaArquivoLocal = telaDeVideo || context.Request.Path.StartsWithSegments("/EditorLance");
             const string origensYoutube = "https://www.youtube.com https://www.youtube-nocookie.com";
 
             // Content-Security-Policy: trava origens de recursos. Mantém 'unsafe-inline'
@@ -339,7 +342,8 @@ internal class Program
                 "connect-src 'self'; " +
                 // Sem estas duas, o padrão cai em default-src 'self': o iframe do
                 // YouTube e o <video src="blob:…"> do arquivo local não carregam.
-                (telaDeVideo ? "frame-src 'self' " + origensYoutube + "; media-src 'self' blob:; " : "") +
+                (telaDeVideo ? "frame-src 'self' " + origensYoutube + "; " : "") +
+                (tocaArquivoLocal ? "media-src 'self' blob:; " : "") +
                 "frame-ancestors 'none'; " +
                 "base-uri 'self'; " +
                 "form-action 'self'; " +
