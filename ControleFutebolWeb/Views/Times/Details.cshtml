@@ -5,23 +5,21 @@
 @{
     ViewData["Title"] = Model.Time.Nome;
 
-    // Forma recente do time (últimos 5 jogos finalizados) — usada no hero.
-    var formaTime = Model.Jogos
-        .Where(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue && j.Data < DateTime.Now)
-        .OrderByDescending(j => j.Data)
-        .Take(5)
-        .Select(j =>
-        {
-            bool vitoria = (Model.Time.Id == j.TimeCasaId && j.PlacarCasa > j.PlacarVisitante) ||
-                           (Model.Time.Id == j.TimeVisitanteId && j.PlacarVisitante > j.PlacarCasa);
-            bool empate = j.PlacarCasa == j.PlacarVisitante;
-            return vitoria ? "V" : empate ? "E" : "D";
-        })
+    // Forma recente (últimos 5 jogos), do mais recente para o mais antigo.
+    var formaTime = Model.JogosPassados.Take(5)
+        .Select(j => CampanhaTimeHelper.Resultado(Model.Time.Id, j))
         .ToList();
+    string NomeResultado(string r) => r == "V" ? "Vitória" : r == "D" ? "Derrota" : "Empate";
 
-    string CorForma(string r) => r switch { "V" => "#22c55e", "D" => "#ef4444", _ => "var(--text-dim)" };
-
-    int totalPartidas = Model.Jogos.Count(j => j.PlacarCasa.HasValue && j.PlacarVisitante.HasValue);
+    var ptBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+    var total = Model.Campanhas[0];
+    var temporadas = Model.Campanhas.Select(r => r.Temporada).Where(x => x > 0).Distinct().ToList();
+    var competicoes = Model.Campanhas.Where(r => r.Temporada == 0 && r.Competicao != "").ToList();
+    var temJogos = total.Total.Jogos > 0 || Model.JogosFuturos.Any();
+    var temEscalados = Model.TimeEscalacaoPadrao.Any(e => e.Jogador != null);
+    var artilheiros = Model.EstatisticasElenco.Where(e => e.Gols > 0)
+        .OrderByDescending(e => e.Gols).ThenByDescending(e => e.Assistencias).ThenBy(e => e.MinutosJogados)
+        .Take(5).ToList();
 }
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
@@ -99,32 +97,10 @@
 
     .ctd-info { flex: 1; min-width: 200px; padding-top: 2px; }
 
-    .ctd-name-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; flex-wrap: wrap; }
-    .ctd-name-row h1 { font-size: 2.4rem; font-weight: 800; color: var(--text-strong); margin: 0; line-height: 1; }
 
-    .ctd-formacao-badge {
-        background: rgba(212,165,32,0.16); border: 1px solid rgba(212,165,32,0.4);
-        color: #eecb6c; font-size: 0.66rem; font-weight: 700; padding: 3px 10px;
-        border-radius: 6px; letter-spacing: 0.08em;
-    }
 
-    .ctd-cidade { display: flex; align-items: center; gap: 5px; margin-bottom: 14px; }
-    .ctd-cidade span { font-size: 0.8rem; color: var(--text-muted); }
-    .ctd-estadio { display: inline-flex; align-items: center; gap: 5px; }
-    .ctd-cidade span + .ctd-estadio { margin-left: 10px; }
 
     .ctd-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .ctd-meta-label {
-        font-size: 0.8rem; font-weight: 600;
-        color: rgba(255,255,255,.65);
-    }
-    .ctd-forma-dot {
-        display: inline-flex; align-items: center; justify-content: center;
-        width: 20px; height: 20px; border-radius: 4px; color: #fff;
-        font-size: 9px; font-weight: 800; flex-shrink: 0;
-    }
-    .ctd-meta-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.14); margin: 0 2px; }
-    .ctd-meta-info { font-size: 0.82rem; color: rgba(255,255,255,.7); }
 
     /* Troféus — uma taça por competição/temporada conquistada */
     .ctd-titulos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
@@ -136,41 +112,6 @@
     .ctd-titulo img { width: 16px; height: 16px; object-fit: contain; }
     .ctd-titulo-temporada { color: rgba(255,255,255,0.62); font-weight: 600; }
 
-    .ctd-treinador {
-        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 12px; padding: 12px 16px; min-width: 190px; flex-shrink: 0;
-    }
-    .ctd-treinador-label {
-        font-size: 0.8rem; font-weight: 600;
-        color: rgba(255,255,255,.65); margin-bottom: 8px;
-    }
-    .ctd-treinador-row { display: flex; align-items: center; gap: 10px; }
-    .ctd-treinador-foto {
-        width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
-        border: 2px solid rgba(255,255,255,0.3); flex-shrink: 0;
-    }
-    .ctd-treinador-placeholder {
-        width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1);
-        display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;
-    }
-    .ctd-treinador-nome { font-size: 0.86rem; font-weight: 700; color: var(--text-strong); }
-    .ctd-treinador-nac { font-size: 0.7rem; color: var(--text-muted); }
-    .ctd-treinador-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ctd-treinador-edit-btn {
-        background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 0.8rem;
-        padding: 0; line-height: 1;
-    }
-    .ctd-treinador-edit-btn:hover { color: var(--gold-ink); }
-    .ctd .ctd-treinador-editar-link {
-        display: block; margin-top: 6px; font-size: 0.78rem; color: rgba(255,255,255,.72); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
-    }
-    .ctd .ctd-treinador-editar-link:hover { color: #fff; }
-    .ctd-treinador-vazio { font-size: 0.78rem; color: var(--text-dim); padding: 4px 0 2px; }
-    .ctd-treinador-vincular-btn {
-        display: inline-block; margin-top: 6px; font-size: 0.7rem; font-weight: 700; color: var(--gold-ink);
-        background: none; border: none; padding: 0; cursor: pointer;
-    }
-    .ctd-treinador-vincular-btn:hover { color: var(--gold-ink); }
 
     /* ── Modal treinador (sobrescreve tema claro do Bootstrap) ─── */
     #treinadorModal .modal-content, #heroImagemModal .modal-content { background: var(--p-1); color: var(--text); border: 1px solid var(--line); }
@@ -237,27 +178,10 @@
     .ctd :is(a, button, select, summary, input):focus-visible { outline: 2px solid #d4a520; outline-offset: 2px; }
 
     /* ── Grid principal ──────────────────────────── */
-    .ctd-grid {
-        padding: 26px 2.5rem 3rem;
-        display: grid;
-        grid-template-columns: 280px 1fr 320px;
-        gap: 22px;
-        align-items: start;
-    }
 
     @@media (max-width: 1100px) {
-        .ctd-grid { grid-template-columns: 1fr; }
     }
 
-    .ctd-col-title { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-    .ctd-col-title span {
-        font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 0.72rem; font-weight: 700;
-        letter-spacing: 0.16em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap;
-    }
-    .ctd-col-title .line { flex: 1; height: 1px; background: var(--p-3); }
-    .ctd-col-title .cnt { font-size: 0.68rem; color: var(--text-dimmer); font-weight: 600; }
-    .ctd-col-title a { font-size: 0.7rem; color: var(--gold-ink); font-weight: 700; white-space: nowrap; }
-    .ctd-col-title a:hover { color: var(--gold-ink); }
 
     /* ── Elenco ──────────────────────────────────── */
     .ctd-elenco-panel {
@@ -316,12 +240,6 @@
     .ctd-jog-clube { display: inline-flex; align-items: center; gap: 4px; color: rgba(255,255,255,0.5); }
     .ctd-jog-clube img { width: 13px; height: 13px; object-fit: contain; }
 
-    .ctd-stats-link {
-        font-size: 0.62rem; padding: 3px 8px; background: rgba(34,197,94,0.1);
-        border: 1px solid rgba(34,197,94,0.22); color: var(--ok); border-radius: 5px;
-        font-weight: 700; flex-shrink: 0;
-    }
-    .ctd-stats-link:hover { background: rgba(34,197,94,0.2); color: var(--ok); }
 
     /* ── Escalação ───────────────────────────────── */
     .ctd-form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -393,57 +311,12 @@
     .ctd-escalacao-origem strong { color: var(--text-strong); }
 
     /* ── Partidas ────────────────────────────────── */
-    .ctd-partidas-list { display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; }
 
-    .ctd-match-card {
-        background: var(--p-1); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-        transition: border-color 0.15s;
-    }
-    .ctd-match-card:hover { border-color: #383838; }
 
-    .ctd-match-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .ctd-match-comp {
-        display: flex; align-items: center; gap: 5px; font-size: 0.64rem; font-weight: 700;
-        color: var(--gold-ink); text-transform: uppercase; letter-spacing: 0.06em;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
-    }
-    .ctd-match-comp img { width: 14px; height: 14px; object-fit: contain; border-radius: 50%; flex-shrink: 0; }
-    .ctd-match-date { font-size: 0.64rem; color: var(--text-dimmer); flex-shrink: 0; white-space: nowrap; }
 
-    .ctd-match-teams { display: flex; align-items: center; gap: 8px; }
-    .ctd-match-team { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
-    .ctd-match-team img { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
-    .ctd-match-team span {
-        font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .ctd-match-team.right { justify-content: flex-end; }
 
-    .ctd-match-score {
-        font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.2rem; font-weight: 800;
-        color: var(--text-strong); background: var(--p-0); padding: 2px 10px; border-radius: 6px;
-        flex-shrink: 0; letter-spacing: 0.06em; white-space: nowrap;
-    }
 
-    .ctd-match-footer {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line-soft);
-    }
-    .ctd-result-badge {
-        color: #fff; border-radius: 4px; width: 20px; height: 20px; display: inline-flex;
-        align-items: center; justify-content: center; font-size: 9px; font-weight: 800; flex-shrink: 0;
-    }
-    .ctd-status-badge {
-        font-size: 0.62rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-        white-space: nowrap;
-    }
-    .ctd-status-ok { background: rgba(34,197,94,0.14); color: var(--ok); border: 1px solid rgba(34,197,94,0.3); }
-    .ctd-status-pending { background: rgba(255,255,255,0.08); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.15); }
 
-    .ctd-analisar-link {
-        font-size: 0.65rem; color: var(--text-dim); font-weight: 600; display: flex; align-items: center; gap: 3px;
-        flex-shrink: 0;
-    }
-    .ctd-analisar-link:hover { color: var(--gold-ink); }
 
     .ctd-empty { text-align: center; padding: 1.5rem 1rem; color: var(--text-dim); font-size: 0.82rem; }
 
@@ -453,7 +326,6 @@
         padding: 1.1rem 1.5rem; background: none; border: none; cursor: pointer;
         text-align: left; font-family: 'Barlow', Arial, sans-serif;
     }
-    .acc-chevron { color: var(--text-dim); font-size: 13px; width: 14px; flex-shrink: 0; }
     .acc-title { color: var(--text-strong); font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 20px; font-weight: 800; }
     .acc-meta { font-size: 11px; color: #475569; margin-left: auto; }
     .acc-body { padding: 0 1.5rem 1.5rem; }
@@ -582,10 +454,6 @@
     /* ══ Ajustes da revisão de layout ══════════════════════════════════════ */
 
     /* Títulos de coluna em texto normal (eram caixa alta espaçada) */
-    .ctd-col-title span {
-        font-size: 1.15rem; letter-spacing: 0; text-transform: none; color: var(--text-strong);
-    }
-    .ctd-col-title .cnt { font-family: 'Barlow', Arial, sans-serif; font-size: .82rem; color: var(--text-dim); }
 
     /* Elenco: grupos por setor; o nome é o link para as estatísticas */
     .ctd-elenco-grupo {
@@ -604,8 +472,6 @@
     .ctd-btn-neutro:hover { border-color: #d4a520; color: var(--text-strong); }
 
     /* Partidas: uma linha por jogo — competição | data | adversário | resultado | status */
-    .ctd-col-partidas .ctd-col-title { margin-top: 4px; }
-    .ctd-col-partidas .ctd-col-title ~ .ctd-col-title { margin-top: 18px; }
     .ctd-partidas { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
     .ctd .ctd-partida {
         display: grid; grid-template-columns: 18px 42px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
@@ -653,18 +519,15 @@
     /* Celular: partidas primeiro, depois a escalação e o elenco. Arrastar e soltar
        não funciona por toque, então o elenco vira lista comum, sem rolagem própria. */
     @@media (max-width: 1100px) {
-        .ctd-col-partidas { order: -1; }
         .ctd-elenco-panel { max-height: none; overflow: visible; }
         .ctd-elenco-grupo { position: static; }
     }
     @@media (max-width: 640px) {
         .ctd-hero { padding: 1.4rem 1rem 1.2rem; }
         .ctd-badge-lg { width: 60px; height: 60px; }
-        .ctd-name-row h1 { font-size: 2rem; }
-        .ctd-treinador { min-width: 0; width: 100%; padding: 10px 12px; }
-        .ctd-grid { padding: 18px 1rem 2rem; }
     }
 </style>
+<link rel="stylesheet" href="~/css/time-detalhes.css" asp-append-version="true" />
 
 <div class="ctd">
 
@@ -703,57 +566,36 @@
             </div>
 
             <div class="ctd-info">
-                <div class="ctd-name-row">
-                    <h1>@Model.Time.Nome</h1>
-                    @if (Model.Time.FormacaoPadrao != null)
-                    {
-                        <span class="ctd-formacao-badge">@Model.Time.FormacaoPadrao.Nome</span>
-                    }
-                </div>
+                <h1>@Model.Time.Nome</h1>
                 @{
-                    // "Importado" é o valor de preenchimento da importação, não um lugar.
-                    var cidade = string.Equals(Model.Time.Cidade?.Trim(), "Importado", StringComparison.OrdinalIgnoreCase)
-                        ? null : Model.Time.Cidade;
+                    // "Importado" e "Desconhecida" são preenchimento da importação, não um lugar.
+                    var cidade = Model.Time.Cidade?.Trim() is "Importado" or "Desconhecida" ? null : Model.Time.Cidade;
                 }
-                <div class="ctd-cidade">
+                <div class="td-ficha">
                     @if (!string.IsNullOrWhiteSpace(cidade))
                     {
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
                         <span>@cidade</span>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.Time.EstadioNome))
                     {
-                        var tituloEstadio = "Estádio do clube";
-                        if (!string.IsNullOrWhiteSpace(Model.Time.EstadioGramado))
-                        {
-                            tituloEstadio += " · gramado: " + Model.Time.EstadioGramado;
-                        }
-                        var capacidadeEstadio = Model.Time.EstadioCapacidade > 0
-                            ? " · " + Model.Time.EstadioCapacidade.Value.ToString("N0") + " lugares"
-                            : "";
-                        <span class="ctd-estadio" title="@tituloEstadio">
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4" /><line x1="12" y1="6" x2="12" y2="18" /><circle cx="12" cy="12" r="2.5" /></svg>
-                            @(Model.Time.EstadioNome + capacidadeEstadio)
+                        <span title="@(string.IsNullOrWhiteSpace(Model.Time.EstadioGramado) ? "Estádio do clube" : "Estádio do clube, gramado: " + Model.Time.EstadioGramado)">
+                            @Model.Time.EstadioNome@(Model.Time.EstadioCapacidade > 0 ? ", " + Model.Time.EstadioCapacidade.Value.ToString("N0", ptBr) + " lugares" : "")
                         </span>
                     }
-                </div>
-                <div class="ctd-meta-row">
-                    @if (formaTime.Any())
+                    @if (Model.Treinador != null)
                     {
-                        <span class="ctd-meta-label">Forma recente</span>
-                        @foreach (var r in formaTime)
-                        {
-                            <span class="ctd-forma-dot" style="background:@CorForma(r);">@r</span>
-                        }
-                        <div class="ctd-meta-sep"></div>
+                        <span class="td-tecnico" title="@Model.Treinador.Nacionalidade?.Nome">
+                            @if (!string.IsNullOrWhiteSpace(Model.Treinador.FotoUrl))
+                            {
+                                <img src="@Url.FotoSrc(Model.Treinador.FotoUrl)" alt="" />
+                            }
+                            Técnico: <strong>@Model.Treinador.Nome</strong>
+                        </span>
                     }
-                    <span class="ctd-meta-info">@Model.Elenco.Count jogadores no elenco</span>
-                    <span class="ctd-meta-info">@totalPartidas partidas disputadas</span>
                 </div>
                 @if (Model.Titulos.Any())
                 {
                     <div class="ctd-meta-row ctd-titulos">
-                        <span class="ctd-meta-label">@(Model.Titulos.Count == 1 ? "Título" : "Títulos")</span>
                         @foreach (var titulo in Model.Titulos)
                         {
                             <a class="ctd-titulo" asp-controller="Competicoes" asp-action="Detalhes"
@@ -761,7 +603,7 @@
                                title="Campeão — @titulo.Competicao @titulo.TemporadaRotulo">
                                 @* A taça é o que identifica o chip; o logo da competição
                                    entra junto quando está cadastrado. *@
-                                <span>🏆</span>
+                                <svg class="td-taca" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8M10 18h4" /></svg>
                                 @if (!string.IsNullOrEmpty(titulo.LogoUrl))
                                 {
                                     @* URL direta (o MediaProxy só aceita api-sports/flagcdn) e logo quebrado
@@ -776,42 +618,6 @@
                 }
             </div>
 
-            <div class="ctd-treinador">
-                <div class="ctd-treinador-head">
-                    <div class="ctd-treinador-label" style="margin-bottom:0;">Treinador</div>
-                    <button type="button" class="ctd-treinador-edit-btn" data-bs-toggle="modal" data-bs-target="#treinadorModal" title="Vincular, cadastrar ou trocar treinador">✏️</button>
-                </div>
-                @if (Model.Treinador != null)
-                {
-                    <div class="ctd-treinador-row" style="margin-top:8px;">
-                        @if (!string.IsNullOrWhiteSpace(Model.Treinador.FotoUrl))
-                        {
-                            <img class="ctd-treinador-foto" src="@Url.FotoSrc(Model.Treinador.FotoUrl)" alt="@Model.Treinador.Nome" />
-                        }
-                        else
-                        {
-                            <div class="ctd-treinador-placeholder">🧑‍💼</div>
-                        }
-                        <div>
-                            <div class="ctd-treinador-nome">@Model.Treinador.Nome</div>
-                            @if (Model.Treinador.Nacionalidade != null)
-                            {
-                                <div class="ctd-treinador-nac">@Model.Treinador.Nacionalidade.Nome</div>
-                            }
-                        </div>
-                    </div>
-                    <a asp-controller="Treinadores" asp-action="Edit" asp-route-id="@Model.Treinador.Id" class="ctd-treinador-editar-link">Editar dados do treinador</a>
-                }
-                else
-                {
-                    <div class="ctd-treinador-vazio">Nenhum treinador vinculado.</div>
-                }
-            </div>
-
-            @* Ações numa linha só, embaixo da identificação: antes eram oito botões em
-               coluna, do mesmo peso, misturando navegação com manutenção que chama a API
-               e grava no banco. Agora: dois atalhos à vista, a edição num menu "Mais" e
-               a manutenção num menu "Dados" (cada uma com a sua confirmação). *@
             <div class="ctd-actions">
                 <a asp-controller="Relatorios" asp-action="Index" asp-route-timeId="@Model.Time.Id" class="ctd-action-btn primary">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
@@ -825,6 +631,12 @@
                     <summary class="ctd-action-btn">Mais ▾</summary>
                     <div class="ctd-menu-lista">
                         <a asp-controller="Times" asp-action="Edit" asp-route-id="@Model.Time.Id" class="ctd-action-btn">Editar time</a>
+                        <button type="button" class="ctd-action-btn" data-bs-toggle="modal" data-bs-target="#treinadorModal"
+                                onclick="this.closest('details').open = false;">@(Model.Treinador == null ? "Vincular técnico" : "Trocar técnico")</button>
+                        @if (Model.Treinador != null)
+                        {
+                            <a asp-controller="Treinadores" asp-action="Edit" asp-route-id="@Model.Treinador.Id" class="ctd-action-btn">Editar dados do técnico</a>
+                        }
                         <button type="button" class="ctd-action-btn" data-bs-toggle="modal" data-bs-target="#heroImagemModal"
                                 onclick="this.closest('details').open = false;">Imagem de fundo</button>
                     </div>
@@ -856,7 +668,72 @@
                 </details>
             </div>
         </div>
+
+        @* A primeira coisa da página: quantos jogos e que resultados. Os números mudam
+           com os filtros de temporada e competição (js/time-detalhes.js). *@
+        @if (total.Total.Jogos > 0)
+        {
+            <div class="td-campanha" id="tdCampanha" aria-live="polite" aria-atomic="true">
+                <div class="td-num"><b data-c="jogos">@total.Total.Jogos</b><span>jogos</span></div>
+                <div class="td-num v"><b data-c="vitorias">@total.Total.Vitorias</b><span>vitórias</span></div>
+                <div class="td-num"><b data-c="empates">@total.Total.Empates</b><span>empates</span></div>
+                <div class="td-num d"><b data-c="derrotas">@total.Total.Derrotas</b><span>derrotas</span></div>
+                <div class="td-num"><b data-c="gols">@total.Total.GolsPro–@total.Total.GolsContra</b><span>gols pró e contra</span></div>
+                <div class="td-num"><b data-c="aproveitamento">@total.Total.Aproveitamento%</b><span>aproveitamento</span></div>
+            </div>
+            <div class="td-barra" aria-hidden="true">
+                <span class="v" data-b="vitorias" style="flex-grow:@total.Total.Vitorias"></span>
+                <span class="e" data-b="empates" style="flex-grow:@total.Total.Empates"></span>
+                <span class="d" data-b="derrotas" style="flex-grow:@total.Total.Derrotas"></span>
+            </div>
+            <div class="td-campanha-pe">
+                <span id="tdRecorte">@(temporadas.Count == 1 ? $"Todas as competições de {temporadas[0]}" : "Todas as temporadas e competições")</span>
+                <span class="td-forma">
+                    Últimos @formaTime.Count
+                    @foreach (var r in formaTime)
+                    {
+                        <span class="ctd-res-tag @r.ToLowerInvariant()" title="@NomeResultado(r)" aria-label="@NomeResultado(r)">@r</span>
+                    }
+                </span>
+            </div>
+        }
     </div>
+
+    <nav class="td-abas" aria-label="Seções do clube">
+        <button type="button" data-aba="resumo" class="ativa" aria-current="true">Resumo</button>
+        <button type="button" data-aba="jogos">Jogos</button>
+        <button type="button" data-aba="elenco">Elenco <small>@Model.Elenco.Count</small></button>
+        <button type="button" data-aba="escalacao">Escalação</button>
+        <button type="button" data-aba="estatisticas">Estatísticas</button>
+        <button type="button" data-aba="jogadas">Jogadas</button>
+        <button type="button" data-aba="transferencias">Transferências</button>
+    </nav>
+
+    @if (competicoes.Count > 1 || temporadas.Count > 1)
+    {
+        <div class="td-filtros" id="tdFiltros">
+            @if (temporadas.Count > 1)
+            {
+                <select id="tdTemporada" class="ctd-select" aria-label="Temporada">
+                    <option value="0">Todas as temporadas</option>
+                    @foreach (var temporada in temporadas)
+                    {
+                        <option value="@temporada">@temporada</option>
+                    }
+                </select>
+            }
+            @if (competicoes.Count > 1)
+            {
+                <div class="td-comps" role="group" aria-label="Competição">
+                    <button type="button" data-comp="" aria-pressed="true">Todas <small>@total.Total.Jogos</small></button>
+                    @foreach (var c in competicoes)
+                    {
+                        <button type="button" data-comp="@c.Competicao" aria-pressed="false">@c.Competicao <small>@c.Total.Jogos</small></button>
+                    }
+                </div>
+            }
+        </div>
+    }
 
     <!-- Modal: calendário do time na temporada (api-football) -->
     @if (Model.Time.IdApi > 0)
@@ -1111,17 +988,101 @@
         </div>
     </div>
 
-    <!-- Grid principal -->
-    <div class="ctd-grid">
-
-        <!-- ── Elenco ──────────────────────────────── -->
-        <div>
-            <div class="ctd-col-title">
-                <span>Elenco</span>
-                <div class="line"></div>
-                <span class="cnt" id="elenco-contador">@Model.Elenco.Count jog.</span>
+    <section class="td-painel" data-painel="resumo" aria-label="Resumo">
+        @if (!temJogos)
+        {
+            <div class="ctd-empty">Nenhuma partida deste clube foi cadastrada ainda.</div>
+        }
+        <div class="td-resumo">
+            <div>
+                @if (Model.JogosPassados.Any())
+                {
+                    <h2 class="td-titulo">Últimos resultados</h2>
+                    <div class="ctd-partidas" id="tdUltimos"></div>
+                    <button type="button" class="ctd-partidas-mais" data-ir="jogos" id="tdVerJogos">Ver todos os jogos</button>
+                }
             </div>
+            <div>
+                @if (Model.JogosFuturos.Any())
+                {
+                    <div id="tdProximosBloco">
+                        <h2 class="td-titulo">Próximos jogos</h2>
+                        <div class="ctd-partidas" id="tdProximos"></div>
+                    </div>
+                }
+                @if (total.Total.Jogos > 0)
+                {
+                    <h2 class="td-titulo">Em casa e fora</h2>
+                    <table class="td-tabela">
+                        <thead><tr><th></th><th>Jogos</th><th>V</th><th>E</th><th>D</th><th>Gols</th><th title="Aproveitamento">Aprov.</th></tr></thead>
+                        <tbody>
+                            @foreach (var (lado, rotulo, c) in new[] { ("casa", "Em casa", total.Casa), ("fora", "Fora", total.Fora) })
+                            {
+                                <tr data-lado="@lado">
+                                    <th scope="row">@rotulo</th>
+                                    <td data-c="jogos">@c.Jogos</td><td data-c="vitorias">@c.Vitorias</td><td data-c="empates">@c.Empates</td><td data-c="derrotas">@c.Derrotas</td>
+                                    <td data-c="gols">@c.GolsPro–@c.GolsContra</td><td data-c="aproveitamento">@c.Aproveitamento%</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                @if (artilheiros.Any())
+                {
+                    <h2 class="td-titulo">Artilheiros do elenco <small>em @Model.TemporadaElencoSelecionada, todas as competições</small></h2>
+                    <table class="td-tabela">
+                        <thead><tr><th></th><th>Jogos</th><th>Gols</th><th>Assist.</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in artilheiros)
+                            {
+                                <tr>
+                                    <th scope="row"><a href="/Jogadores/Estatisticas/@a.JogadorId">@a.Nome</a></th>
+                                    <td>@a.Jogos</td><td><strong>@a.Gols</strong></td><td>@a.Assistencias</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </section>
 
+    @* A lista completa mora aqui; o Resumo mostra cópias das primeiras linhas. *@
+    <section class="td-painel" data-painel="jogos" aria-label="Jogos" hidden>
+        @if (!temJogos)
+        {
+            <div class="ctd-empty">Nenhuma partida deste clube foi cadastrada ainda.</div>
+        }
+        @if (Model.JogosFuturos.Any())
+        {
+            <div id="tdFuturosBloco">
+                <h2 class="td-titulo">Próximos jogos</h2>
+                <div class="ctd-partidas" id="tdFuturos">
+                    @foreach (var jogo in Model.JogosFuturos)
+                    {
+                        <partial name="_PartidaTime" model="new ControleFutebolWeb.Models.PartidaTimeLinha(jogo, Model.Time.Id)" />
+                    }
+                </div>
+                <button type="button" class="ctd-partidas-mais" data-lista="tdFuturos"></button>
+            </div>
+        }
+        @if (Model.JogosPassados.Any())
+        {
+            <h2 class="td-titulo">Resultados <small id="tdQtdResultados"></small></h2>
+            <div class="ctd-partidas" id="ctd-resultados">
+                @foreach (var jogo in Model.JogosPassados)
+                {
+                    <partial name="_PartidaTime" model="new ControleFutebolWeb.Models.PartidaTimeLinha(jogo, Model.Time.Id)" />
+                }
+            </div>
+            <button type="button" class="ctd-partidas-mais" data-lista="ctd-resultados"></button>
+        }
+    </section>
+
+    <section class="td-painel" data-painel="elenco" aria-label="Elenco" hidden>
+        <div id="tdElencoLugar">
+        @* Este bloco vai para o lado do campinho enquanto a escalação é editada. *@
+        <div id="tdElenco">
             @{
                 // Opções do filtro: as siglas que realmente existem neste elenco, na
                 // ordem do campo (GOL → DEF → MEI → ATA). Quem tem duas posições
@@ -1147,6 +1108,7 @@
                         <option value="@p">@p</option>
                     }
                 </select>
+                <span id="elenco-contador" aria-live="polite"></span>
             </div>
 
             @{
@@ -1215,6 +1177,8 @@
                 <div class="ctd-elenco-vazio" id="elenco-sem-resultado" hidden>Nenhum jogador encontrado.</div>
             </div>
 
+        </div>
+        </div>
             <script>
                 // Busca por nome + filtro de posição da lista do elenco. Só mostra/esconde
                 // as linhas já renderizadas — a classe .filtrado é independente da .usado,
@@ -1255,37 +1219,18 @@
                         });
 
                         vazio.hidden = visiveis > 0;
-                        contador.textContent = visiveis === linhas.length
-                            ? `${linhas.length} jog.`
-                            : `${visiveis} de ${linhas.length} jog.`;
+                        contador.textContent = visiveis === linhas.length ? '' : `${visiveis} de ${linhas.length}`;
                     }
 
                     busca.addEventListener('input', aplicar);
                     filtro.addEventListener('change', aplicar);
                 })();
             </script>
-        </div>
+    </section>
 
-        <!-- ── Escalação padrão ────────────────────── -->
-        <div>
-            <div class="ctd-col-title">
-                <span>Escalação padrão</span>
-                <div class="line"></div>
-            </div>
-
-            <form method="post" asp-action="DefinirFormacao" asp-controller="Times" class="ctd-form-row">
-                <input type="hidden" name="id" value="@Model.Time.Id" />
-                <select id="formacaoPadrao" name="formacaoPadraoId" class="ctd-select">
-                    @foreach (var formacao in Model.Formacoes)
-                    {
-                        <option value="@formacao.Id" @(formacao.Id == Model.FormacaoExibidaId ? "selected" : "")>
-                            @formacao.Nome
-                        </option>
-                    }
-                </select>
-                <button type="submit" class="ctd-btn ctd-btn-neutro" title="Monta o campinho na formação escolhida">Trocar formação</button>
-            </form>
-
+    <section class="td-painel" data-painel="escalacao" id="tdEscalacao" data-vazia="@(temEscalados ? "0" : "1")" aria-label="Escalação" hidden>
+        <div class="td-esc-ferr">
+            <div class="td-esc-origem">
             @if (Model.EscalacaoUltimoJogo != null)
             {
                 var jogoOrigem = Model.EscalacaoUltimoJogo;
@@ -1293,17 +1238,43 @@
                     ? jogoOrigem.TimeVisitante?.Nome
                     : jogoOrigem.TimeCasa?.Nome;
                 <div class="ctd-escalacao-origem">
-                    Mostrando a escalação do último jogo, contra <strong>@advOrigem</strong>
+                    Escalação do último jogo, contra <strong>@advOrigem</strong>
                     em @DateHelper.FormatarData(jogoOrigem.Data, "dd/MM/yyyy")@(string.IsNullOrEmpty(Model.FormacaoExibidaNome) ? "" : ",")
                     @if (!string.IsNullOrEmpty(Model.FormacaoExibidaNome))
                     {
                         <text>no <strong>@Model.FormacaoExibidaNome</strong></text>
                     }.
-                    Ajuste e salve para virar a escalação padrão.
                 </div>
             }
 
-            <form id="formEscalacao" method="post" asp-action="SalvarEscalacaoPadrao" asp-controller="Times">
+                @if (Model.EscalacaoUltimoJogo == null)
+                {
+                    <div class="ctd-escalacao-origem">
+                        @(temEscalados ? "Escalação padrão do clube" : "Ainda não há escalação deste clube")@(string.IsNullOrEmpty(Model.FormacaoExibidaNome) ? "." : $", no {Model.FormacaoExibidaNome}.")
+                    </div>
+                }
+            </div>
+            <div class="td-esc-acoes">
+                <button type="button" class="ctd-btn ctd-btn-neutro td-so-vendo" id="tdEditar">Editar escalação</button>
+                <button type="button" class="ctd-btn ctd-btn-neutro td-so-editando" id="tdCancelar">Cancelar</button>
+                <button type="submit" class="ctd-btn ctd-btn-gold td-so-editando" form="formEscalacao">Salvar escalação padrão</button>
+            </div>
+        </div>
+        <form method="post" asp-action="DefinirFormacao" asp-controller="Times" asp-fragment="escalacao" class="ctd-form-row td-so-editando">
+            <input type="hidden" name="id" value="@Model.Time.Id" />
+            <label for="formacaoPadrao">Formação</label>
+            <select id="formacaoPadrao" name="formacaoPadraoId" class="ctd-select">
+                    @foreach (var formacao in Model.Formacoes)
+                    {
+                        <option value="@formacao.Id" @(formacao.Id == Model.FormacaoExibidaId ? "selected" : "")>
+                            @formacao.Nome
+                        </option>
+                    }
+            </select>
+            <button type="submit" class="ctd-btn ctd-btn-neutro" title="Monta o campinho na formação escolhida">Trocar formação</button>
+        </form>
+        <div class="td-esc-corpo">
+            <form id="formEscalacao" method="post" asp-action="SalvarEscalacaoPadrao" asp-controller="Times" asp-fragment="escalacao">
                 <input type="hidden" name="id" value="@Model.Time.Id" />
                 @* A formação salva é a que está no campinho — do último jogo quando
                    é ela que está sendo exibida. *@
@@ -1360,231 +1331,13 @@
                     </div>
                 </div>
 
-                <div class="mt-3 text-center">
-                    <button type="submit" class="ctd-btn ctd-btn-gold">Salvar escalação padrão</button>
-                </div>
             </form>
-        </div>
-
-        <!-- ── Partidas ────────────────────────────── -->
-        @* Próximos jogos num bloco à parte e, embaixo, os resultados do mais recente
-           para o mais antigo, uma linha por jogo e sem rolagem própria: 10 à vista e
-           "Ver todas" para o resto. O placar é do ponto de vista do time. *@
-        <div class="ctd-col-partidas">
-            @{
-                const int partidasVisiveis = 10;
-                string? EscudoUrl(string? url) => string.IsNullOrEmpty(url) ? null : Url.Action("Imagem", "MediaProxy", new { url });
-            }
-            @if (!Model.JogosPassados.Any() && !Model.JogosFuturos.Any())
-            {
-                <div class="ctd-col-title"><span>Partidas</span><div class="line"></div></div>
-                <div class="ctd-empty">Nenhuma partida registrada ainda.</div>
-            }
-
-            @if (Model.JogosFuturos.Any())
-            {
-                <div class="ctd-col-title"><span>Próximos jogos</span><div class="line"></div></div>
-                <div class="ctd-partidas">
-                    @foreach (var jogo in Model.JogosFuturos.Take(5))
-                    {
-                        var emCasa = jogo.TimeCasaId == Model.Time.Id;
-                        var adv = emCasa ? jogo.TimeVisitante : jogo.TimeCasa;
-                        var logoComp = CompeticaoHelper.GetLogoCompeticao(jogo.CompeticaoId, jogo.Competicao?.LogoUrl);
-                        var nomeComp = CompeticaoHelper.GetNomeCompeticao(jogo.CompeticaoId, jogo.Competicao?.Nome);
-                        <a asp-controller="Jogos" asp-action="Analisar" asp-route-id="@jogo.Id" class="ctd-partida" title="@nomeComp">
-                            @if (!string.IsNullOrEmpty(logoComp)) { <img class="ctd-partida-comp" src="@logoComp" alt="@nomeComp" /> } else { <span class="ctd-partida-comp vazio"></span> }
-                            <span class="ctd-partida-data">@DateHelper.FormatarData(jogo.Data, "dd/MM")<small>@DateHelper.FormatarData(jogo.Data, "HH:mm")</small></span>
-                            <span class="ctd-partida-adv">
-                                @if (EscudoUrl(adv?.EscudoUrl) is string esc) { <img src="@esc" alt="" /> }
-                                <span>@adv?.Nome</span>
-                                @if (!emCasa) { <small>fora</small> }
-                            </span>
-                            <span class="ctd-partida-res agendado">a jogar</span>
-                        </a>
-                    }
-                </div>
-            }
-
-            @if (Model.JogosPassados.Any())
-            {
-                <div class="ctd-col-title"><span>Resultados</span><div class="line"></div><span class="cnt">@Model.JogosPassados.Count</span></div>
-                <div class="ctd-partidas" id="ctd-resultados">
-                    @for (var i = 0; i < Model.JogosPassados.Count; i++)
-                    {
-                        var jogo = Model.JogosPassados[i];
-                        var emCasa = jogo.TimeCasaId == Model.Time.Id;
-                        var adv = emCasa ? jogo.TimeVisitante : jogo.TimeCasa;
-                        var golsPro = emCasa ? jogo.PlacarCasa : jogo.PlacarVisitante;
-                        var golsContra = emCasa ? jogo.PlacarVisitante : jogo.PlacarCasa;
-                        var res = golsPro > golsContra ? "v" : golsPro < golsContra ? "d" : "e";
-                        var resNome = res == "v" ? "Vitória" : res == "d" ? "Derrota" : "Empate";
-                        var logoComp = CompeticaoHelper.GetLogoCompeticao(jogo.CompeticaoId, jogo.Competicao?.LogoUrl);
-                        var nomeComp = CompeticaoHelper.GetNomeCompeticao(jogo.CompeticaoId, jogo.Competicao?.Nome);
-                        var analisado = jogo.Analisado == 1;
-                        <a asp-controller="Jogos" asp-action="Analisar" asp-route-id="@jogo.Id"
-                           class="ctd-partida @(i >= partidasVisiveis ? "mais" : "")" title="@nomeComp — @(analisado ? "ver a análise" : "analisar a partida")">
-                            @if (!string.IsNullOrEmpty(logoComp)) { <img class="ctd-partida-comp" src="@logoComp" alt="@nomeComp" /> } else { <span class="ctd-partida-comp vazio"></span> }
-                            <span class="ctd-partida-data">@DateHelper.FormatarData(jogo.Data, "dd/MM")<small>@DateHelper.FormatarData(jogo.Data, "yyyy")</small></span>
-                            <span class="ctd-partida-adv">
-                                @if (EscudoUrl(adv?.EscudoUrl) is string esc) { <img src="@esc" alt="" /> }
-                                <span>@adv?.Nome</span>
-                                @if (!emCasa) { <small>fora</small> }
-                            </span>
-                            <span class="ctd-partida-res">
-                                <span class="ctd-res-tag @res" title="@resNome" aria-label="@resNome">@res.ToUpperInvariant()</span>
-                                @golsPro – @golsContra
-                                @if (jogo.PenaltisCasa.HasValue && jogo.PenaltisVisitante.HasValue)
-                                {
-                                    <small>(@(emCasa ? jogo.PenaltisCasa : jogo.PenaltisVisitante)–@(emCasa ? jogo.PenaltisVisitante : jogo.PenaltisCasa) pên.)</small>
-                                }
-                            </span>
-                            <span class="ctd-partida-status @(analisado ? "feito" : "")">@(analisado ? "✓ Analisado" : "Analisar")</span>
-                        </a>
-                    }
-                </div>
-                @if (Model.JogosPassados.Count > partidasVisiveis)
-                {
-                    <button type="button" class="ctd-partidas-mais" aria-controls="ctd-resultados"
-                            onclick="var l = document.getElementById('ctd-resultados'); var t = l.classList.toggle('todas'); this.textContent = t ? 'Mostrar só os @partidasVisiveis mais recentes' : 'Ver todas as @Model.JogosPassados.Count partidas';">
-                        Ver todas as @Model.JogosPassados.Count partidas
-                    </button>
-                }
-            }
-        </div>
-
-    </div>
-</div>
-
-<script>
-    // ── Estado global (igual ao Analisar) ──────────────────────────────────
-    const usados = new Set();
-    let dragData          = {};
-    let draggingPosicao   = false;
-    let posicaoArrastando = null;
-
-
-    // ── Inicializa jogadores já posicionados ───────────────────────────────
-    function initUsados() {
-        document.querySelectorAll('[id^="escalacao_"][id$="__JogadorId"]').forEach(el => {
-            if (el.value) usados.add(el.value);
-        });
-        atualizarLista();
-    }
-
-    function atualizarLista() {
-        usados.forEach(id => {
-            const row = document.getElementById('jogador-' + id);
-            if (row) row.classList.add('usado');
-        });
-    }
-
-    function marcarUsado(jogadorId) {
-        usados.add(String(jogadorId));
-        const row = document.getElementById('jogador-' + jogadorId);
-        if (row) row.classList.add('usado');
-    }
-
-    function desmarcarUsado(jogadorId) {
-        usados.delete(String(jogadorId));
-        const row = document.getElementById('jogador-' + jogadorId);
-        if (row) row.classList.remove('usado');
-    }
-
-    // ── Drag helpers ───────────────────────────────────────────────────────
-    function allowDrop(ev) { ev.preventDefault(); }
-
-    // Nome do jogador entra no HTML do campinho escapado. Nome próprio (e não "esc"):
-    // os outros esc desta página vivem dentro de IIFEs e não são visíveis aqui — usar
-    // esc() direto quebrava o soltar no campo com ReferenceError.
-    function escNomeCampo(t) {
-        return String(t ?? '').replace(/[&<>"']/g, c =>
-            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
-    // Arrastar jogador da lista lateral
-    function dragJogador(ev, jogadorId, jogadorNome, jogadorNumero, jogadorFoto) {
-        draggingPosicao = false;
-        dragData = { jogadorId: String(jogadorId), jogadorNome, jogadorNumero, jogadorFoto };
-        ev.dataTransfer.setData("text/plain", String(jogadorId));
-    }
-
-    // ── Soltar jogador em slot do campo ───────────────────────────────────
-    function dropEscalacao(ev, index) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (draggingPosicao) return;
-
-        const { jogadorId, jogadorNome, jogadorNumero, jogadorFoto } = dragData;
-        if (!jogadorId) return;
-
-        if (usados.has(jogadorId)) {
-            alert("Esse jogador já está em campo!");
-            return;
-        }
-
-        const hidden    = document.getElementById(`escalacao_${index}__JogadorId`);
-        if (!hidden) return;
-
-        const antigoId  = hidden.value;
-        if (antigoId) desmarcarUsado(antigoId);
-
-        hidden.value = jogadorId;
-        marcarUsado(jogadorId);
-
-        const posEl      = document.querySelector(`.posicao-drop[data-index='${index}']`);
-        const nomePosicao = posEl.dataset.posicao;
-
-        const foto = jogadorFoto
-            ? `<img class="player-foto" src="${jogadorFoto}" alt="" loading="lazy" />`
-            : '';
-
-        posEl.innerHTML = `
-            <span>${nomePosicao}</span>
-            <div class="player-circle player-circle-team${jogadorFoto ? ' tem-foto' : ''}">
-                ${foto}<span class="player-num">${jogadorNumero}</span>
+            <div class="td-esc-elenco td-so-editando">
+                <p class="td-dica" id="tdDica" aria-live="polite">Clique numa posição do campo e depois em quem entra nela, ou arraste o jogador da lista.</p>
+                <div id="tdElencoEdicao"></div>
             </div>
-            <div class="player-name">${escNomeCampo(jogadorNome)}</div>`;
-    }
-
-    // ── Arrastar posição já no campo (reposicionar) ────────────────────────
-    function dragPosicao(ev, index) {
-        draggingPosicao   = true;
-        posicaoArrastando = index;
-        ev.dataTransfer.setData("text/plain", String(index));
-    }
-
-    // Drop no fundo do campo para reposicionar slot
-    function dropNoCampo(ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-
-        if (!draggingPosicao || posicaoArrastando === null) return;
-
-        const index = posicaoArrastando;
-        const campo = document.getElementById("campo");
-        const rect  = campo.getBoundingClientRect();
-
-        const newX = Math.round(((ev.clientX - rect.left)  / rect.width)  * 100);
-        const newY = Math.round(((ev.clientY - rect.top)   / rect.height) * 100);
-
-        if (newX < 0 || newX > 100 || newY < 0 || newY > 100) return;
-
-        const el = document.querySelector(`.posicao-drop[data-index='${index}']`);
-        if (!el) return;
-
-        el.style.left = newX + "%";
-        el.style.top  = newY + "%";
-
-        document.getElementById(`escalacao_${index}__PosicaoX`).value = newX;
-        document.getElementById(`escalacao_${index}__PosicaoY`).value = newY;
-
-        draggingPosicao   = false;
-        posicaoArrastando = null;
-    }
-
-    // Inicializa ao carregar
-    initUsados();
-</script>
+        </div>
+    </section>
 
 <!-- ══ ESTATÍSTICAS DO ELENCO ═══════════════════════════════════════════════
      Tudo o que EstatisticaJogador guarda (minutos, finalizações, passes-chave,
@@ -1600,15 +1353,15 @@
     // Ranking por 90' com pouca amostra vira ruído: 1 gol em 20 minutos daria 4,5/90.
     // O corte é ajustável na própria tela; este é só o valor inicial.
     var minJogosPadrao = 5;
-    // Aberto por padrão: é a análise mais rica da página (idade, uso do elenco,
-    // dependência do XI) e antes ficava recolhida no pé. Os números são locais —
-    // abrir não chama fonte externa.
-    var abrirPainelElenco = true;
 }
-<div id="painel-elenco-stats" style="margin-top:2rem;">
+<section class="td-painel" data-painel="estatisticas" aria-label="Estatísticas" hidden>
+<div class="td-sub" role="group" aria-label="Estatísticas de">
+    <button type="button" data-sub="painel-elenco-stats" aria-pressed="true">Elenco</button>
+    <button type="button" data-sub="painel-estatisticas-api" aria-pressed="false">Time na temporada</button>
+</div>
+<div id="painel-elenco-stats">
     <div class="est-panel">
-        <button type="button" class="acc-header" id="elenco-acc-header" onclick="toggleAccordion(this)">
-            <span class="acc-chevron">@(abrirPainelElenco ? "▾" : "▸")</span>
+        <div class="acc-header">
             <span class="acc-title">Estatísticas do elenco</span>
             <span class="acc-meta">
                 @if (Model.TemporadaElencoSelecionada > 0)
@@ -1617,8 +1370,8 @@
                 }
                 @elencoResumo.JogosConsiderados jogo(s)
             </span>
-        </button>
-        <div class="acc-body" hidden="@(abrirPainelElenco ? null : "hidden")">
+        </div>
+        <div class="acc-body">
             <div class="est-filtros" style="margin-bottom:1.1rem;">
                 @if (Model.TemporadasElenco.Count > 0)
                 {
@@ -1626,7 +1379,7 @@
                         <label class="est-label" for="elenco-temporada">Temporada</label>
                         <!-- Recarrega a página: a agregação é feita no servidor, por temporada. -->
                         <select id="elenco-temporada" class="est-input" style="min-width:120px;"
-                                onchange="location.href='/Times/Details/@Model.Time.Id?temporadaElenco=' + this.value + '#painel-elenco-stats'">
+                                onchange="location.href='/Times/Details/@Model.Time.Id?temporadaElenco=' + this.value + '#estatisticas'">
                             @foreach (var t in Model.TemporadasElenco)
                             {
                                 <option value="@t" selected="@(t == Model.TemporadaElencoSelecionada)">@t</option>
@@ -1821,14 +1574,13 @@
      /Times/EstatisticasLocaisApi (jogos cadastrados aqui — rodada a rodada,
      recorte casa × fora nos intervalos e comparativo com a liga). Cada bloco
      diz de onde veio o número quando as duas divergem em cobertura. -->
-<div id="painel-estatisticas-api" style="margin-top:1rem;">
+<div id="painel-estatisticas-api" hidden>
     <div class="est-panel">
-        <button type="button" class="acc-header" onclick="toggleAccordion(this)">
-            <span class="acc-chevron">▸</span>
+        <div class="acc-header">
             <span class="acc-title">Estatísticas da temporada</span>
-            <span class="acc-meta" id="est-fonte">abra e escolha a competição para buscar os números</span>
-        </button>
-        <div class="acc-body" hidden>
+            <span class="acc-meta" id="est-fonte">escolha a competição e clique em buscar</span>
+        </div>
+        <div class="acc-body">
             <div class="est-filtros">
                 @if (Model.CompeticoesApi.Any())
                 {
@@ -1896,22 +1648,26 @@
     </div>
 </div>
 
+</section>
+
 <!-- ══ ARSENAL DE JOGADAS ═══════════════════════════════════════════════════
      As jogadas nascem dentro da análise de um jogo (modal 🎬 Jogadas), mas são
      gravadas com o TimeId — aqui elas se juntam no acervo do time, de todas as
      partidas. Só reprodução: editar é no jogo de origem (link "Editar"). -->
-<div id="painel-jogadas-time" style="margin-top:1rem;">
+<section class="td-painel" data-painel="jogadas" aria-label="Jogadas" hidden>
+<div id="painel-jogadas-time">
     <div class="est-panel">
-        <button type="button" class="acc-header" onclick="toggleAccordion(this)">
-            <span class="acc-chevron">▸</span>
+        <div class="acc-header">
             <span class="acc-title">Arsenal de jogadas</span>
             <span class="acc-meta">jogadas desenhadas nas análises</span>
-        </button>
-        <div class="acc-body" hidden>
+        </div>
+        <div class="acc-body">
             <div id="jgd-arsenal"></div>
         </div>
     </div>
 </div>
+
+</section>
 
 <!-- ══ TRANSFERÊNCIAS ═══════════════════════════════════════════════════════
      Chegadas e saídas do clube, vindas de /transfers?team=X da api-football
@@ -1972,14 +1728,14 @@
     .trf-resumo { font-size: .75rem; color: var(--text-muted); margin-bottom: .7rem; }
     .trf-resumo b { color: var(--gold-ink); }
 </style>
-<div id="painel-transferencias" style="margin-top:1rem;">
+<section class="td-painel" data-painel="transferencias" aria-label="Transferências" hidden>
+<div id="painel-transferencias">
     <div class="est-panel">
-        <button type="button" class="acc-header" onclick="toggleAccordion(this)">
-            <span class="acc-chevron">▸</span>
+        <div class="acc-header">
             <span class="acc-title">Transferências</span>
-            <span class="acc-meta" id="trf-meta">chegadas e saídas; abra e clique em buscar para sincronizar</span>
-        </button>
-        <div class="acc-body" hidden>
+            <span class="acc-meta" id="trf-meta">chegadas e saídas; clique em buscar para sincronizar</span>
+        </div>
+        <div class="acc-body">
             <!-- A busca sincroniza o cadastro (POST), por isso o token. -->
             <form id="trf-form" style="display:none;">@Html.AntiForgeryToken()</form>
             <div class="est-filtros">
@@ -2016,6 +1772,138 @@
         </div>
     </div>
 </div>
+</section>
+</div>
+<script>
+    // ── Estado global (igual ao Analisar) ──────────────────────────────────
+    const usados = new Set();
+    let dragData          = {};
+    let draggingPosicao   = false;
+    let posicaoArrastando = null;
+
+
+    // ── Inicializa jogadores já posicionados ───────────────────────────────
+    function initUsados() {
+        document.querySelectorAll('[id^="escalacao_"][id$="__JogadorId"]').forEach(el => {
+            if (el.value) usados.add(el.value);
+        });
+        atualizarLista();
+    }
+
+    function atualizarLista() {
+        usados.forEach(id => {
+            const row = document.getElementById('jogador-' + id);
+            if (row) row.classList.add('usado');
+        });
+    }
+
+    function marcarUsado(jogadorId) {
+        usados.add(String(jogadorId));
+        const row = document.getElementById('jogador-' + jogadorId);
+        if (row) row.classList.add('usado');
+    }
+
+    function desmarcarUsado(jogadorId) {
+        usados.delete(String(jogadorId));
+        const row = document.getElementById('jogador-' + jogadorId);
+        if (row) row.classList.remove('usado');
+    }
+
+    // ── Drag helpers ───────────────────────────────────────────────────────
+    function allowDrop(ev) { ev.preventDefault(); }
+
+    // Nome do jogador entra no HTML do campinho escapado. Nome próprio (e não "esc"):
+    // os outros esc desta página vivem dentro de IIFEs e não são visíveis aqui — usar
+    // esc() direto quebrava o soltar no campo com ReferenceError.
+    function escNomeCampo(t) {
+        return String(t ?? '').replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Arrastar jogador da lista lateral
+    function dragJogador(ev, jogadorId, jogadorNome, jogadorNumero, jogadorFoto) {
+        draggingPosicao = false;
+        dragData = { jogadorId: String(jogadorId), jogadorNome, jogadorNumero, jogadorFoto };
+        ev.dataTransfer.setData("text/plain", String(jogadorId));
+    }
+
+    // ── Soltar jogador em slot do campo ───────────────────────────────────
+    function dropEscalacao(ev, index) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (draggingPosicao) return;
+
+        const { jogadorId, jogadorNome, jogadorNumero, jogadorFoto } = dragData;
+        if (!jogadorId) return;
+
+        if (usados.has(jogadorId)) {
+            alert("Esse jogador já está em campo!");
+            return;
+        }
+
+        const hidden    = document.getElementById(`escalacao_${index}__JogadorId`);
+        if (!hidden) return;
+
+        const antigoId  = hidden.value;
+        if (antigoId) desmarcarUsado(antigoId);
+
+        hidden.value = jogadorId;
+        marcarUsado(jogadorId);
+
+        const posEl      = document.querySelector(`.posicao-drop[data-index='${index}']`);
+        const nomePosicao = posEl.dataset.posicao;
+
+        const foto = jogadorFoto
+            ? `<img class="player-foto" src="${jogadorFoto}" alt="" loading="lazy" />`
+            : '';
+
+        posEl.innerHTML = `
+            <span>${nomePosicao}</span>
+            <div class="player-circle player-circle-team${jogadorFoto ? ' tem-foto' : ''}">
+                ${foto}<span class="player-num">${jogadorNumero}</span>
+            </div>
+            <div class="player-name">${escNomeCampo(jogadorNome)}</div>`;
+    }
+
+    // ── Arrastar posição já no campo (reposicionar) ────────────────────────
+    function dragPosicao(ev, index) {
+        draggingPosicao   = true;
+        posicaoArrastando = index;
+        ev.dataTransfer.setData("text/plain", String(index));
+    }
+
+    // Drop no fundo do campo para reposicionar slot
+    function dropNoCampo(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        if (!draggingPosicao || posicaoArrastando === null) return;
+
+        const index = posicaoArrastando;
+        const campo = document.getElementById("campo");
+        const rect  = campo.getBoundingClientRect();
+
+        const newX = Math.round(((ev.clientX - rect.left)  / rect.width)  * 100);
+        const newY = Math.round(((ev.clientY - rect.top)   / rect.height) * 100);
+
+        if (newX < 0 || newX > 100 || newY < 0 || newY > 100) return;
+
+        const el = document.querySelector(`.posicao-drop[data-index='${index}']`);
+        if (!el) return;
+
+        el.style.left = newX + "%";
+        el.style.top  = newY + "%";
+
+        document.getElementById(`escalacao_${index}__PosicaoX`).value = newX;
+        document.getElementById(`escalacao_${index}__PosicaoY`).value = newY;
+
+        draggingPosicao   = false;
+        posicaoArrastando = null;
+    }
+
+    // Inicializa ao carregar
+    initUsados();
+</script>
 
 <script>
 // Painel de transferências: uma chamada ao servidor por temporada/janela.
@@ -2125,21 +2013,6 @@ var Transferencias = (function () {
 </script>
 
 
-<script>
-    // Painéis recolhíveis: Estatísticas da Temporada, Arsenal de Jogadas e Estatísticas do Elenco.
-    function toggleAccordion(btn) {
-        const body = btn.nextElementSibling;
-        const chevron = btn.querySelector('.acc-chevron');
-        const estavaFechado = body.hasAttribute('hidden');
-        if (estavaFechado) {
-            body.removeAttribute('hidden');
-            chevron.textContent = '▾';
-        } else {
-            body.setAttribute('hidden', '');
-            chevron.textContent = '▸';
-        }
-    }
-</script>
 
 <script src="~/lib/chartjs/chart.umd.min.js"></script>
 <script>
@@ -3384,7 +3257,7 @@ function buscarEstatisticasApi() { Estatisticas.buscar(); }
                 renderTabela();
             }
 
-            // Os gráficos só podem nascer com o painel visível: com o acordeão fechado
+            // Os gráficos só podem nascer com o painel visível: com a aba escondida
             // o canvas tem largura/altura zero e o Chart.js desenha quebrado.
             let painelMontado = false;
             function montarPainelElenco() {
@@ -3405,12 +3278,8 @@ function buscarEstatisticasApi() { Estatisticas.buscar(); }
                 if (painelMontado) montarRankings();
             });
 
-            document.getElementById('elenco-acc-header').addEventListener('click', montarPainelElenco);
-
-            // Veio com ?temporadaElenco= na URL: o painel já nasce aberto, então monta agora.
-            if (!document.querySelector('#painel-elenco-stats .acc-body').hasAttribute('hidden')) {
-                montarPainelElenco();
-            }
+            // Chamado pela aba Estatísticas (js/time-detalhes.js) quando ela aparece.
+            window.montarPainelElenco = montarPainelElenco;
         })();
     </script>
 }
@@ -3547,3 +3416,8 @@ function buscarEstatisticasApi() { Estatisticas.buscar(); }
         }).observe(cont, { childList: true, subtree: true });
     })();
 </script>
+
+<script>
+    window.TIME_CAMPANHAS = @Html.Raw(Json.Serialize(Model.Campanhas));
+</script>
+<script src="~/js/time-detalhes.js" asp-append-version="true"></script>

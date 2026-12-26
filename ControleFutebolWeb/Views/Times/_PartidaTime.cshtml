@@ -1,0 +1,46 @@
+@model ControleFutebolWeb.Models.PartidaTimeLinha
+@using ControleFutebolWeb.Helpers
+@* Um jogo do clube, com o placar do ponto de vista dele. data-temporada e
+   data-comp são o que os filtros da página do clube leem. *@
+@{
+    var jogo = Model.Jogo;
+    var emCasa = jogo.TimeCasaId == Model.TimeId;
+    var adv = emCasa ? jogo.TimeVisitante : jogo.TimeCasa;
+    var nomeComp = CampanhaTimeHelper.NomeCompeticao(jogo);
+    var logoComp = CompeticaoHelper.GetLogoCompeticao(jogo.CompeticaoId, jogo.Competicao?.LogoUrl);
+    var realizado = CampanhaTimeHelper.TemPlacar(jogo);
+    var res = realizado ? CampanhaTimeHelper.Resultado(Model.TimeId, jogo) : "";
+    var resNome = res == "V" ? "Vitória" : res == "D" ? "Derrota" : "Empate";
+    var analisado = jogo.Analisado == 1;
+}
+<a asp-controller="Jogos" asp-action="Analisar" asp-route-id="@jogo.Id" class="ctd-partida"
+   data-temporada="@jogo.Temporada" data-comp="@nomeComp" title="@nomeComp">
+    <img class="ctd-partida-comp" src="@logoComp" alt="@nomeComp" loading="lazy" />
+    <span class="ctd-partida-data">@DateHelper.FormatarData(jogo.Data, "dd/MM")<small>@DateHelper.FormatarData(jogo.Data, realizado ? "yyyy" : "HH:mm")</small></span>
+    <span class="ctd-partida-adv">
+        @if (!string.IsNullOrEmpty(adv?.EscudoUrl))
+        {
+            <img src="@Url.Action("Imagem", "MediaProxy", new { url = adv.EscudoUrl })" alt="" loading="lazy" />
+        }
+        <span>@adv?.Nome</span>
+        <small>@(emCasa ? "casa" : "fora")</small>
+    </span>
+    <span class="ctd-partida-nome-comp">@nomeComp</span>
+    @if (realizado)
+    {
+        <span class="ctd-partida-res">
+            @if (jogo.PenaltisCasa.HasValue && jogo.PenaltisVisitante.HasValue)
+            {
+                <small>(@(emCasa ? jogo.PenaltisCasa : jogo.PenaltisVisitante)–@(emCasa ? jogo.PenaltisVisitante : jogo.PenaltisCasa) pên.)</small>
+            }
+            <span class="ctd-res-tag @res.ToLowerInvariant()" title="@resNome" aria-label="@resNome">@res</span>
+            @(emCasa ? jogo.PlacarCasa : jogo.PlacarVisitante)–@(emCasa ? jogo.PlacarVisitante : jogo.PlacarCasa)
+        </span>
+        <span class="ctd-partida-status @(analisado ? "feito" : "")">@(analisado ? "✓ Analisado" : "Analisar")</span>
+    }
+    else
+    {
+        <span class="ctd-partida-res agendado">a jogar</span>
+        <span class="ctd-partida-status">Analisar</span>
+    }
+</a>

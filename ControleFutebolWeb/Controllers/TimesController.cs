@@ -595,7 +595,8 @@ namespace ControleFutebolWeb.Controllers
                 TemporadaElencoSelecionada = temporadaSelecionada,
                 EscalacaoUltimoJogo = ultima?.Jogo,
                 FormacaoExibidaId = ultima?.FormacaoId ?? time.FormacaoPadraoId,
-                FormacaoExibidaNome = ultima?.FormacaoNome ?? time.FormacaoPadrao?.Nome
+                FormacaoExibidaNome = ultima?.FormacaoNome ?? time.FormacaoPadrao?.Nome,
+                Campanhas = CampanhaTimeHelper.Recortes(id, jogosPassados)
             };
 
             return View(viewModel);

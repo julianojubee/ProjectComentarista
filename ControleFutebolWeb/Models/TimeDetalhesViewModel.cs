@@ -33,7 +33,12 @@
         // Formação do campinho: a do último jogo quando há um, senão a padrão.
         public int FormacaoExibidaId { get; set; }
         public string? FormacaoExibidaNome { get; set; }
+        // Jogos, resultados e gols: o total e cada combinação de temporada e competição.
+        public List<Helpers.RecorteCampanha> Campanhas { get; set; } = new();
     }
+
+    // Uma linha da lista de partidas (Views/Times/_PartidaTime.cshtml).
+    public record PartidaTimeLinha(Jogo Jogo, int TimeId);
 
     public class CompeticaoApiItem
     {
