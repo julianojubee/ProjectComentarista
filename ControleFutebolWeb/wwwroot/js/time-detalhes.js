@@ -41,7 +41,8 @@
     // ── Filtros ───────────────────────────────────────────────────────────
     const RECORTES = window.TIME_CAMPANHAS || [];
     const limite = id => id === 'tdFuturos' ? 5 : 20; // poucos futuros, para os resultados ficarem perto do topo
-    const filtro = { temporada: 0, comp: '' };
+    const filtro = { temporada: Number($('tdTemporada')?.value) || 0, comp: '' };
+    const ultimaTemporada = Math.max(0, ...RECORTES.map(r => r.temporada));
     const abertas = new Set(); // listas em que a pessoa pediu para ver tudo
 
     const recorte = (temporada, comp) => RECORTES.find(r => r.temporada === temporada && r.competicao === comp);
@@ -59,10 +60,15 @@
         return ano ? `Todas as competições de ${ano}` : 'Todas as temporadas e competições';
     }
 
+    // Jogo marcado de uma temporada que ainda não começou aparece junto com a mais recente:
+    // sem jogos realizados, ela não está no filtro.
+    const daTemporada = t => !filtro.temporada || t === filtro.temporada ||
+        (filtro.temporada === ultimaTemporada && t > ultimaTemporada);
+
     // Linhas da lista que passam no filtro, na ordem da tela
     const filtradas = lista => lista
         ? todos('.ctd-partida', lista).filter(l =>
-            (!filtro.temporada || Number(l.dataset.temporada) === filtro.temporada) &&
+            daTemporada(Number(l.dataset.temporada)) &&
             (!filtro.comp || l.dataset.comp === filtro.comp))
         : [];
 

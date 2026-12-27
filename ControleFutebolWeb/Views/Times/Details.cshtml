@@ -12,8 +12,10 @@
     string NomeResultado(string r) => r == "V" ? "Vitória" : r == "D" ? "Derrota" : "Empate";
 
     var ptBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
-    var total = Model.Campanhas[0];
     var temporadas = Model.Campanhas.Select(r => r.Temporada).Where(x => x > 0).Distinct().ToList();
+    // A página abre na temporada mais recente com jogos; "Todas as temporadas" fica no filtro.
+    var temporadaInicial = temporadas.Count > 1 ? temporadas[0] : 0;
+    var total = Model.Campanhas.First(r => r.Temporada == temporadaInicial && r.Competicao == "");
     var competicoes = Model.Campanhas.Where(r => r.Temporada == 0 && r.Competicao != "").ToList();
     var temJogos = total.Total.Jogos > 0 || Model.JogosFuturos.Any();
     var temEscalados = Model.TimeEscalacaoPadrao.Any(e => e.Jogador != null);
@@ -688,7 +690,7 @@
                 <span class="d" data-b="derrotas" style="flex-grow:@total.Total.Derrotas"></span>
             </div>
             <div class="td-campanha-pe">
-                <span id="tdRecorte">@(temporadas.Count == 1 ? $"Todas as competições de {temporadas[0]}" : "Todas as temporadas e competições")</span>
+                <span id="tdRecorte">@(temporadas.Count > 0 ? $"Todas as competições de {temporadas[0]}" : "Todas as temporadas e competições")</span>
                 <span class="td-forma">
                     Últimos @formaTime.Count
                     @foreach (var r in formaTime)
@@ -715,11 +717,11 @@
         <div class="td-filtros" id="tdFiltros">
             @if (temporadas.Count > 1)
             {
-                <select id="tdTemporada" class="ctd-select" aria-label="Temporada">
+                <select id="tdTemporada" class="ctd-select" aria-label="Temporada" autocomplete="off">
                     <option value="0">Todas as temporadas</option>
                     @foreach (var temporada in temporadas)
                     {
-                        <option value="@temporada">@temporada</option>
+                        <option value="@temporada" selected="@(temporada == temporadaInicial)">@temporada</option>
                     }
                 </select>
             }

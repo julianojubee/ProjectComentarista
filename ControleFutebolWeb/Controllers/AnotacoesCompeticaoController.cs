@@ -1,5 +1,6 @@
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Models;
+using ControleFutebolWeb.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ControleFutebolWeb.Controllers
 {
     // Anotações sobre uma competição — espelha /AnotacoesTreinador, só que o dono é o
-    // torneio. Como no treinador, não há seções "puxadas" de outros lugares: não existe
-    // menção "@Nome" nem tag de observação de jogo para competição.
+    // torneio. Mostra também as observações escritas na análise dos jogos com a tag
+    // Competição.
     [Authorize]
     public class AnotacoesCompeticaoController : Controller
     {
@@ -64,7 +65,45 @@ namespace ControleFutebolWeb.Controllers
             ViewBag.Q = q;
             ViewBag.ReturnUrl = VoltarPara(returnUrl);
             ViewBag.ContagemCategorias = contagemCategorias;
+            await CarregarObservacoesJogosAsync(competicaoId, uid, q);
             return View(anotacoes);
+        }
+
+        // Observações do próprio usuário com a tag Competição nos jogos deste torneio,
+        // agrupadas por jogo, e os jogadores citados nelas com "@Nome" (viram link).
+        private async Task CarregarObservacoesJogosAsync(int competicaoId, string? uid, string? q)
+        {
+            var observacoes = (await _context.ObservacoesJogoTag
+                    .AsNoTracking()
+                    .Where(o => o.UsuarioId == uid && o.Tipo == "COMPETICAO" && o.Jogo.CompeticaoId == competicaoId)
+                    .Include(o => o.Jogo).ThenInclude(g => g.TimeCasa)
+                    .Include(o => o.Jogo).ThenInclude(g => g.TimeVisitante)
+                    .OrderBy(o => o.Ordem)
+                    .ToListAsync())
+                .Where(o => string.IsNullOrWhiteSpace(q) || o.Texto.Contains(q, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            var ids = observacoes.Select(o => o.Id).ToList();
+            var citados = await _context.ObservacoesJogoTagMencoes
+                .AsNoTracking()
+                .Where(m => ids.Contains(m.ObservacaoJogoTagId))
+                .Select(m => m.Jogador)
+                .ToListAsync();
+
+            ViewBag.ObservacoesJogos = observacoes
+                .GroupBy(o => o.JogoId)
+                .Select(g => new ObservacaoJogoCompeticaoViewModel
+                {
+                    Jogo = g.First().Jogo,
+                    Observacoes = g.Select(o => o.Texto).ToList()
+                })
+                .OrderByDescending(o => o.Jogo.Data ?? DateTime.MinValue)
+                .ToList();
+            ViewBag.JogadoresMencao = citados
+                .DistinctBy(j => j.Id)
+                .Where(j => !string.IsNullOrWhiteSpace(j.NomeExibicao))
+                .Select(j => new JogadorMencaoViewModel { Id = j.Id, Nome = j.NomeExibicao })
+                .ToList();
         }
 
         // GET: /AnotacoesCompeticao/Nova?competicaoId=1

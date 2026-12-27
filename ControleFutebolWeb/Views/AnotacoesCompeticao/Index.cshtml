@@ -5,6 +5,8 @@
     var q = (string?)ViewBag.Q;
     ViewData["Title"] = $"Anotações — {competicao.Nome}";
 
+    var obsJogos = ViewBag.ObservacoesJogos as List<ControleFutebolWeb.Models.ViewModels.ObservacaoJogoCompeticaoViewModel>
+        ?? new List<ControleFutebolWeb.Models.ViewModels.ObservacaoJogoCompeticaoViewModel>();
     var contagemCategorias = ViewBag.ContagemCategorias as Dictionary<string, int> ?? new Dictionary<string, int>();
 
     int TotalAnotacoes() => contagemCategorias.Values.Sum();
@@ -38,6 +40,35 @@
         return sb.ToString();
     }
 
+    var jogadoresMencao = ViewBag.JogadoresMencao as List<ControleFutebolWeb.Models.ViewModels.JogadorMencaoViewModel>
+        ?? new List<ControleFutebolWeb.Models.ViewModels.JogadorMencaoViewModel>();
+
+    // Transforma "@Nome do Jogador" em link para o perfil dele. Recebe o HTML já
+    // escapado (saída de Realcar), então os nomes também são escapados antes de
+    // virarem padrão. Numa passada só e com os nomes mais longos primeiro, para
+    // "@João Silva" não ser cortado no meio por um "@João".
+    string ComMencoes(string html)
+    {
+        if (jogadoresMencao.Count == 0) return html;
+
+        var idPorNome = new Dictionary<string, int>();
+        foreach (var j in jogadoresMencao)
+        {
+            var nomeEsc = System.Web.HttpUtility.HtmlEncode(j.Nome);
+            if (!idPorNome.ContainsKey(nomeEsc)) idPorNome[nomeEsc] = j.Id;
+        }
+
+        var alternativas = idPorNome.Keys
+            .OrderByDescending(n => n.Length)
+            .Select(System.Text.RegularExpressions.Regex.Escape);
+        var regex = new System.Text.RegularExpressions.Regex("@(" + string.Join("|", alternativas) + ")");
+
+        return regex.Replace(html, m =>
+            $"<a class=\"obs-mencao\" href=\"/Jogadores/Estatisticas/{idPorNome[m.Groups[1].Value]}\">@{m.Groups[1].Value}</a>");
+    }
+
+    string Formatar(string texto) => ComMencoes(Realcar(texto));
+
     string[] categorias = ControleFutebolWeb.Helpers.CategoriaAnotacaoCompeticao.Todas;
 
     // Tela de origem (Brasileirão, Libertadores…) quando o usuário chegou por uma
@@ -48,6 +79,38 @@
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/anotacoes.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/mencao-jogador.css" asp-append-version="true" />
+
+<style>
+    /* Observações escritas na análise dos jogos */
+    .an-obs { margin-top: 32px; }
+    .an-obs > summary {
+        list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px;
+        padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--line);
+    }
+    .an-obs > summary::-webkit-details-marker { display: none; }
+    .an-obs > summary h2 { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.3rem; font-weight: 700; color: var(--text-strong); margin: 0; }
+    .an-obs > summary span { font-size: .84rem; color: var(--text-dim); }
+    .an-obs > summary::after { content: ""; margin-left: auto; align-self: center; width: 8px; height: 8px; border-right: 2px solid var(--text-dim); border-bottom: 2px solid var(--text-dim); transform: rotate(45deg); }
+    .an-obs[open] > summary::after { transform: rotate(-135deg); }
+
+    .an-game-card { background: var(--p-1); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+    .an-game-head { display: flex; align-items: center; gap: 8px 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .an-game-teams { display: flex; align-items: center; gap: 7px; flex: 1; flex-wrap: wrap; min-width: 0; }
+    .an-game-teams img { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
+    .an-game-teams span.time { font-size: .88rem; font-weight: 600; color: var(--text-strong); }
+    .an-game-score { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+    .an-game-pen { font-size: .78rem; color: var(--text-dim); }
+    .an-game-meta { font-size: .8rem; color: var(--text-dim); }
+
+    .an-game-obs-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 1.1rem; }
+    .an-game-obs-list li { font-size: .9rem; color: var(--text-muted); line-height: 1.6; }
+    .an-game-obs-list li::marker { color: #d4a520; }
+
+    .an-game-footer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); display: flex; justify-content: flex-end; }
+    .an .an-analisar-link { font-size: .84rem; color: var(--text-muted); font-weight: 600; }
+    .an .an-analisar-link:hover { color: var(--gold-ink); }
+</style>
 
 <div class="an">
 
@@ -181,6 +244,53 @@
                         </div>
                     </div>
                 }
+            }
+
+            @if (obsJogos.Any())
+            {
+                <details class="an-obs" open>
+                    <summary>
+                        <h2>Observações dos jogos</h2>
+                        <span>@(obsJogos.Count == 1 ? "1 jogo" : $"{obsJogos.Count} jogos")</span>
+                    </summary>
+                    @foreach (var oj in obsJogos)
+                    {
+                        var j = oj.Jogo;
+                        <div class="an-game-card">
+                            <div class="an-game-head">
+                                <div class="an-game-teams">
+                                    @if (!string.IsNullOrEmpty(j.TimeCasa?.EscudoUrl))
+                                    {
+                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = j.TimeCasa.EscudoUrl })" alt="" loading="lazy" />
+                                    }
+                                    <span class="time">@j.TimeCasa?.Nome</span>
+                                    <span class="an-game-score">@(j.PlacarCasa?.ToString() ?? "-") x @(j.PlacarVisitante?.ToString() ?? "-")</span>
+                                    <span class="time">@j.TimeVisitante?.Nome</span>
+                                    @if (!string.IsNullOrEmpty(j.TimeVisitante?.EscudoUrl))
+                                    {
+                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = j.TimeVisitante.EscudoUrl })" alt="" loading="lazy" />
+                                    }
+                                    @if (j.PenaltisCasa.HasValue && j.PenaltisVisitante.HasValue)
+                                    {
+                                        <span class="an-game-pen">(@j.PenaltisCasa x @j.PenaltisVisitante nos pênaltis)</span>
+                                    }
+                                </div>
+                                <div class="an-game-meta">
+                                    @(j.Data.HasValue ? DateHelper.FormatarData(j.Data, "dd/MM/yyyy") : "")
+                                </div>
+                            </div>
+                            <ul class="an-game-obs-list">
+                                @foreach (var linha in oj.Observacoes)
+                                {
+                                    <li>@Html.Raw(Formatar(linha))</li>
+                                }
+                            </ul>
+                            <div class="an-game-footer">
+                                <a asp-controller="Jogos" asp-action="Analisar" asp-route-id="@j.Id" class="an-analisar-link">Ver análise do jogo</a>
+                            </div>
+                        </div>
+                    }
+                </details>
             }
         </div>
 

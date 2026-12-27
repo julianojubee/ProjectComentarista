@@ -182,6 +182,9 @@ namespace ControleFutebolWeb.Services
             // Conference League: o futnatv usa o apelido ("Hearts") ou corta parte do nome.
             // O Saburtalo mudou de nome para Iberia 1999, e o nosso cadastro tem o antigo.
             new[] { "heart of midlothian", "hearts" },
+            // Campeonato Escocês: a api-football abrevia o "United". O Dundee FC é outro clube
+            // (vira só "dundee") e fica fora do grupo.
+            new[] { "dundee utd", "dundee united" },
             new[] { "egnatia rrogozhine", "egnatia" },
             new[] { "saburtalo", "iberia tbilisi", "iberia 1999" },
             new[] { "inter club d'escaldes", "inter escaldes" },
@@ -225,6 +228,8 @@ namespace ControleFutebolWeb.Services
                     "uefa europa conference league", "pre conference league" },
             new[] { "bundesliga", "campeonato alemao" },
             new[] { "ligue 1", "campeonato frances" },
+            // O nosso cadastro guarda o nome cru da api-football, "Premiership", sem o país.
+            new[] { "premiership", "scottish premiership", "campeonato escoces" },
             // Nosso cadastro diz "Holandês"; o futnatv diz "Neerlandês".
             new[] { "campeonato holandes", "eredivisie", "campeonato neerlandes" },
             new[] { "copa do mundo", "copa do mundo fifa" },

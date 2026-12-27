@@ -26,6 +26,7 @@ namespace ControleFutebolWeb.Tests.Helpers
         [InlineData("League Cup", "Copa da Liga Inglesa")]
         [InlineData("Copa da Liga Inglesa", "Copa da Liga Inglesa")]
         [InlineData("Europa Conference League", "Conference League")]
+        [InlineData("Premiership", "Campeonato Escocês")]
         public void CompeticoesEquivalentes_Correspondem(string nomeBanco, string nomeFutnatv)
         {
             Assert.True(TimeNomeMatcher.SaoMesmaCompeticao(nomeBanco, nomeFutnatv));
@@ -46,9 +47,34 @@ namespace ControleFutebolWeb.Tests.Helpers
         [InlineData("Europa Conference League", "Europa League")]
         [InlineData("Europa League", "Conference League")]
         [InlineData("Champions League", "Conference League")]
+        [InlineData("Premier League", "Campeonato Escocês")]
+        [InlineData("Premiership", "Campeonato Inglês")]
         public void CompeticoesDiferentes_NaoCorrespondem(string nomeBanco, string nomeFutnatv)
         {
             Assert.False(TimeNomeMatcher.SaoMesmaCompeticao(nomeBanco, nomeFutnatv));
+        }
+
+        // Campeonato Escocês: nomes do nosso cadastro x grade do futnatv de dez/2026.
+        [Theory]
+        [InlineData("Heart Of Midlothian", "Hibernian", "Hearts", "Hibernian")]
+        [InlineData("Aberdeen", "Celtic", "Aberdeen", "Celtic")]
+        [InlineData("Celtic", "Motherwell", "Celtic", "Motherwell")]
+        [InlineData("Kilmarnock", "Rangers", "Kilmarnock", "Rangers")]
+        [InlineData("Dundee Utd", "Celtic", "Dundee United", "Celtic")]
+        [InlineData("Rangers", "Dundee", "Rangers", "Dundee FC")]
+        [InlineData("Dundee", "Dundee Utd", "Dundee FC", "Dundee United")]
+        public void CampeonatoEscoces_CasaComOFutnatv(
+            string casa, string fora, string casaFutnatv, string foraFutnatv)
+        {
+            Assert.True(TimeNomeMatcher.SaoMesmoTime(casa, casaFutnatv));
+            Assert.True(TimeNomeMatcher.SaoMesmoTime(fora, foraFutnatv));
+        }
+
+        [Fact]
+        public void DundeeEDundeeUnited_SaoClubesDiferentes()
+        {
+            Assert.False(TimeNomeMatcher.SaoMesmoTime("Dundee", "Dundee United"));
+            Assert.False(TimeNomeMatcher.SaoMesmoTime("Dundee Utd", "Dundee FC"));
         }
 
         // Os 18 jogos da rodada de 17/12/2026: nomes do nosso cadastro x grade do futnatv.
