@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using ControleFutebolWeb.Filters;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.Campeonatos;
 using ControleFutebolWeb.Models.ViewModels;
@@ -815,16 +816,31 @@ namespace ControleFutebolWeb.Controllers
             var usuario = await _userManager.FindByIdAsync(id);
             if (usuario != null)
             {
-                try
+                // Posts públicos não podem sumir junto com o usuário (FK Restrict em
+                // blogposts.autorid). Exclua/reatribua os posts antes.
+                if (await _context.BlogPosts.AnyAsync(p => p.AutorId == id))
                 {
-                    await _userManager.DeleteAsync(usuario);
-                }
-                catch (Microsoft.EntityFrameworkCore.DbUpdateException)
-                {
-                    // FK Restrict em blogposts.autorid: posts públicos não podem
-                    // sumir junto com o usuário. Exclua/reatribua os posts antes.
                     TempData["Erro"] = $"{usuario.Nome} tem posts no blog e não pode ser excluído. " +
                         "Exclua os posts dele em /blog/admin antes.";
+                    return RedirectToAction("Usuarios");
+                }
+
+                // Tudo ou nada: se a conta não sair, os dados dela voltam. O UserManager
+                // usa este mesmo contexto, então entra na transação.
+                await using var transacao = await _context.Database.BeginTransactionAsync();
+                try
+                {
+                    await ExclusaoUsuarioHelper.ApagarDadosPessoaisAsync(_context, id);
+                    var resultado = await _userManager.DeleteAsync(usuario);
+                    if (!resultado.Succeeded)
+                        throw new DbUpdateException(string.Join(" ", resultado.Errors.Select(e => e.Description)));
+                    await transacao.CommitAsync();
+                }
+                catch (DbUpdateException ex)
+                {
+                    await transacao.RollbackAsync();
+                    _logger.LogError(ex, "[ExcluirUsuario] Falha ao excluir o usuário {Id}.", id);
+                    TempData["Erro"] = $"Não foi possível excluir {usuario.Nome}. Nada foi apagado.";
                     return RedirectToAction("Usuarios");
                 }
             }
