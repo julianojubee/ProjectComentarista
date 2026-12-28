@@ -399,6 +399,11 @@ namespace ControleFutebolWeb.Services
 
         [JsonPropertyName("grid")]
         public string? Grid { get; set; }
+
+        // Id que a API mandou para este jogador e é de outro (ver IdRepetidoApiFootball).
+        // A busca por nome pula o cadastro com este id.
+        [JsonIgnore]
+        public int? IdRepetido { get; set; }
     }
 
     // ── Players (estatísticas individuais) ───────────────────────────────────
@@ -472,6 +477,9 @@ namespace ControleFutebolWeb.Services
     {
         [JsonPropertyName("minutes")]
         public int? Minutes { get; set; }
+
+        [JsonPropertyName("number")]
+        public int? Number { get; set; }
 
         [JsonPropertyName("position")]
         public string? Position { get; set; }

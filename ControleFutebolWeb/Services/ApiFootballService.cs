@@ -269,6 +269,7 @@ namespace ControleFutebolWeb.Services
                         detalhado = await BuscarDetalhesFixtureAsync(fx.Fixture.Id, ct) ?? fx;
                     }
                     await CorrigirTimesTrocadosAsync(context, detalhado, ct);
+                    await SepararIdsRepetidosAsync(context, detalhado, ct);
 
                     var (timeCasa, casaCriado) = await ResolverOuCriarTime(context,
                         detalhado.Teams.Home.Name, detalhado.Teams.Home.Id,
@@ -1549,8 +1550,54 @@ namespace ControleFutebolWeb.Services
             FutebolContext context, long fixtureId, CancellationToken ct)
         {
             var fx = await BuscarDetalhesFixtureAsync(fixtureId, ct);
-            if (fx != null) await CorrigirTimesTrocadosAsync(context, fx, ct);
+            if (fx != null)
+            {
+                await CorrigirTimesTrocadosAsync(context, fx, ct);
+                await SepararIdsRepetidosAsync(context, fx, ct);
+            }
             return fx;
+        }
+
+        /// <summary>
+        /// Desfaz no fixture o id que a api-football mandou para duas pessoas (ver
+        /// IdRepetidoApiFootball), antes que os números de uma sejam gravados na outra.
+        /// </summary>
+        private async Task SepararIdsRepetidosAsync(FutebolContext context, AfFixture fx, CancellationToken ct)
+        {
+            if (!fx.Lineups.Any()) return;
+
+            var ids = fx.Lineups.SelectMany(l => l.StartXI.Concat(l.Substitutes))
+                .Select(p => (long)(p.Player.Id ?? 0))
+                .Concat(fx.Players.SelectMany(t => t.Players).Select(p => (long)p.Player.Id))
+                .Where(id => id > 0).Distinct().ToList();
+            var times = new int?[] { fx.Teams.Home.Id, fx.Teams.Away.Id };
+
+            var cadastros = (await context.Jogadores.AsNoTracking()
+                    .Where(j => (j.IdApi != null && ids.Contains(j.IdApi.Value)) ||
+                                times.Contains(j.Time.IdApi) ||
+                                (j.Selecao != null && times.Contains(j.Selecao.IdApi)))
+                    .Select(j => new
+                    {
+                        j.IdApi, j.Nome, j.PrimeiroNome, j.UltimoNome, j.NumeroCamisa, j.Posicao,
+                        TimeIdApi = j.Time.IdApi,
+                        SelecaoIdApi = j.Selecao != null ? j.Selecao.IdApi : (int?)null
+                    })
+                    .ToListAsync(ct))
+                .Select(j => new IdRepetidoApiFootball.Cadastro(j.IdApi, j.Nome,
+                    $"{j.PrimeiroNome} {j.UltimoNome}".Trim(), j.NumeroCamisa, j.Posicao, j.TimeIdApi, j.SelecaoIdApi))
+                .ToList();
+
+            var avisos = IdRepetidoApiFootball.Separar(fx, cadastros);
+            if (avisos.Count == 0) return;
+
+            var detalhes = $"apifoot:{fx.Fixture.Id} {fx.Teams.Home.Name} × {fx.Teams.Away.Name}: {string.Join("; ", avisos)}";
+            _logger.LogWarning("[ApiFoot] Id repetido na fonte: {Detalhes}", detalhes);
+
+            // O mesmo jogo volta a cada sincronização; o aviso só precisa entrar uma vez.
+            if (!await context.TransfermarktSincronizacaoLogs.AnyAsync(l =>
+                    l.Tipo == LogFonteExterna.TipoApiFootball && l.Detalhes == detalhes, ct))
+                await LogFonteExterna.RegistrarAsync(context, LogFonteExterna.TipoApiFootball,
+                    "id repetido para dois jogadores", false, null, detalhes, ct);
         }
 
         /// <summary>O jogo já gravado para este fixture está com casa e visitante ao contrário do fixture?</summary>
@@ -2813,7 +2860,7 @@ namespace ControleFutebolWeb.Services
             // info.Id null = jogador ainda sem id na api-football (estreante):
             // ResolverJogador cria/casa por nome e vincula o id quando ele existir.
             var jogador = await ResolverJogador(context, info.Id ?? 0, info.Name, time, map, ct, info.Number, posicao, jogo, mapSemId,
-                origemLineupConfiavel: true, permitirTrocaClube: permitirTrocaClube);
+                origemLineupConfiavel: true, permitirTrocaClube: permitirTrocaClube, idDeOutro: info.IdRepetido);
             if (jogador == null) return;
 
             context.Escalacoes.Add(new Escalacao
@@ -2938,7 +2985,8 @@ namespace ControleFutebolWeb.Services
             Jogo? jogo = null,
             Dictionary<string, Jogador>? mapSemId = null,
             bool origemLineupConfiavel = false,
-            bool permitirTrocaClube = true)
+            bool permitirTrocaClube = true,
+            long? idDeOutro = null)
         {
             // A api-football manda jogadores estreantes sem id (id null na lineup,
             // 0 nas estatísticas) até cadastrá-los na base dela. Eles são salvos com
@@ -2975,6 +3023,7 @@ namespace ControleFutebolWeb.Services
                 jogador = await context.Jogadores
                     .Include(j => j.Time)
                     .FirstOrDefaultAsync(j => j.Nome == nome &&
+                        (idDeOutro == null || j.IdApi != idDeOutro) &&
                         (j.TimeId == time.Id || j.SelecaoId == time.Id), ct);
 
             // Por nome aproximado entre os jogadores do time ainda sem IdApi: são os

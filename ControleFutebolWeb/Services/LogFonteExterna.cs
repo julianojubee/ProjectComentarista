@@ -19,6 +19,7 @@ namespace ControleFutebolWeb.Services
     /// </summary>
     public static class LogFonteExterna
     {
+        public const string TipoApiFootball = "api-football";
         public const string TipoEspn = "ESPN";
         public const string TipoFotMob = "FotMob";
         public const string TipoFifa = "FIFA";
