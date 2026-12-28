@@ -1,5 +1,5 @@
 /* Janela "Imagem para postar" (Views/Creators/_ImagemParaPostar), comum às
-   ferramentas de /creators que geram PNG. Tokens e formulário: creators.css. */
+   ferramentas de /creators que geram PNG e à página do jogador. */
 
 .cs-principal {
     height: 38px; padding: 0 18px; border: 0; border-radius: 8px; background: #d4a520; color: #0a1628;
@@ -36,7 +36,19 @@
 .cs-arte fieldset input:focus-visible + span { outline: 2px solid #d4a520; outline-offset: 2px; }
 .cs-formatos i { height: 32px; border: 2px solid currentColor; border-radius: 3px; }
 .cs-temas i { width: 100%; max-width: 64px; height: 20px; border-radius: 4px; border: 1px solid var(--line-strong); }
-.cs-arte .cr-campo-form { min-width: 0; }
+/* Os campos são os de creators.css, repetidos para a janela servir também à página
+   do jogador, que não carrega aquele arquivo. */
+.cs-arte { font-family: 'Barlow', Arial, sans-serif; }
+.cs-arte .cr-campo-form { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cs-arte .cr-campo-form label { font-size: .82rem; font-weight: 600; color: var(--text-muted); }
+.cs-arte :is(.cr-select, .cr-trocar) {
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--p-0); color: var(--text);
+    font-family: inherit; font-size: .9rem; font-weight: 600;
+}
+.cs-arte .cr-select { height: 38px; padding: 0 .7rem; }
+.cs-arte .cr-trocar { cursor: pointer; }
+.cs-arte :is(.cr-select, .cr-trocar):hover:not(:disabled) { border-color: #d4a520; }
+.cs-arte .cr-trocar:disabled { opacity: .45; cursor: default; }
 .cs-arte-acoes { display: grid; gap: 8px; margin-top: 4px; }
 .cs-arte-acoes button { height: 44px; }
 .cs-arte-acoes [hidden] { display: none; }

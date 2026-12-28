@@ -34,6 +34,9 @@
     var temporadasComDados = Model.Temporadas.Where(t => t.Competicoes.Count > 0).ToList();
     var temporadaAtual = temporadasComDados.FirstOrDefault(t => t.Competicoes.Any(c => c.Id == Model.CompeticaoSelecionada));
     var competicaoAtual = temporadaAtual?.Competicoes.First(c => c.Id == Model.CompeticaoSelecionada);
+    // Números do "Gerar card": acompanham a competição escolhida.
+    var card = CardJogadorHelper.DaCompeticao(Model,
+        competicaoAtual != null ? $"{competicaoAtual.Nome}, {temporadaAtual!.Nome}" : "Temporada atual");
 }
 
 @* Completa o topo da ficha com o que só a fonte sabe. *@
@@ -49,7 +52,8 @@
 }
 
 @* ── Desempenho na competição escolhida ──────────────────────────────── *@
-<div data-parte="desempenho" data-competicao="@Model.CompeticaoSelecionada" data-falhou="@(Model.TemDesempenho ? null : "1")">
+<div data-parte="desempenho" data-competicao="@Model.CompeticaoSelecionada" data-falhou="@(Model.TemDesempenho ? null : "1")"
+     data-card="@(card == null ? null : CardJogadorHelper.Json(card))">
     <div class="fj-sec-cab">
         <div>
             <h2 class="fj-titulo">Desempenho na competição</h2>

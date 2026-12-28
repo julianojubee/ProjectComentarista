@@ -72,6 +72,7 @@
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/ficha-jogador.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/creators-arte.css" asp-append-version="true" />
 <style>
     .je, .je *, .je *::before, .je *::after { box-sizing: border-box; }
 
@@ -483,6 +484,7 @@
             </div>
             <div class="fj-acoes">
                 <button type="button" class="fj-btn" onclick="abrirComparar()">Comparar</button>
+                <button type="button" class="fj-btn" onclick="jcAbrir()" title="Imagem com os números do jogador, para postar">Gerar card</button>
                 <a href="/AnotacoesJogador?jogadorId=@jog.Id" class="fj-btn">Observações</a>
                 <details class="je-mais" id="jeMais">
                     <summary class="fj-btn">Mais ▾</summary>
@@ -1121,6 +1123,71 @@
 </div>
 }
 
+@{
+    // ── Card para redes sociais (js/jogador-card.js) ──
+    // Sem os números da liga, o card sai com os dos jogos do site, no filtro das notas.
+    var numerosSite = new List<CardJogadorHelper.Numero> { new("Jogos", Model.JogosEmCampo.ToString()) };
+    if (temNota) { numerosSite.Add(new("Nota média", Model.MediaNotas.ToString("0.0", pt))); }
+    else { numerosSite.Add(new("Minutos", Model.TotalMinutos.ToString("N0", pt))); }
+    numerosSite.Add(new("Gols", Model.TotalGols.ToString()));
+    numerosSite.Add(new("Assistências", Model.TotalAssistencias.ToString()));
+
+    // O canvas só exporta imagem da mesma origem: tudo o que é de fora passa pelo
+    // MediaProxy. Host fora da lista dele falha, e o card sai com o número da camisa.
+    string? ImagemDoCard(string? url) =>
+        string.IsNullOrWhiteSpace(url) ? null
+        : url.StartsWith('/') ? url
+        : Url.Action("Imagem", "MediaProxy", new { url });
+
+    // Quem ainda não jogou no site sai com a ficha, em vez de uma fila de zeros.
+    var soFicha = Model.JogosEmCampo == 0;
+    if (soFicha)
+    {
+        numerosSite.Clear();
+        if (jog.Idade > 0) { numerosSite.Add(new("Idade", jog.Idade.ToString())); }
+        if (jog.Altura is int altCard) { numerosSite.Add(new("Altura", $"{(altCard / 100.0).ToString("0.00", pt)} m")); }
+        if (jog.NumeroCamisa is int camisa) { numerosSite.Add(new("Camisa", camisa.ToString())); }
+        if (jog.ValorMercado is long valorCard) { numerosSite.Add(new("Valor de mercado", ValorEuros.Formatar(valorCard))); }
+        if (numerosSite.Count == 0) { numerosSite.Add(new("Posição", string.IsNullOrWhiteSpace(jog.Posicao) ? "–" : jog.Posicao.Split('/')[0].Trim())); }
+    }
+
+    var periodoSite = soFicha ? "Ficha do jogador" : string.Join(", ", new[]
+    {
+        "Jogos no site",
+        competicoes.FirstOrDefault(c => c.Id == competicaoAtual)?.Nome,
+        temporadaAtual.HasValue ? temporadas.FirstOrDefault(t => t.Valor == temporadaAtual).Rotulo : null,
+    }.Where(x => !string.IsNullOrEmpty(x)));
+
+    var cardJogador = new
+    {
+        nome = jog.Nome,
+        numero = jog.NumeroCamisa?.ToString(),
+        foto = ImagemDoCard(jog.FotoUrl),
+        escudo = ImagemDoCard(jog.Time?.EscudoUrl),
+        subtitulo = string.Join(", ", new[]
+        {
+            jog.Time?.Nome,
+            string.IsNullOrWhiteSpace(jog.Posicao) ? null : jog.Posicao.Split('/')[0].Trim(),
+            jog.Idade > 0 ? $"{jog.Idade} anos" : null,
+        }.Where(x => !string.IsNullOrEmpty(x))),
+        cor = corClube,
+        tinta = tintaClube,
+        site = new CardJogadorHelper.Dados(periodoSite, "Médias por jogo", numerosSite,
+            (Model.Medias?.Metricas ?? new()).Take(CardJogadorHelper.MaximoDestaques)
+                .Select(x => new CardJogadorHelper.Destaque(x.Rotulo, x.Media.ToString("0.#", pt), null)).ToList(),
+            new()),
+    };
+    var janelaCard = new ControleFutebolWeb.Models.ViewModels.CreatorsArteViewModel
+    {
+        Ferramenta = "jogador", Titulo = jog.Nome, RotuloTemas = "Fundo",
+        Temas = new() { new("clube", "Clube", corClube), new("azul", "Escuro", "#101f38"), new("claro", "Claro", "#e3e9f0") },
+    };
+}
+<div id="jcDados" hidden data-card="@CardJogadorHelper.Json(cardJogador)"></div>
+<partial name="~/Views/Creators/_ImagemParaPostar.cshtml" model="janelaCard" />
+<script src="~/js/creators-arte.js" asp-append-version="true"></script>
+<script src="~/js/jogador-card.js" asp-append-version="true"></script>
+
 <script>
     @if (Model.PontosHeatmap.Any())
     {
@@ -1251,6 +1318,7 @@
                         const parte = doc.querySelector(`[data-parte="${nome}"]`);
                         if (slots[nome]) slots[nome].replaceChildren(...(parte ? parte.childNodes : []));
                     });
+                    slots.desempenho.dataset.card = desempenho.dataset.card || '';
                     mostrarMedias(desempenho.dataset.falhou === '1');
                     if (primeira) completarTopo(doc.querySelector('[data-parte="topo"]'));
 
@@ -1281,7 +1349,11 @@
                         });
                     }
                 })
-                .finally(() => { if (meu === pedido) slots.desempenho.removeAttribute('aria-busy'); });
+                .finally(() => {
+                    if (meu !== pedido) return;
+                    slots.desempenho.removeAttribute('aria-busy');
+                    document.dispatchEvent(new Event('je:desempenho')); // o card aberto se redesenha
+                });
         }
 
         slots.desempenho.addEventListener('change', e => {
