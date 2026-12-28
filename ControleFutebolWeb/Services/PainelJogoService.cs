@@ -671,20 +671,50 @@ namespace ControleFutebolWeb.Services
 
             // Base das chances: a competição inteira (a força de um time depende dos
             // adversários dos adversários), com o mesmo corte por data do resumo.
-            var anteriores = await _context.Jogos
-                .AsNoTracking()
-                .Include(j => j.TimeCasa)
-                .Include(j => j.TimeVisitante)
-                .Where(j => j.CompeticaoId == jogo.CompeticaoId
-                         && j.Temporada == jogo.Temporada
-                         && j.Id != jogo.Id
-                         && j.PlacarCasa != null && j.PlacarVisitante != null
-                         && (jogo.Data == null || j.Data < jogo.Data))
+            var anteriores = await JogosDisputados(jogo.CompeticaoId, jogo.Temporada)
+                .Where(j => j.Id != jogo.Id && (jogo.Data == null || j.Data < jogo.Data))
                 .ToListAsync();
             var chances = ChancesPreJogoHelper.Calcular(jogo, anteriores);
 
             return new { casa, visitante, chances, competicao = jogo.Competicao?.Nome, temporada = jogo.Temporada > 0 ? jogo.Temporada : (int?)null };
         }
+
+        /// <summary>
+        /// Chances de vitória de vários jogos de uma vez (lista de jogos), iguais às do
+        /// Pré-jogo. Uma consulta por competição/temporada, e não por jogo.
+        /// </summary>
+        public async Task<Dictionary<int, ChancesPreJogo>> ChancesAsync(IEnumerable<Jogo> jogos)
+        {
+            var saida = new Dictionary<int, ChancesPreJogo>();
+            foreach (var grupo in jogos.GroupBy(j => (j.CompeticaoId, j.Temporada)))
+            {
+                var disputados = await JogosDisputados(grupo.Key.CompeticaoId, grupo.Key.Temporada).ToListAsync();
+                foreach (var (id, chances) in ChancesPreJogoHelper.CalcularVarios(grupo, disputados))
+                    saida[id] = chances;
+            }
+            return saida;
+        }
+
+        // Só as colunas que a conta das chances usa.
+        private IQueryable<Jogo> JogosDisputados(int competicaoId, int temporada) =>
+            _context.Jogos
+                .AsNoTracking()
+                .Where(j => j.CompeticaoId == competicaoId
+                         && j.Temporada == temporada
+                         && j.PlacarCasa >= 0 && j.PlacarVisitante >= 0)
+                .Select(j => new Jogo
+                {
+                    Id = j.Id,
+                    Data = j.Data,
+                    Grupo = j.Grupo,
+                    TimeCasaId = j.TimeCasaId,
+                    TimeVisitanteId = j.TimeVisitanteId,
+                    PlacarCasa = j.PlacarCasa,
+                    PlacarVisitante = j.PlacarVisitante,
+                    EstatisticasJson = j.EstatisticasJson,
+                    TimeCasa = new Time { Id = j.TimeCasaId, IdApi = j.TimeCasa!.IdApi },
+                    TimeVisitante = new Time { Id = j.TimeVisitanteId, IdApi = j.TimeVisitante!.IdApi },
+                });
 
         // Resumo de um time para o painel Pré-jogo, restrito à mesma competição/temporada do jogo.
         private async Task<object> MontarResumoPreJogoAsync(Jogo jogo, int timeId, Time? time, Func<string, string?> imagemUrl)

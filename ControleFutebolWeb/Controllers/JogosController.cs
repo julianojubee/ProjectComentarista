@@ -141,6 +141,7 @@ namespace ControleFutebolWeb.Controllers
 
         // GET: Jogos
         public async Task<IActionResult> Index(
+            [FromServices] PainelJogoService painel,
             int? teamId,
             string? location,
             DateTime? startDate,
@@ -268,8 +269,13 @@ namespace ControleFutebolWeb.Controllers
                 .AsNoTracking()
                 .ToDictionaryAsync(c => c.Id, c => c.Nome);
 
+            var agora = DateTime.UtcNow;
+            var chances = await painel.ChancesAsync(jogosPagina.Where(j =>
+                !(j.PlacarCasa >= 0 && j.PlacarVisitante >= 0) && (j.Data == null || j.Data >= agora)));
+
             var vm = new JogosIndexViewModel
             {
+                Chances = chances.Where(c => c.Value.Motivo == null).ToDictionary(c => c.Key, c => c.Value),
                 Jogos = jogosPagina,
                 TimeList = timeList,
                 CompeticaoList = competicaoList,

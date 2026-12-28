@@ -37,14 +37,45 @@ namespace ControleFutebolWeb.Helpers
         public static ChancesPreJogo? Calcular(Jogo jogo, IEnumerable<Jogo> anteriores)
         {
             if (EhMataMata(jogo)) return null;
+            var (ranking, comXg) = MontarRanking(anteriores.Where(j => j.Id != jogo.Id));
+            return Prever(jogo, ranking, comXg);
+        }
 
-            var liga = anteriores.Where(j => j.Id != jogo.Id && !EhMataMata(j)).ToList();
+        /// <summary>
+        /// Chances de vários jogos da MESMA competição e temporada, com o resultado de
+        /// <see cref="Calcular"/> em cada um. Jogos com a mesma base (todos os futuros, em
+        /// geral) aproveitam o mesmo ranking. Os de mata-mata ficam fora do dicionário.
+        /// </summary>
+        /// <param name="disputados">Jogos já disputados; cada partida só usa os anteriores a ela.</param>
+        public static Dictionary<int, ChancesPreJogo> CalcularVarios(
+            IEnumerable<Jogo> jogos, IReadOnlyCollection<Jogo> disputados)
+        {
+            var saida = new Dictionary<int, ChancesPreJogo>();
+            var alvos = jogos.Where(j => !EhMataMata(j))
+                .Select(j => (Jogo: j, Base: disputados
+                    .Where(d => d.Id != j.Id && (j.Data == null || d.Data < j.Data)).ToList()))
+                .GroupBy(x => string.Join(',', x.Base.Select(d => d.Id)));
+            foreach (var grupo in alvos)
+            {
+                var (ranking, comXg) = MontarRanking(grupo.First().Base);
+                foreach (var (jogo, _) in grupo) saida[jogo.Id] = Prever(jogo, ranking, comXg);
+            }
+            return saida;
+        }
+
+        private static (RankingForca Ranking, bool ComXg) MontarRanking(IEnumerable<Jogo> anteriores)
+        {
+            var liga = anteriores.Where(j => !EhMataMata(j)).ToList();
             var ranking = ForcaTimesCalculator.Calcular(liga);
             var comXg = ranking.Jogos > 0
                 && ranking.JogosComXg >= CenariosCampeonatoCalculator.CoberturaMinimaXg * ranking.Jogos;
             if (!comXg)
                 ranking = ForcaTimesCalculator.Calcular(liga, pesoXg: 0, jogosFantasma: JogosFantasmaSemXg);
+            return (ranking, comXg);
+        }
 
+        private static ChancesPreJogo Prever(Jogo jogo, RankingForca ranking, bool comXg)
+        {
             int JogosDe(int timeId) => ranking.Times.FirstOrDefault(t => t.TimeId == timeId)?.Jogos ?? 0;
             if (Math.Min(JogosDe(jogo.TimeCasaId), JogosDe(jogo.TimeVisitanteId)) < MinimoJogos)
                 return new ChancesPreJogo(0, 0, 0, 0, 0, comXg, ranking.Jogos,

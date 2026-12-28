@@ -138,6 +138,9 @@
     .jgs-placar small { display: block; font-size: .72rem; color: var(--text-dim); }
     .jgs-placar .futuro { font-size: .84rem; font-weight: 600; color: var(--text-dim); }
     .jgs-placar .pendente { font-size: .8rem; font-weight: 600; color: var(--warn); }
+    /* Chances de quem ainda vai jogar: mandante, empate, visitante */
+    .jgs-chances { display: flex; justify-content: center; gap: 7px; margin-top: 3px; font-size: .8rem; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .jgs-chances .maior { color: var(--text-strong); font-weight: 700; }
     .jgs .jgs-row:hover .jgs-placar b { color: var(--gold-ink); }
 
     .jgs .jgs-comp { position: relative; z-index: 1; font-size: .82rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -286,7 +289,7 @@
         @foreach (var dia in dias)
         {
             <section class="jgs-dia" id="@(Model.AbriuEmHoje && dia.Key == diaAtual ? "hoje" : null)">
-                <h2>@RotuloDia(dia.Key) <small>@(dia.Count() == 1 ? "1 jogo" : $"{dia.Count()} jogos")</small></h2>
+                <h2>@RotuloDia(dia.Key) <small>@(dia.Count() == 1 ? "1 jogo" : $"{dia.Count()} jogos")@(dia.Any(j => Model.Chances.ContainsKey(j.Id)) ? ", com a chance de vitória da casa, empate e vitória de fora" : "")</small></h2>
                 <ul class="jgs-dia-lista">
                     @* Dentro do dia, na ordem do horário (a lista em si vem do dia mais novo para o mais antigo) *@
                     @foreach (var jogo in dia.OrderBy(j => j.Data))
@@ -298,6 +301,10 @@
                         bool visVenceu = finalizado && (jogo.PlacarVisitante > jogo.PlacarCasa
                             || (jogo.PlacarCasa == jogo.PlacarVisitante && jogo.PenaltisVisitante > jogo.PenaltisCasa));
                         bool jaPassou = jogo.Data.HasValue && jogo.Data.Value < agora;
+                        var chances = !finalizado && !jaPassou ? Model.Chances.GetValueOrDefault(jogo.Id) : null;
+                        var maiorChance = chances == null ? 0 : Math.Max(chances.Casa, Math.Max(chances.Empate, chances.Visitante));
+                        var textoChances = chances == null ? null
+                            : $"{jogo.TimeCasa?.Nome} {chances.Casa}%, empate {chances.Empate}%, {jogo.TimeVisitante?.Nome} {chances.Visitante}%";
 
                         <li class="jgs-row">
                             <span class="jgs-hora">@(jogo.Data.HasValue ? DateHelper.FormatarData(jogo.Data, "HH:mm") : "")</span>
@@ -317,7 +324,8 @@
                             </span>
 
                             <a asp-action="Analisar" asp-route-id="@jogo.Id" class="jgs-placar"
-                               aria-label="Analisar @jogo.TimeCasa?.Nome x @jogo.TimeVisitante?.Nome">
+                               title="@textoChances"
+                               aria-label="Analisar @jogo.TimeCasa?.Nome x @jogo.TimeVisitante?.Nome@(textoChances == null ? "" : $". Chances: {textoChances}")">
                                 @if (finalizado)
                                 {
                                     <b>@jogo.PlacarCasa x @jogo.PlacarVisitante</b>
@@ -333,6 +341,15 @@
                                 else
                                 {
                                     <span class="futuro">A jogar</span>
+                                    @if (chances != null)
+                                    {
+                                        <span class="jgs-chances">
+                                            @foreach (var c in new[] { chances.Casa, chances.Empate, chances.Visitante })
+                                            {
+                                                <span class="@(c == maiorChance ? "maior" : null)">@c%</span>
+                                            }
+                                        </span>
+                                    }
                                 }
                             </a>
 

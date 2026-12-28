@@ -20,6 +20,10 @@ namespace ControleFutebolWeb.Models.ViewModels
 
         public Dictionary<int, string> CompeticoesMap { get; set; } = new();
 
+        // Chances de vitória dos jogos ainda não disputados desta página, por Id do jogo.
+        // Só entram os que têm número para mostrar.
+        public Dictionary<int, Helpers.ChancesPreJogo> Chances { get; set; } = new();
+
         // Paginação
         public int PaginaAtual { get; set; } = 1;
         public int TotalPaginas { get; set; } = 1;

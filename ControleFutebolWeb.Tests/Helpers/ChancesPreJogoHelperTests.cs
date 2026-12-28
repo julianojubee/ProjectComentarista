@@ -84,6 +84,29 @@ namespace ControleFutebolWeb.Tests.Helpers
                 ChancesPreJogoHelper.Calcular(jogo, Base(5).Append(jogo)));
         }
 
+        [Fact]
+        public void CalcularVarios_IgualAoCalculoDeCadaJogo_ComOCorteDaDataDele()
+        {
+            var disputados = Base(8);
+            for (int i = 0; i < disputados.Count; i++) disputados[i].Data = new DateTime(2026, 1, 1).AddDays(i / 2);
+            Jogo Alvo(int id, int casa, int visitante, DateTime? data, string grupo = "Regular Season - 9") =>
+                new() { Id = id, TimeCasaId = casa, TimeVisitanteId = visitante, Data = data, Grupo = grupo };
+            var noMeio = new DateTime(2026, 1, 6);
+            var alvos = new[]
+            {
+                Alvo(-1, 1, 2, new DateTime(2026, 2, 1)), Alvo(-2, 4, 1, new DateTime(2026, 3, 1)),
+                Alvo(-3, 1, 2, noMeio), Alvo(-4, 1, 2, null), Alvo(-5, 1, 2, null, "Final"),
+            };
+
+            var varios = ChancesPreJogoHelper.CalcularVarios(alvos, disputados);
+
+            Assert.Equal(new[] { -4, -3, -2, -1 }, varios.Keys.Order());
+            foreach (var a in alvos.Take(4))
+                Assert.Equal(ChancesPreJogoHelper.Calcular(a, disputados.Where(d => a.Data == null || d.Data < a.Data)), varios[a.Id]);
+            Assert.Equal(10, varios[-3].Jogos);
+            Assert.Equal(16, varios[-1].Jogos);
+        }
+
         [Theory]
         [InlineData(0.334, 0.333, 0.333, 34, 33, 33)]
         [InlineData(0.494, 0.248, 0.258, 49, 25, 26)]
