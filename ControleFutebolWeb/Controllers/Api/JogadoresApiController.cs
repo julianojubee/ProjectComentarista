@@ -204,7 +204,10 @@ namespace ControleFutebolWeb.Controllers.Api
 
             var minutosPorJogoId = estatisticas
                 .Where(e => e.Minutos.HasValue)
-                .ToDictionary(e => e.JogoId, e => e.Minutos!.Value);
+                // O mesmo jogo pode ter mais de uma linha (importação repetida ou dois
+                // jogadores reais no mesmo cadastro): vale a de mais minutos.
+                .GroupBy(e => e.JogoId)
+                .ToDictionary(g => g.Key, g => g.Max(e => e.Minutos!.Value));
 
             var jogosComNotaManualIds = notas.Select(n => n.JogoId).ToHashSet();
             var jogosComEstatisticaIds = estatisticas.Select(e => e.JogoId).ToHashSet();
@@ -278,8 +281,12 @@ namespace ControleFutebolWeb.Controllers.Api
             }
 
             // Jogos só com estatísticas importadas → nota automática
-            foreach (var e in estatisticas.Where(e => !jogosComNotaManualIds.Contains(e.JogoId)))
-                itens.Add(MontarItem(e.Jogo, analisado: true, calculadora.De(e).Nota, origemManual: false));
+            // (um item por jogo, com as linhas repetidas consolidadas como nos Relatórios)
+            foreach (var g in estatisticas
+                .Where(e => !jogosComNotaManualIds.Contains(e.JogoId))
+                .GroupBy(e => e.JogoId))
+                itens.Add(MontarItem(g.First().Jogo, analisado: true,
+                    calculadora.De(g.ToList(), jogador.Id, g.Key).Nota, origemManual: false));
 
             // Jogos em que só há escalação (não analisados)
             foreach (var e in escalacoes

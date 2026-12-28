@@ -968,7 +968,10 @@ namespace ControleFutebolWeb.Controllers
                 .ToDictionary(g => g.Key, g => g.First().IsTimeCasa);
             var minutosPorJogoId = estatisticas
                 .Where(e => e.Minutos.HasValue)
-                .ToDictionary(e => e.JogoId, e => e.Minutos!.Value);
+                // O mesmo jogo pode ter mais de uma linha (importação repetida ou dois
+                // jogadores reais no mesmo cadastro): vale a de mais minutos.
+                .GroupBy(e => e.JogoId)
+                .ToDictionary(g => g.Key, g => g.Max(e => e.Minutos!.Value));
 
             var criteriosCompartilhados = await _context.CriteriosNota
                 .Where(c => c.UsuarioId == null).ToListAsync();
@@ -1063,10 +1066,12 @@ namespace ControleFutebolWeb.Controllers
             // ── Jogos sem nota manual, mas com estatísticas importadas ────
             var itensEstatisticas = estatisticas
                 .Where(e => !jogosComNotaManualIds.Contains(e.JogoId))
-                .Select(e =>
+                // Um item por jogo, com as linhas repetidas consolidadas como nos Relatórios.
+                .GroupBy(e => e.JogoId)
+                .Select(g =>
                 {
-                    var automatica = calculadora.De(e);
-                    return MontarItem(e.Jogo, automatica.ValorAcoes, null, automatica.Detalhes, true,
+                    var automatica = calculadora.De(g.ToList(), id, g.Key);
+                    return MontarItem(g.First().Jogo, automatica.ValorAcoes, null, automatica.Detalhes, true,
                         automatica: automatica);
                 });
 
