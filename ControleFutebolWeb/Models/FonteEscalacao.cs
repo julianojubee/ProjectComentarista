@@ -40,5 +40,11 @@
         // o Flashscore cobre (Paulistão Feminino) — ver FpfSumulaService. Aplica só as
         // atletas que casaram com o elenco: não cadastra ninguém.
         public const string Fpf = "fpf";
+
+        // Não é importação: marca os slots vazios que o próprio usuário deixou ao
+        // limpar o campo, quando a escalação importada continua no banco para os
+        // outros. Sem ela a tela Analisar tomaria o campo vazio por um jogo aberto
+        // antes da importação e traria a escalação de volta. Ver EscalacaoLimpezaHelper.
+        public const string LimpaPeloUsuario = "limpa";
     }
 }

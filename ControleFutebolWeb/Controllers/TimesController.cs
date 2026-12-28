@@ -4,6 +4,7 @@ using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -682,6 +683,7 @@ namespace ControleFutebolWeb.Controllers
         // escudo/camisa/background) permanece para customizar times já importados.
 
         // GET: Times/Edit/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -693,6 +695,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Times/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,Cidade,LinkTransfermarket")] Time time, IFormFile? escudoFile)
         {
             if (id != time.Id) return NotFound();
@@ -737,6 +740,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Times/Delete/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -750,6 +754,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Times/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var time = await _context.Times.FindAsync(id);
@@ -773,6 +778,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarLinkTransfermarkt(int id, string linktransfermarket)
         {
             var time = await _context.Times.FindAsync(id);
@@ -791,6 +797,7 @@ namespace ControleFutebolWeb.Controllers
         // time) como o treinador atual deste time, corrigindo TimeId dele.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> VincularTreinador(int id, int treinadorId)
         {
             var time = await _context.Times.FindAsync(id);
@@ -810,6 +817,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Times/CriarTreinador — cadastra um treinador novo já vinculado a este time.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> CriarTreinador(int id, string nome, int? nacionalidadeId, DateTime? dataNascimento)
         {
             var time = await _context.Times.FindAsync(id);
@@ -855,6 +863,7 @@ namespace ControleFutebolWeb.Controllers
         // informação que já está no cadastro da competição.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarElenco(int id, CancellationToken ct)
         {
             var time = await _context.Times.FirstOrDefaultAsync(t => t.Id == id);
@@ -967,6 +976,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> AtualizarDadosJogadores(int id)
         {
             var time = await _context.Times.FindAsync(id);
@@ -1039,6 +1049,7 @@ namespace ControleFutebolWeb.Controllers
         // capacidade, tipo de gramado e foto — e salva no perfil do time.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> AtualizarEstadio(int id)
         {
             var time = await _context.Times.FindAsync(id);
@@ -1081,6 +1092,7 @@ namespace ControleFutebolWeb.Controllers
         // agrupado por competição. Serve para importar só os jogos deste time (ex.: amistosos
         // do Brasil) sem sincronizar a liga inteira.
         [HttpGet]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> JogosTemporadaApi(int id, int season, CancellationToken ct)
         {
             var time = await _context.Times.FindAsync(new object[] { id }, ct);
@@ -1148,6 +1160,7 @@ namespace ControleFutebolWeb.Controllers
         // existe competição cadastrada com o link apifoot:LEAGUE:SEASON, cria uma.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarJogosTemporada(int id, int leagueId, int season, CancellationToken ct)
         {
             var time = await _context.Times.FindAsync(new object[] { id }, ct);
@@ -1216,6 +1229,7 @@ namespace ControleFutebolWeb.Controllers
         // Pré-visualização do "Adicionar time pela API" (/Times): busca a ficha em
         // /teams?id=X e diz se o time já está cadastrado, antes de criar qualquer coisa.
         [HttpGet]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarTimeApi(int idApi, CancellationToken ct)
         {
             if (idApi <= 0)
@@ -1258,6 +1272,7 @@ namespace ControleFutebolWeb.Controllers
         // nenhuma. Depois os jogos vêm pelo "Jogos da temporada" em /Times/Details.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> AdicionarPelaApi(int idApi, string? nome, bool ehSelecao, CancellationToken ct)
         {
             if (idApi <= 0)
@@ -1332,6 +1347,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarUniforme(int id, IFormFile arquivo, string tipo = "casa")
         {
             var time = await _context.Times.FindAsync(id);
@@ -1361,6 +1377,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> UploadBackground(int id, IFormFile backgroundFile)
         {
             var time = _context.Times.Find(id);
@@ -1386,6 +1403,7 @@ namespace ControleFutebolWeb.Controllers
         // só a opacidade e o enquadramento da imagem já salva são atualizados.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarHeroImagem(int id, IFormFile? heroFile, int opacidade = 35, int posicaoY = 50)
         {
             var time = await _context.Times.FindAsync(id);
@@ -1417,6 +1435,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> RemoverHeroImagem(int id)
         {
             var time = await _context.Times.FindAsync(id);
@@ -1430,6 +1449,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public IActionResult DefinirFormacao(int id, int formacaoPadraoId)
         {
             var time = _context.Times
@@ -1470,6 +1490,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public IActionResult SalvarEscalacaoPadrao(int id, int formacaoPadraoId, List<EscalacaoInput> escalacao)
         {
             var time = _context.Times
@@ -1647,6 +1668,7 @@ namespace ControleFutebolWeb.Controllers
         // banco é POST com antiforgery, não GET.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> TransferenciasApi(int timeId, int season, string? janela = null)
         {
             var time = await _context.Times.FirstOrDefaultAsync(t => t.Id == timeId);

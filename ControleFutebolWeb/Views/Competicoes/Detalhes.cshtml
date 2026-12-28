@@ -4,6 +4,7 @@
 @removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = Model.Competicao.Nome;
     var semJogos = !Model.Competicao.Jogos.Any();
     // BuscarJogos aceita api-football, FIFA e Flashscore (flashscore:SLUG, torneios
@@ -366,7 +367,7 @@
                         </select>
                     </form>
                 }
-                @if (semJogos && temApiLink)
+                @if (ehAdmin && semJogos && temApiLink)
                 {
                     <form asp-action="BuscarJogos" asp-route-id="@Model.Competicao.Id" method="post">
                         @Html.AntiForgeryToken()
@@ -381,14 +382,17 @@
                 <details class="cd-mais" id="cdMais">
                     <summary class="cd-pill">Mais ▾</summary>
                     <div class="cd-mais-menu">
-                        @if (!semJogos && temApiLink)
+                        @if (ehAdmin && !semJogos && temApiLink)
                         {
                             <form asp-action="BuscarJogos" asp-route-id="@Model.Competicao.Id" method="post">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="cd-pill">Sincronizar jogos</button>
                             </form>
                         }
+                        @if (ehAdmin)
+                        {
                         <a href="@Url.Action("Edit", "Competicoes", new { id = Model.Competicao.Id })" class="cd-pill">Editar competição e zonas da tabela</a>
+                        }
                         <button type="button" class="cd-pill" data-bs-toggle="modal" data-bs-target="#capaModal"
                                 onclick="document.getElementById('cdMais').open = false;">Personalizar capa</button>
                     </div>

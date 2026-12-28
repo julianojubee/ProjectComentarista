@@ -31,6 +31,7 @@ namespace ControleFutebolWeb.Controllers
         // simular=true roda a conta sem gravar a régua nova, para comparar antes.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> CalibrarRating(bool simular = false, CancellationToken ct = default)
         {
             var relatorio = await _rating.CalibrarAsync(_userManager.GetUserId(User), persistir: !simular, ct);

@@ -1,9 +1,11 @@
+using ControleFutebolWeb.Authorization;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -460,6 +462,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Jogos/Edit/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -497,6 +500,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Jogos/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, Jogo jogo)
         {
             if (id != jogo.Id) return NotFound();
@@ -546,6 +550,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Jogos/Delete/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -564,6 +569,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Jogos/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var jogo = await _context.Jogos.FindAsync(id);
@@ -725,7 +731,8 @@ namespace ControleFutebolWeb.Controllers
             // quando o jogo é aberto antes de a API ter a escalação e depois sombreava a
             // importação que chegou — o campo continuava vazio para sempre, sem o usuário
             // entender o motivo. Nesse caso ela é descartada e recopiada da importação.
-            bool pessoaisVazias = escalacoes.Any() && escalacoes.All(e => e.JogadorId == null);
+            // Campo que o próprio usuário limpou não entra nessa conta.
+            bool pessoaisVazias = EscalacaoLimpezaHelper.EsperandoImportacao(escalacoes);
 
             if (!escalacoes.Any() || pessoaisVazias)
             {
@@ -771,6 +778,10 @@ namespace ControleFutebolWeb.Controllers
             var escalacoesCasa = escalacoes.Where(e => e.IsTimeCasa).ToList();
             var escalacoesVisitante = escalacoes.Where(e => !e.IsTimeCasa).ToList();
 
+            // Trocar a formação de um campo limpo recria os slots: a marca vai junto,
+            // senão a escalação importada voltaria na próxima abertura.
+            var campoLimpo = escalacoes.Any(e => e.Fonte == FonteEscalacao.LimpaPeloUsuario);
+
             // ── CASA ─────────────────────────────────────────────────────────
             // Sem escalação (importação não trouxe nada) → monta a base pelo
             // EscalacaoBaseHelper (último jogo → escalação padrão → formação vazia).
@@ -793,6 +804,7 @@ namespace ControleFutebolWeb.Controllers
                 if (escalacoesCasa.Count > 0)
                     _context.Escalacoes.RemoveRange(escalacoesCasa);
 
+                if (campoLimpo) EscalacaoLimpezaHelper.MarcarLimpa(baseCasa.Escalacoes);
                 _context.Escalacoes.AddRange(baseCasa.Escalacoes);
                 if (baseCasa.FormacaoId > 0) idFormacaoCasa = baseCasa.FormacaoId;
                 if (idFormacaoCasa > 0) jogo.FormacaoCasaId = idFormacaoCasa;
@@ -815,6 +827,7 @@ namespace ControleFutebolWeb.Controllers
                 if (escalacoesVisitante.Count > 0)
                     _context.Escalacoes.RemoveRange(escalacoesVisitante);
 
+                if (campoLimpo) EscalacaoLimpezaHelper.MarcarLimpa(baseVisitante.Escalacoes);
                 _context.Escalacoes.AddRange(baseVisitante.Escalacoes);
                 if (baseVisitante.FormacaoId > 0) idFormacaoVisitante = baseVisitante.FormacaoId;
                 if (idFormacaoVisitante > 0) jogo.FormacaoVisitanteId = idFormacaoVisitante;
@@ -1429,7 +1442,8 @@ namespace ControleFutebolWeb.Controllers
         // ── LimparEscalacoes ────────────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> LimparEscalacoes(int id, string? faseEscalacao)
+        public async Task<IActionResult> LimparEscalacoes(int id, string? faseEscalacao,
+            [FromServices] PermissaoAdmin permissao)
         {
             var faseAtual = string.Equals(faseEscalacao, "FINAL", StringComparison.OrdinalIgnoreCase) ? "FINAL" : "INICIAL";
 
@@ -1455,14 +1469,12 @@ namespace ControleFutebolWeb.Controllers
 
             var usuarioId = _userManager.GetUserId(User)!;
 
-            // Remove a escalação desta fase POR COMPLETO: tanto a cópia do usuário
-            // quanto a importada/compartilhada (UsuarioId == null). Apagar só a do
-            // usuário não bastava — a tela recopiava da compartilhada no próximo
-            // carregamento e a escalação "voltava". O usuário pediu para limpar
-            // independentemente da origem (importada ou manual), então a importada
-            // também sai (é recuperável pelo botão "Reimportar dados").
-            var escalacoes = await _context.Escalacoes
-                .Where(e => e.JogoId == id && (e.FaseEscalacao == faseAtual || (faseAtual == "INICIAL" && e.FaseEscalacao == null)))
+            // O assinante limpa só a escalação dele. O admin limpa também a importada
+            // (UsuarioId == null), que é de todos e volta por "Reimportar dados". A
+            // pessoal de outro usuário ninguém apaga.
+            var ehAdmin = await permissao.EhAdminAsync();
+            var escalacoes = await EscalacaoLimpezaHelper
+                .ParaLimpar(_context.Escalacoes, id, usuarioId, faseAtual, ehAdmin)
                 .ToListAsync();
             _context.Escalacoes.RemoveRange(escalacoes);
             await _context.SaveChangesAsync();
@@ -1483,6 +1495,11 @@ namespace ControleFutebolWeb.Controllers
                     _context, jogo, true, usuarioId, faseAtual, jogo.FormacaoCasaId ?? 0);
                 var vaziosVis = await EscalacaoBaseHelper.MontarDaFormacaoAsync(
                     _context, jogo, false, usuarioId, faseAtual, jogo.FormacaoVisitanteId ?? 0);
+
+                // Sem apagar a importada, só a marca impede a tela de recopiá-la para o
+                // campo que o usuário acabou de limpar.
+                if (!ehAdmin)
+                    EscalacaoLimpezaHelper.MarcarLimpa(vaziosCasa.Escalacoes.Concat(vaziosVis.Escalacoes));
 
                 _context.Escalacoes.AddRange(vaziosCasa.Escalacoes);
                 _context.Escalacoes.AddRange(vaziosVis.Escalacoes);
@@ -2098,6 +2115,7 @@ namespace ControleFutebolWeb.Controllers
         // só no que veio de importação e é reimportável.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> LimparEstatisticas(int id)
         {
             var jogo = await _context.Jogos.FirstOrDefaultAsync(j => j.Id == id);
@@ -2421,6 +2439,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Jogos/BuscarGrupo/12964
         // Acessa o link do Transfermarkt do jogo e extrai o grupo da fase de grupos.
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarGrupo(int id)
         {
             var jogo = await _context.Jogos
@@ -2473,6 +2492,7 @@ namespace ControleFutebolWeb.Controllers
         // Atualiza o grupo de todos os jogos de uma competição que ainda não têm grupo.
         // Chamado a partir da listagem de jogos.
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarGrupoEmLote(int competicaoId)
         {
             var jogos = await _context.Jogos

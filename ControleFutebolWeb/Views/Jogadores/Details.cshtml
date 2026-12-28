@@ -1,6 +1,7 @@
 ﻿@using ControleFutebolWeb.Helpers
 @model ControleFutebolWeb.Models.Jogador
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = $"Cadastro de {Model.Nome}";
     var ptBR = new System.Globalization.CultureInfo("pt-BR");
 
@@ -70,8 +71,11 @@
         </dl>
 
         <div class="af-actions">
+            @if (ehAdmin)
+            {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="af-save" style="text-decoration:none">Editar cadastro</a>
-            @if (Model.IdApi > 0)
+            }
+            @if (ehAdmin && Model.IdApi > 0)
             {
                 <form asp-action="BuscarAlturaPeso" asp-route-id="@Model.Id" method="post" style="margin:0">
                     <button type="submit" class="af-ghost" title="Busca altura e peso no perfil importado">Buscar altura e peso</button>

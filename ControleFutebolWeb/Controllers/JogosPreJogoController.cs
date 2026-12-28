@@ -1,9 +1,11 @@
+using ControleFutebolWeb.Authorization;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
@@ -215,7 +217,7 @@ namespace ControleFutebolWeb.Controllers
         // time (a mesma do match-up); o resto do elenco vem como banco. O resumo de
         // cada um é pedido depois, jogador a jogador, em /Jogos/MomentoJogador.
         [HttpGet]
-        public async Task<IActionResult> MomentoJogadores(int id)
+        public async Task<IActionResult> MomentoJogadores(int id, [FromServices] PermissaoAdmin permissao)
         {
             var uid = _userManager.GetUserId(User);
 
@@ -253,7 +255,7 @@ namespace ControleFutebolWeb.Controllers
 
             return Json(new
             {
-                podeVincular = _fotmob.Ativo,
+                podeVincular = _fotmob.Ativo && await permissao.EhAdminAsync(),
                 casa = await Lado(jogo.TimeCasaId, jogo.TimeCasa, esquerda: true),
                 visitante = await Lado(jogo.TimeVisitanteId, jogo.TimeVisitante, esquerda: false),
             });
@@ -298,6 +300,7 @@ namespace ControleFutebolWeb.Controllers
         // /Jogadores/VincularEstatisticas; quem escolhe continua sendo uma pessoa, pelos
         // mesmos motivos (homônimos). A foto de cada candidato ajuda a conferir.
         [HttpGet]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> MomentoCandidatos(int id, string? termo, CancellationToken ct)
         {
             var nome = await _context.Jogadores.AsNoTracking()
@@ -327,6 +330,7 @@ namespace ControleFutebolWeb.Controllers
         // mesmo efeito do POST de /Jogadores/VincularEstatisticas, só que respondendo JSON
         // para a aba carregar o resumo na hora.
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> MomentoVincular(int id, [FromBody] MomentoVincularRequest req, CancellationToken ct)
         {
             if (req.IdExterno <= 0) return BadRequest();

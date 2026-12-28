@@ -2,6 +2,7 @@
 @using ControleFutebolWeb.Helpers
 @using ControleFutebolWeb.Models.ViewModels
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = Model.Nome;
 
     var historicos = Model.Historicos.OrderByDescending(h => h.DtInicio).ToList();
@@ -25,7 +26,6 @@
         Treinador = Model,
         Acoes = new List<TreinadorHeroAcao>
         {
-            new() { Texto = "Editar", Icone = "editar", Url = Url.Action("Edit", new { id = Model.Id })! },
             new()
             {
                 Texto = totalAnotacoes > 0 ? $"Anotações ({totalAnotacoes})" : "Anotações",
@@ -35,6 +35,14 @@
             }
         },
         Menu = new List<TreinadorHeroAcao>
+        {
+            new() { Texto = "Ver histórico completo", Url = Url.Action("ConsultarHistorico", new { id = Model.Id })! },
+        }
+    };
+    if (ehAdmin)
+    {
+        hero.Acoes.Insert(0, new() { Texto = "Editar", Icone = "editar", Url = Url.Action("Edit", new { id = Model.Id })! });
+        hero.Menu.InsertRange(0, new TreinadorHeroAcao[]
         {
             new()
             {
@@ -47,10 +55,9 @@
                 Texto = "Importar histórico da API", Detalhe = "Mostra uma prévia antes de salvar",
                 Url = Url.Action("PreVisualizarHistoricoApi", new { id = Model.Id })!
             },
-            new() { Texto = "Ver histórico completo", Url = Url.Action("ConsultarHistorico", new { id = Model.Id })! },
-        }
-    };
-    if (historicos.Any())
+        });
+    }
+    if (ehAdmin && historicos.Any())
     {
         hero.Menu.Add(new()
         {
@@ -59,7 +66,8 @@
             Confirmar = $"Apagar as {historicos.Count} passagens do histórico de {Model.Nome}? Essa ação não pode ser desfeita."
         });
     }
-    hero.Menu.Add(new() { Texto = "Excluir treinador", Url = Url.Action("Delete", new { id = Model.Id })!, Perigo = true });
+    if (ehAdmin)
+        hero.Menu.Add(new() { Texto = "Excluir treinador", Url = Url.Action("Delete", new { id = Model.Id })!, Perigo = true });
 }
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
@@ -169,7 +177,10 @@
                 @if (!historicos.Any())
                 {
                     <p class="td-bloco-sub">Nenhuma passagem salva ainda.</p>
+                    @if (ehAdmin)
+                    {
                     <a asp-action="PreVisualizarHistoricoApi" asp-route-id="@Model.Id" class="td-btn">Importar histórico da API</a>
+                    }
                 }
                 else
                 {

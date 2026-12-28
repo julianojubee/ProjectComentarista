@@ -2,6 +2,7 @@
 using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Tasks;
@@ -19,6 +20,7 @@ namespace ControleFutebolWeb.Controllers
             _context = context;
         }
 
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarTodosJogadores(string competitionCode = "BSA")
         {
             // Busca todos os times já salvos no banco
@@ -124,6 +126,7 @@ namespace ControleFutebolWeb.Controllers
                 : posicaoApi.Trim(); // mantém o original se não encontrar mapeamento
         }
 
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarJogadores(int teamId)
         {
             // Busca o time no banco pelo IdApi
@@ -167,6 +170,7 @@ namespace ControleFutebolWeb.Controllers
             return RedirectToAction("Index", "Times");
         }
 
+        [Authorize(Policy = "Admin")]
         public IActionResult CorrigirPosicoes()
         {
             var jogadores = _context.Jogadores.ToList();
@@ -222,6 +226,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
 
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarTimes(string competitionCode = "BSA")
         {
             var clubes = await _apiFootballDataService.GetTeamsAsync(competitionCode);
@@ -280,6 +285,7 @@ namespace ControleFutebolWeb.Controllers
 
         //Importar Jogos Do Campeonato Brasileiro
 
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ImportarJogos(string competitionCode, int competicaoId)
         {
             var partidas = await _apiFootballDataService.GetMatchesAsync(competitionCode);

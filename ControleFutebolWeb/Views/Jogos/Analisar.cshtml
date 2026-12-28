@@ -3,6 +3,7 @@
 @using ControleFutebolWeb.Helpers
 @using System.Text.Json
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     // Título da aba do navegador: app na frente + confronto, para diferenciar
     // várias análises abertas ao mesmo tempo (ex.: "Análise de Craque - Nova Zelândia x Bélgica").
     ViewData["TitleOverride"] = $"Análise de Craque - {Model.Jogo.TimeCasa?.Nome} x {Model.Jogo.TimeVisitante?.Nome}";
@@ -758,6 +759,8 @@
     @* Devolve o jogo à lista de Serviços › Jogos sem estatísticas, que só mostra jogo
        com algum bloco faltando — sem isso, uma importação ruim que preencheu os dois
        blocos tira o jogo de lá e não há mais como reimportar da ESPN. *@
+    @if (ehAdmin)
+    {
     <form asp-action="LimparEstatisticas" asp-controller="Jogos" asp-route-id="@Model.Jogo.Id"
           method="post"
           onsubmit="return confirm('Limpar as estatísticas importadas deste jogo?\n\nApaga as estatísticas de time e as de cada jogador, e o jogo volta a aparecer em Serviços › Jogos sem estatísticas, para você reimportar da ESPN.\n\nSuas notas, observações, escalação, gols e cartões NÃO são alterados.')">
@@ -767,6 +770,7 @@
             Limpar estatísticas
         </button>
     </form>
+    }
                     </div>
 
                     <div class="an-menu-grupo">

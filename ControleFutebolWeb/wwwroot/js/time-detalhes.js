@@ -230,8 +230,9 @@
         }
     }, true);
 
-    $('tdEditar').addEventListener('click', entrarEdicao);
-    $('tdCancelar').addEventListener('click', () => location.reload());
+    // Os dois botões só existem para o admin: a escalação padrão é de todos.
+    $('tdEditar')?.addEventListener('click', entrarEdicao);
+    $('tdCancelar')?.addEventListener('click', () => location.reload());
 
     // ── Início ────────────────────────────────────────────────────────────
     if (painelEsc.dataset.vazia === '1') entrarEdicao(); // campo vazio já abre pronto para montar

@@ -3,6 +3,7 @@ using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -68,6 +69,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: /SulAmericana/ResetarJogo/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> ResetarJogo(int id)
         {
             var jogo = await _context.Jogos.FindAsync(id);

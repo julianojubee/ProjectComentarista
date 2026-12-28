@@ -2,6 +2,7 @@
 @using ControleFutebolWeb.Helpers
 @using ControleFutebolWeb.Models.ViewModels
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     var treinador = (ControleFutebolWeb.Models.Treinador)ViewBag.Treinador;
     ViewData["Title"] = $"Histórico de {treinador.Nome}";
 
@@ -24,12 +25,10 @@
     {
         Treinador = treinador,
         Kicker = "Histórico",
-        Acoes = new List<TreinadorHeroAcao>
-        {
-            new() { Texto = "Importar da API", Icone = "importar", Destaque = true, Url = Url.Action("PreVisualizarHistoricoApi", new { id = treinador.Id })! }
-        }
     };
-    if (passagens.Any())
+    if (ehAdmin)
+        hero.Acoes.Add(new() { Texto = "Importar da API", Icone = "importar", Destaque = true, Url = Url.Action("PreVisualizarHistoricoApi", new { id = treinador.Id })! });
+    if (ehAdmin && passagens.Any())
     {
         hero.Menu.Add(new()
         {
@@ -106,7 +105,10 @@
             {
                 <div class="an-empty">
                     <div>Nenhuma passagem salva para este treinador.</div>
-                    <div style="margin-top:.4rem;font-size:.86rem">A importação da api-football mostra uma prévia antes de gravar.</div>
+                    @if (ehAdmin)
+                    {
+                        <div style="margin-top:.4rem;font-size:.86rem">A importação da api-football mostra uma prévia antes de gravar.</div>
+                    }
                 </div>
             }
             else

@@ -5,6 +5,7 @@ using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
@@ -730,6 +731,7 @@ namespace ControleFutebolWeb.Controllers
         // As notas automáticas (vindas das estatísticas) já usam os pesos atuais a cada acesso.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> RecalcularNotas(int[]? competicaoIds, int[]? timeIds, int? temporada, bool incluirNaoAnalisados = false, int? minJogos = null, string? dummy = null)
         {
             // Pesos atuais por AcaoId

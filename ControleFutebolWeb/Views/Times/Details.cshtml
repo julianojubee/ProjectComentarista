@@ -3,6 +3,7 @@
 @removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = Model.Time.Nome;
 
     // Forma recente (últimos 5 jogos), do mais recente para o mais antigo.
@@ -630,6 +631,8 @@
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
                     Anotações
                 </a>
+                @if (ehAdmin)
+                {
                 <details class="ctd-menu">
                     <summary class="ctd-action-btn">Mais ▾</summary>
                     <div class="ctd-menu-lista">
@@ -669,6 +672,7 @@
                         }
                     </div>
                 </details>
+                }
             </div>
         </div>
 
@@ -739,7 +743,7 @@
     }
 
     <!-- Modal: calendário do time na temporada (api-football) -->
-    @if (Model.Time.IdApi > 0)
+    @if (ehAdmin && Model.Time.IdApi > 0)
     {
         <div class="modal fade" id="jogosTemporadaModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -849,6 +853,8 @@
         </script>
     }
 
+    @if (ehAdmin)
+    {
     <!-- Modal: imagem de fundo do hero -->
     <div class="modal fade" id="heroImagemModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -990,6 +996,7 @@
             </div>
         </div>
     </div>
+    }
 
     <section class="td-painel" data-painel="resumo" aria-label="Resumo">
         @if (!temJogos)
@@ -1236,7 +1243,7 @@
             </script>
     </section>
 
-    <section class="td-painel" data-painel="escalacao" id="tdEscalacao" data-vazia="@(temEscalados ? "0" : "1")" aria-label="Escalação" hidden>
+    <section class="td-painel" data-painel="escalacao" id="tdEscalacao" data-vazia="@(temEscalados || !ehAdmin ? "0" : "1")" aria-label="Escalação" hidden>
         <div class="td-esc-ferr">
             <div class="td-esc-origem">
             @if (Model.EscalacaoUltimoJogo != null)
@@ -1263,11 +1270,16 @@
                 }
             </div>
             <div class="td-esc-acoes">
+                @if (ehAdmin)
+                {
                 <button type="button" class="ctd-btn ctd-btn-neutro td-so-vendo" id="tdEditar">Editar escalação</button>
                 <button type="button" class="ctd-btn ctd-btn-neutro td-so-editando" id="tdCancelar">Cancelar</button>
                 <button type="submit" class="ctd-btn ctd-btn-gold td-so-editando" form="formEscalacao">Salvar escalação padrão</button>
+                }
             </div>
         </div>
+        @if (ehAdmin)
+        {
         <form method="post" asp-action="DefinirFormacao" asp-controller="Times" asp-fragment="escalacao" class="ctd-form-row td-so-editando">
             <input type="hidden" name="id" value="@Model.Time.Id" />
             <label for="formacaoPadrao">Formação</label>
@@ -1281,6 +1293,7 @@
             </select>
             <button type="submit" class="ctd-btn ctd-btn-neutro" title="Monta o campinho na formação escolhida">Trocar formação</button>
         </form>
+        }
         <div class="td-esc-corpo">
             <form id="formEscalacao" method="post" asp-action="SalvarEscalacaoPadrao" asp-controller="Times" asp-fragment="escalacao">
                 <input type="hidden" name="id" value="@Model.Time.Id" />
@@ -1737,6 +1750,8 @@
     .trf-resumo b { color: var(--gold-ink); }
 </style>
 <section class="td-painel" data-painel="transferencias" aria-label="Transferências" hidden>
+@if (ehAdmin)
+{
 <div id="painel-transferencias">
     <div class="est-panel">
         <div class="acc-header">
@@ -1780,6 +1795,12 @@
         </div>
     </div>
 </div>
+}
+else
+{
+    <p class="ctd-empty">As chegadas e saídas deste clube estão na
+        <a asp-controller="Transferencias" asp-action="Index" asp-route-timeId="@Model.Time.Id">Janela de Transferências</a>.</p>
+}
 </section>
 </div>
 <script>

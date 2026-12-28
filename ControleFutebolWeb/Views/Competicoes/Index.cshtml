@@ -2,6 +2,7 @@
 @using ControleFutebolWeb.Helpers
 @using ControleFutebolWeb.Models
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = "Competições";
 
     // Mesma regra de roteamento do menu do layout (CompeticaoRotaHelper).
@@ -277,6 +278,8 @@
                         </button>
                     </form>
                 </div>
+                @if (ehAdmin)
+                {
                 <div class="co-card-acoes">
                     <a asp-action="Edit" asp-route-id="@comp.Id" class="co-acao">Editar</a>
                     <details class="co-menu">
@@ -298,6 +301,7 @@
                         </div>
                     </details>
                 </div>
+                }
             </div>
         </article>
     }
@@ -338,6 +342,8 @@
                         Catálogo da api-football
                         <small>Ligas da temporada com o código para cadastro</small>
                     </a>
+                    @if (ehAdmin)
+                    {
                     <form asp-action="SincronizarEscudos" method="post"
                           onsubmit="return confirm('Substituir o escudo de todas as competições com link da API pelo escudo publicado pela api-football?');">
                         @Html.AntiForgeryToken()
@@ -346,12 +352,16 @@
                             <small>Usa o escudo da api-football em todas com link da API</small>
                         </button>
                     </form>
+                    }
                 </div>
             </details>
+            @if (ehAdmin)
+            {
             <a asp-action="Create" class="co-nova">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                 Nova competição
             </a>
+            }
         </div>
     </div>
 
@@ -389,8 +399,12 @@
         @if (!todas.Any())
         {
             <div class="co-vazio">
-                Nenhuma competição cadastrada. Crie a primeira em <a asp-action="Create">Nova competição</a>
-                ou veja o <a asp-action="CompeticoesApi">catálogo da api-football</a>.
+                Nenhuma competição cadastrada.
+                @if (ehAdmin)
+                {
+                    <text>Crie a primeira em <a asp-action="Create">Nova competição</a>
+                    ou veja o <a asp-action="CompeticoesApi">catálogo da api-football</a>.</text>
+                }
             </div>
         }
 
@@ -420,12 +434,15 @@
     </div>
 </div>
 
+@if (ehAdmin)
+{
 <div class="co-modais">
     @foreach (var comp in todas)
     {
         @await Html.PartialAsync("_CompeticaoModais", comp)
     }
 </div>
+}
 
 @section Scripts {
     <script>

@@ -4,6 +4,7 @@ using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -157,6 +158,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarJogos(int id, string? returnUrl = null)
         {
             // returnUrl: as telas fixas (Brasileirão, Copa do Brasil, Libertadores,
@@ -958,6 +960,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Competicoes/Create
+        [Authorize(Policy = "Admin")]
         public IActionResult Create()
         {
             return View();
@@ -966,6 +969,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Competicoes/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Create([Bind("Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket")] Competicao competicao)
         {
             _logger.LogInformation("POST Create chamado: Nome={Nome}, Regiao={Regiao}, Tipo={Tipo}",
@@ -994,6 +998,7 @@ namespace ControleFutebolWeb.Controllers
         // GET: Competicoes/Edit/5
         // returnUrl: o menu "Mais" das telas fixas (_AcoesCompeticao) abre a edição e,
         // ao salvar, volta para a tela de onde veio em vez da lista de competições.
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, string? returnUrl = null)
         {
             var competicao = await _context.Competicoes.FindAsync(id);
@@ -1014,6 +1019,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Competicoes/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id,
             [Bind("Id,Nome,Regiao,Tipo,EhSelecaoNacional,LinkTransfermarket,IdApi,CbfTabela," +
                   "ZonaTopoVagas,ZonaTopoRotulo,ZonaTopo2Vagas,ZonaTopo2Rotulo,ZonaTopo3Vagas,ZonaTopo3Rotulo,ZonaPlayoffVagas,ZonaRebaixamentoVagas")] Competicao competicao,
@@ -1084,6 +1090,7 @@ namespace ControleFutebolWeb.Controllers
         // são associados em tempo de leitura pelo FaseJogoClassifier).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarFases(int id, List<CompeticaoFaseInput> fases, string? returnUrl = null)
         {
             var competicao = await _context.Competicoes.FindAsync(id);
@@ -1121,6 +1128,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarLinkCompeticao(int id, string linkCompeticao)
         {
             var competicao = await _context.Competicoes.FindAsync(id);
@@ -1151,6 +1159,7 @@ namespace ControleFutebolWeb.Controllers
         // escudo seja uma só.
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SincronizarEscudos()
         {
             var competicoes = await _context.Competicoes
@@ -1214,6 +1223,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarLogo(int id, string? logoUrl)
         {
             var competicao = await _context.Competicoes.FindAsync(id);

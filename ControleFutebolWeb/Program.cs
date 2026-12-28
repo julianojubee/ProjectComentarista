@@ -88,6 +88,8 @@ internal class Program
         });
         builder.Services.AddScoped<IAuthorizationHandler, AdminHandler>();
         builder.Services.AddScoped<IAuthorizationHandler, BlogAutorHandler>();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<PermissaoAdmin>();
         builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
         builder.Services.AddScoped<RelatoriosService>();
         builder.Services.AddScoped<PerfilJogadorService>();

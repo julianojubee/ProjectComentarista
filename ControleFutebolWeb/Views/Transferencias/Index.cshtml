@@ -2,6 +2,7 @@
 @using ControleFutebolWeb.Helpers
 
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = "Janela de Transferências";
     bool temFiltro = ViewBag.FiltroTimeId != null || ViewBag.FiltroCompeticaoId != null || !string.IsNullOrEmpty((string?)ViewBag.FiltroJogador);
 }
@@ -164,7 +165,10 @@
                 <h1>Transferências</h1>
                 <p>Histórico de trocas de clube — detecções automáticas por jogo e transferências manuais.</p>
             </div>
+            @if (ehAdmin)
+            {
             <button type="button" class="tf-btn-manual" onclick="toggleFormManual()">+ Transferência Manual</button>
+            }
         </div>
     </div>
 
@@ -310,7 +314,7 @@
                             else
                             {
                                 <span class="tf-tipo-badge tf-tipo-manual">👤 Manual</span>
-                                @if (t.UsuarioId != null && t.UsuarioId == (string?)ViewBag.UsuarioAtualId)
+                                @if (ehAdmin)
                                 {
                                     var confirmacao = t.TimeDestinoId == null
                                         ? $"Desfazer a aposentadoria de {t.Jogador.Nome}? Ele volta a aparecer como jogador em atividade."
@@ -330,6 +334,8 @@
 
         <!-- Sidebar: transferência manual -->
         <div class="tf-sidebar">
+            @if (ehAdmin)
+            {
             <div class="tf-manual-card" id="formManualCard" style="display:none;">
                 <div class="tf-manual-header">
                     <div class="tf-manual-header-title">
@@ -371,12 +377,13 @@
                             </div>
                         </div>
                         <div class="tf-manual-warn">
-                            <p>⚠️ A transferência atualiza o clube do jogador e fica registrada no histórico. Somente você pode excluir registros manuais que criou.</p>
+                            <p>⚠️ A transferência atualiza o clube do jogador e fica registrada no histórico. Só registros manuais podem ser excluídos.</p>
                         </div>
                         <button type="submit" class="tf-btn-confirmar">Confirmar Transferência</button>
                     </div>
                 </form>
             </div>
+            }
         </div>
 
     </div>

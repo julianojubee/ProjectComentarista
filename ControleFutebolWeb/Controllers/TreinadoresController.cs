@@ -4,6 +4,7 @@ using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -183,6 +184,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Treinadores/Create
+        [Authorize(Policy = "Admin")]
         public IActionResult Create()
         {
             ViewBag.Times = new SelectList(_context.Times, "Id", "Nome");
@@ -215,6 +217,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Treinadores/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Create(Treinador treinador)
         {
             if (ModelState.IsValid)
@@ -230,6 +233,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Treinadores/Edit/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id)
         {
             var treinador = await _context.Treinadores.FindAsync(id);
@@ -243,6 +247,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Treinadores/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, Treinador treinador)
         {
             if (id != treinador.Id) return NotFound();
@@ -272,6 +277,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Treinadores/Delete/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             var treinador = await _context.Treinadores
@@ -286,6 +292,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Treinadores/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var treinador = await _context.Treinadores.FindAsync(id);
@@ -314,6 +321,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarFoto(int id, string? nome,
             List<int>? competicaoIds, List<int>? timeIds, List<string>? nacionalidades, int page = 1,
             bool voltarParaDetalhes = false)
@@ -477,6 +485,7 @@ namespace ControleFutebolWeb.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> LimparHistorico(int id)
         {
             var treinador = await _context.Treinadores.FirstOrDefaultAsync(t => t.Id == id);
@@ -510,6 +519,7 @@ namespace ControleFutebolWeb.Controllers
         /// falta no career do registro completo.
         /// </summary>
         [HttpGet]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> PreVisualizarHistoricoApi(
             int id, int? coachApiId = null, bool escolher = false)
         {
@@ -659,6 +669,7 @@ namespace ControleFutebolWeb.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarHistoricoApi(
             int treinadorId, bool criarClubes = false, int? coachApiId = null)
         {

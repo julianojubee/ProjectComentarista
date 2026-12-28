@@ -2,6 +2,7 @@
 @model int
 @inject ControleFutebolWeb.Data.FutebolContext _sincContext
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     // Ações do hero das telas fixas de competição (Brasileirão, Copa do Brasil,
     // Libertadores, Sul-Americana, Champions, Copa do Mundo) — o mesmo conjunto do
     // hero de Competicoes/Detalhes: sincronizar jogos, anotações e o menu "Mais"
@@ -13,8 +14,8 @@
         .Select(c => c.LinkTransfermarket)
         .FirstOrDefault();
 
-    var podeSincronizar = ApiFootballService.IsApiFootballLink(linkSinc)
-                          || FifaService.IsFifaLink(linkSinc);
+    var podeSincronizar = ehAdmin && (ApiFootballService.IsApiFootballLink(linkSinc)
+                          || FifaService.IsFifaLink(linkSinc));
 
     var semJogosSinc = podeSincronizar && !_sincContext.Jogos.Any(j => j.CompeticaoId == Model);
     var voltarAqui = Context.Request.Path + Context.Request.QueryString;
@@ -35,6 +36,8 @@
        asp-route-competicaoId="@Model" asp-route-returnUrl="@voltarAqui">Anotações</a>
     @* O menu abre em position: fixed — os heros das telas fixas têm overflow: hidden
        e cortariam um dropdown absoluto. *@
+    @if (ehAdmin)
+    {
     <details class="acoes-comp-mais" id="@idMais">
         <summary class="acoes-comp-btn">Mais ▾</summary>
         <div class="acoes-comp-menu">
@@ -42,6 +45,7 @@
                asp-route-returnUrl="@voltarAqui">Editar competição e zonas da tabela</a>
         </div>
     </details>
+    }
 </div>
 <script>
     (function () {

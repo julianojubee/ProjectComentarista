@@ -24,7 +24,7 @@ namespace ControleFutebolWeb.Models
 
             // De onde veio esta escalação, quando ela foi importada — ver
             // FonteEscalacao. Preenchido só nas linhas compartilhadas (UsuarioId
-            // null); null significa origem desconhecida ou escalação montada pela
+            // null; a exceção é LimpaPeloUsuario); null significa origem desconhecida ou escalação montada pela
             // tela, e é o que faz o selo da análise pedir conferência.
             public string? Fonte { get; set; }
 

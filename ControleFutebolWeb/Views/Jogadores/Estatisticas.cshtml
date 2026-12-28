@@ -3,6 +3,7 @@
 @using ControleFutebolWeb.Helpers
 @using ControleFutebolWeb.Models
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = $"Estatísticas — {Model.Jogador.NomeExibicao}";
 
     // Escala única de nota (mesma usada nos cards de jogo) — cor e rótulo.
@@ -487,8 +488,11 @@
                     <summary class="fj-btn">Mais ▾</summary>
                     <div class="je-mais-menu">
                         <button type="button" onclick="fecharMais(); abrirSemelhantes()">Jogadores semelhantes</button>
+                        @if (ehAdmin)
+                        {
                         <button type="button" onclick="fecharMais(); abrirTransferencias()">Registrar transferência</button>
-                        @if (soFotMob)
+                        }
+                        @if (ehAdmin && soFotMob)
                         {
                             <a href="/Jogadores/VincularEstatisticas/@jog.Id">Corrigir identificação externa</a>
                             @* Sobrescreve dados do cadastro: pede confirmação antes. *@
@@ -553,7 +557,7 @@
         else
         {
             <h2 class="fj-titulo">Desempenho na competição</h2>
-            @if (FotMob.Ativo)
+            @if (ehAdmin && FotMob.Ativo)
             {
             <p class="fj-aviso">Este jogador ainda não está identificado na base de estatísticas, então não há comparação com a liga, carreira nem títulos.
                 <a href="/Jogadores/VincularEstatisticas/@jog.Id">Identificar jogador</a></p>
@@ -1047,6 +1051,8 @@
      escalação de um jogo importado. Se ele foi para uma liga que ninguém
      cadastrou, isso nunca ocorre — aqui o usuário escolhe país → liga → clube
      (api-football) e a transferência entra no mesmo histórico. -->
+@if (ehAdmin)
+{
 <div class="je-modal-overlay" id="transferenciasModal" onclick="if(event.target===this)fecharTransferencias()">
     <div class="je-modal-box je-tr-box">
         <div class="je-modal-header">
@@ -1113,6 +1119,7 @@
         </div>
     </div>
 </div>
+}
 
 <script>
     @if (Model.PontosHeatmap.Any())

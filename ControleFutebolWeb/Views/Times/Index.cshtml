@@ -60,6 +60,7 @@
 }
 
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = "Times";
 
     var ptBR = new System.Globalization.CultureInfo("pt-BR");
@@ -377,7 +378,10 @@
                         <text>Mostrando <strong>@primeiro–@ultimo</strong> de <strong>@Milhar(totalFiltrado)</strong></text>
                     }
                 </span>
+                @if (ehAdmin)
+                {
                 <button type="button" class="cft-btn cft-btn-ghost" data-bs-toggle="modal" data-bs-target="#addApiModal">+ Adicionar pela API</button>
+                }
             </span>
         </div>
 
@@ -506,6 +510,8 @@
     </div>
 
     <!-- Modal: cria um time avulso a partir do id da api-football (sem importar competição) -->
+    @if (ehAdmin)
+    {
     <div class="modal fade" id="addApiModal" tabindex="-1" aria-labelledby="addApiTitulo" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -547,6 +553,7 @@
             </div>
         </div>
     </div>
+    }
 </div>
 
 <script>

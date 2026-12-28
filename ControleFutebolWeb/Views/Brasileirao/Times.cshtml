@@ -1,5 +1,9 @@
 ﻿@model List<ControleFutebolWeb.Models.ClubeInfo>
 
+@{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
+}
+
 <h2>Times da Competição</h2>
 
 @if (Model != null && Model.Any())
@@ -22,6 +26,8 @@ else
     <p>Nenhum time encontrado.</p>
 }
 
+@if (ehAdmin)
+{
 <a asp-controller="Brasileirao" asp-action="SalvarTimes" class="btn btn-success">
     Salvar Times no Banco
 </a>
@@ -30,4 +36,5 @@ else
         Importar todos os jogadores
     </a>
 </div>
+}
 

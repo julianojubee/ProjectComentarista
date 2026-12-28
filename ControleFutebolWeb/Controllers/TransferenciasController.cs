@@ -136,6 +136,7 @@ namespace ControleFutebolWeb.Controllers
         // e registra no histórico, igual à detecção automática (JogoId fica null).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> TransferirManual(int jogadorId, int timeDestinoId)
         {
             var jogador = await _context.Jogadores
@@ -284,6 +285,7 @@ namespace ControleFutebolWeb.Controllers
         // caso ainda não exista. Responde JSON (chamada via fetch pelo modal).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> TransferirParaClubeApi(
             int jogadorId, int idApi, string nome, string? logo, int leagueId, string? pais)
         {
@@ -385,6 +387,7 @@ namespace ControleFutebolWeb.Controllers
         // estatísticas antigas dependem dele. Responde JSON (fetch pelo modal).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Aposentar(int jogadorId)
         {
             var jogador = await _context.Jogadores
@@ -420,17 +423,16 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // POST: /Transferencias/Excluir
-        // Só quem criou a transferência manual pode excluí-la — um engano de um
-        // usuário não deve afetar o histórico/dados dos outros. Se o jogador ainda
+        // Só o admin exclui, e só as manuais — inclusive as que assinantes criaram
+        // quando a tela era aberta a todos. Se o jogador ainda
         // estiver no clube de destino (ninguém o transferiu de novo depois), o clube
         // volta pro de origem; se já houve outra transferência por cima, só remove
         // o registro do histórico (reverter o time seria incorreto).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Excluir(int id)
         {
-            var usuarioId = _userManager.GetUserId(User);
-
             var transferencia = await _context.Transferencias
                 .Include(t => t.Jogador)
                 .Include(t => t.TimeOrigem)
@@ -442,9 +444,9 @@ namespace ControleFutebolWeb.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (transferencia.JogoId != null || transferencia.UsuarioId != usuarioId)
+            if (transferencia.JogoId != null)
             {
-                TempData["Erro"] = "Só é possível excluir transferências manuais criadas por você.";
+                TempData["Erro"] = "Só é possível excluir transferências manuais.";
                 return RedirectToAction(nameof(Index));
             }
 

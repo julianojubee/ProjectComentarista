@@ -2,6 +2,7 @@
 @using ControleFutebolWeb.Helpers
 
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = "Jogos";
 
     var competicoesMap = Model.CompeticoesMap ?? new Dictionary<int, string>();
@@ -380,8 +381,11 @@
                                     </summary>
                                     <span class="jgs-menu-lista">
                                         <a asp-action="Analisar" asp-route-id="@jogo.Id" class="jgs-menu-item">Analisar</a>
+                                        @if (ehAdmin)
+                                        {
                                         <a asp-action="Edit" asp-route-id="@jogo.Id" class="jgs-menu-item">Editar</a>
                                         <a asp-action="Delete" asp-route-id="@jogo.Id" class="jgs-menu-item perigo">Excluir</a>
+                                        }
                                     </span>
                                 </details>
                             </span>

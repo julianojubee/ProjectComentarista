@@ -1,6 +1,7 @@
 @model ControleFutebolWeb.Models.ViewModels.JogadoresIndexViewModel
 @using ControleFutebolWeb.Helpers
 @{
+    var ehAdmin = await Permissao.EhAdminAsync(); // esconde o que só o admin pode fazer
     ViewData["Title"] = "Jogadores";
 
     var ptBR = new System.Globalization.CultureInfo("pt-BR");
@@ -322,7 +323,7 @@
 
     <div class="jg-list-wrap">
 
-        @if (Model.SemIdade && Model.Itens.Any())
+        @if (ehAdmin && Model.SemIdade && Model.Itens.Any())
         {
             <form asp-action="AtualizarInfoTodosSemIdade" method="post" class="jg-bulk-btn">
                 @Html.AntiForgeryToken()
@@ -462,6 +463,8 @@
                                 </td>
                                 <td class="jg-col-acoes">
                                     <span class="jg-acoes">
+                                        @if (ehAdmin)
+                                        {
                                         <a asp-action="Edit" asp-route-id="@jogador.Id" asp-route-returnUrl="@returnUrl" class="jg-acao">Editar</a>
                                         <details class="jg-menu">
                                             <summary class="jg-acao" aria-label="Mais ações para @jogador.NomeExibicao" title="Mais ações">⋯</summary>
@@ -478,6 +481,11 @@
                                                 <a asp-action="Delete" asp-route-id="@jogador.Id" asp-route-returnUrl="@returnUrl" class="jg-acao perigo">Excluir…</a>
                                             </div>
                                         </details>
+                                        }
+                                        else
+                                        {
+                                            <a asp-action="Details" asp-route-id="@jogador.Id" class="jg-acao">Ver cadastro</a>
+                                        }
                                     </span>
                                 </td>
                             </tr>

@@ -4,6 +4,7 @@ using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using ControleFutebolWeb.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -263,6 +264,7 @@ namespace ControleFutebolWeb.Controllers
         }
 
         // GET: Jogadores/Edit/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = returnUrl;
@@ -296,6 +298,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Jogadores/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Edit(int id, Jogador jogador, string? returnUrl = null)
         {
             if (id != jogador.Id) return NotFound();
@@ -406,6 +409,7 @@ namespace ControleFutebolWeb.Controllers
 
 
         // GET: Jogadores/Delete/5
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int? id, string? returnUrl = null)
         {
             if (id == null) return NotFound();
@@ -425,6 +429,7 @@ namespace ControleFutebolWeb.Controllers
         // POST: Jogadores/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> DeleteConfirmed(int id, string? returnUrl = null)
         {
             var jogador = await _context.Jogadores.FindAsync(id);
@@ -467,14 +472,12 @@ namespace ControleFutebolWeb.Controllers
         /// Já chega com uma sugestão de termo, mas quem escolhe é uma pessoa: o nome
         /// completo do cadastro geralmente não acha nada lá e o curto traz homônimos.
         ///
-        /// Aberta a qualquer usuário autenticado. Já foi restrita a admin — para não
-        /// expor a fonte dos dados —, mas o botão "Estatísticas avançadas" da página
-        /// do jogador aponta para cá sempre que falta vínculo, e o não-admin caía no
-        /// AccessDeniedPath (a tela de login) sem entender o que tinha acontecido.
-        /// Escolher o registro certo exige ver de onde ele vem, então a fonte aparece
-        /// aqui para todo mundo, com o link de conferência antes de gravar.
+        /// Só para admin (decisão do dono em 28/12/2026): o vínculo vale para todos os
+        /// usuários. Os links para cá só aparecem para quem é admin, para ninguém mais
+        /// cair no AccessDeniedPath sem entender o que aconteceu.
         /// </summary>
         [HttpGet]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> VincularEstatisticas(int id, string? termo, CancellationToken ct)
         {
             var jogador = await _context.Jogadores.AsNoTracking()
@@ -514,6 +517,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> VincularEstatisticas(int id, long idExterno, CancellationToken ct)
         {
             var jogador = await _context.Jogadores.FirstOrDefaultAsync(j => j.Id == id, ct);
@@ -636,6 +640,7 @@ namespace ControleFutebolWeb.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SincronizarFotMob(int id, CancellationToken ct)
         {
             if (!_fotmob.Ativo)
@@ -2486,6 +2491,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarFoto(int id)
         {
             var jogador = await _context.Jogadores
@@ -2521,6 +2527,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> AtualizarInfo(int id, string? returnUrl = null)
         {
             var jogador = await _context.Jogadores.FindAsync(id);
@@ -2605,6 +2612,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarAlturaPeso(int id)
         {
             var jogador = await _context.Jogadores.FindAsync(id);
@@ -2644,6 +2652,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> AtualizarInfoTodosSemIdade(string? returnUrl = null)
         {
             var jogadores = await _context.Jogadores
@@ -2727,6 +2736,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> SalvarLinkTransfermarkt(int id, string linktransfermarket)
         {
             var jogador = await _context.Jogadores.FindAsync(id);
@@ -2744,6 +2754,7 @@ namespace ControleFutebolWeb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> BuscarFotosTodos(int? timeId)
         {
             var query = _context.Jogadores
