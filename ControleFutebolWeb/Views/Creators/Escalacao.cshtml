@@ -11,6 +11,12 @@
        tooltip ℹ do jogador em jogador-tooltip.css/js. *@
     <link rel="stylesheet" href="~/css/jogador-tooltip.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/matchup.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/creators-arte.css" asp-append-version="true" />
+    @* Na transmissão a barra encobre o campo: ficam só as ferramentas de gravar *@
+    <style>
+        .cc-quebra { flex: 0 0 100%; height: 0; }
+        .mu-transmissao :is(.cc-fora-tx, .cc-quebra) { display: none; }
+    </style>
 }
 
 <div class="cr-wrap cr-wrap-campo">
@@ -78,6 +84,7 @@
                 O campo monta sozinho assim que os dois estiverem escolhidos.
             </div>
         </div>
+        <partial name="_ImagemParaPostar" model="Model.Arte" />
     }
 </div>
 
@@ -86,6 +93,10 @@
        tem ficha antes de desenhar o ℹ. *@
     <script src="~/js/jogador-tooltip.js" asp-append-version="true"></script>
     <script src="~/js/matchup.js" asp-append-version="true"></script>
+    @* Guardar, desfazer, link, campo em pé e imagem. Antes do script abaixo: lê o
+       #m= do link antes que crAtualizarUrl reescreva a URL. *@
+    <script src="~/js/creators-arte.js" asp-append-version="true"></script>
+    <script src="~/js/creators-campo.js" asp-append-version="true"></script>
     <script>
         var crSelCasa = document.getElementById('crTimeCasa');
         var crSelFora = document.getElementById('crTimeFora');
@@ -181,10 +192,13 @@
                 // buscaJogador: campo de busca no elenco, para trazer quem não estava
                 // na última escalação (ex.: convocado novo); fichaJogador traz o ℹ dele.
                 muRender(dados, cont, {
-                    dica: 'É só uma simulação, nada é salvo.', campo3d: true, cores: true, transmissao: true,
+                    dica: 'Sua montagem fica guardada só neste navegador.', campo3d: true, cores: true, transmissao: true,
                     buscaJogador: '/creators/escalacao/buscar-jogador',
                     fichaJogador: '/creators/escalacao/ficha-jogador',
+                    barraExtra: ccBarraHtml(), aoMudar: ccMudou,
                 });
+                var comp = crSelComp.value ? crSelComp.options[crSelComp.selectedIndex].text.trim() : '';
+                ccIniciar(dados, comp);
             } catch (e) {
                 if (meu !== crPedido) return;
                 cont.innerHTML = '<p class="cr-erro">Não deu para carregar as escalações. Escolha os times de novo para tentar outra vez.</p>';

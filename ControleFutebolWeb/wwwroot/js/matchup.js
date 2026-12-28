@@ -8,7 +8,9 @@
    handlers inline (onclick="muToggleModoSeta()" e afins), que só enxergam
    funções globais. Estilos em css/matchup.css.
 
-   NADA é salvo: o arrasto, as setas e as formas vivem só na tela aberta. */
+   Aqui NADA é salvo: o arrasto, as setas e as formas vivem só na tela aberta.
+   Quem quiser guardar passa opts.aoMudar, chamado depois de cada mudança; é o
+   que /creators/escalacao faz (creators-campo.js: desfazer, link, imagem). */
 
     // escHtml não cobre aspas — aqui o texto vai dentro de atributos (data-nome etc.)
     function muEsc(s) {
@@ -40,6 +42,10 @@
     // então a escolha vale nos dois lugares. Sem chave, começa em fotos.
     let muChaveVisual = null;
     let muRoot = null;    // container onde as variáveis de cor são escritas
+    let muAoMudar = null; // opts.aoMudar: a montagem mudou (ver muMudou)
+    let muVertical = false; // campo em pé, 9:16 (ver muGirar)
+
+    function muMudou() { if (muAoMudar) muAoMudar(); }
 
     function muSetCorTime(time, cor) {
         if (!muRoot) return;
@@ -276,6 +282,8 @@
         muModoForma = false;
         muFormaDraw = null;
         muFormas = [];
+        muAoMudar = null; // religado no fim: montar a tela não é mudança
+        muVertical = false;
         const c3d = !!(opts && opts.campo3d);
         muCores = !!(opts && opts.cores);
         muChaveVisual = (opts && opts.chaveVisual) || null;
@@ -284,7 +292,7 @@
         muTimeIds = { 1: d.casa && d.casa.id, 2: d.visitante && d.visitante.id };
         const comTransmissao = !!(opts && opts.transmissao);
         if (muRoot && muRoot !== cont) muRoot.classList.remove('mu-transmissao', 'mu-ui-ativa');
-        cont.classList.remove('mu-transmissao', 'mu-ui-ativa', 'mu-sem-posicoes', 'mu-tx-entrando', 'mu-so-1', 'mu-so-2');
+        cont.classList.remove('mu-transmissao', 'mu-ui-ativa', 'mu-sem-posicoes', 'mu-tx-entrando', 'mu-so-1', 'mu-so-2', 'mu-vertical');
         document.documentElement.classList.remove('mu-transmissao-aberta');
         // mu-tv: visual de transmissão (placa dos times, nomes em pílula, barra
         // compacta). Só a tela que oferece o modo transmissão (/creators/escalacao);
@@ -353,7 +361,9 @@
                         '<option value="numero">Números</option>' +
                     '</select>' +
                 '</label>' +
-                '<span id="muAviso" class="mu-hint mu-hint-aviso" style="display:none;"></span>' +
+                // opts.barraExtra: botões da tela que chama (HTML pronto)
+                ((opts && opts.barraExtra) || '') +
+                '<span id="muAviso" class="mu-hint mu-hint-aviso" role="status" style="display:none;"></span>' +
                 (comTransmissao
                     ? '<button type="button" id="muBtnTelaCheia" class="btn btn-sm btn-outline-secondary mu-so-transmissao" onclick="muToggleTelaCheia()"' +
                         ' title="Tela cheia do navegador: some a barra de endereço e as abas">Tela cheia</button>' +
@@ -406,6 +416,39 @@
         // Setas e formas guardam % do campo: redesenha quando o campo muda de tamanho
         // (a escala dos slots também depende da altura do campo, por isso entra aqui)
         new ResizeObserver(function () { muAjustarTamanho(); muDesenharSetas(); muDesenharFormas(); muAjustarGol3d(); muAjustarSlots3d(); }).observe(document.getElementById('muCampo'));
+        muAoMudar = (opts && opts.aoMudar) || null;
+    }
+
+    // ── Campo em pé (9:16) ────────────────────────────────────────────────
+    // Para vídeo vertical: o time da esquerda passa para cima e ataca para
+    // baixo. É um giro de 90° das coordenadas de tudo o que está no campo, e
+    // dali em diante o resto do arquivo trabalha com left/top como sempre. O
+    // gramado fica chapado (o CSS de .mu-vertical desliga a perspectiva, como
+    // já acontece em tela estreita).
+    function muGirar(vertical) {
+        if (!muRoot || muVertical === vertical) return;
+        const g = vertical ? p => ({ x: 100 - p.y, y: p.x }) : p => ({ x: p.y, y: 100 - p.x });
+        document.querySelectorAll('#muCampo .mu-slot').forEach(s => {
+            const p = g({ x: parseFloat(s.style.left), y: parseFloat(s.style.top) });
+            s.style.left = p.x + '%';
+            s.style.top = p.y + '%';
+        });
+        Object.keys(muSetas).forEach(id => { muSetas[id] = muSetas[id].map(g); });
+        muFormas = muFormas.map(f => {
+            const a = g({ x: f.x1, y: f.y1 }), b = g({ x: f.x2, y: f.y2 });
+            const n = { ...f, x1: a.x, y1: a.y, x2: b.x, y2: b.y, pontos: (f.pontos || []).map(g) };
+            if (f.tx != null) { const t = g({ x: f.tx, y: f.ty }); n.tx = t.x; n.ty = t.y; }
+            return n;
+        });
+        muFormaDraw = null;
+        muPtr = null;
+        muVertical = vertical;
+        muRoot.classList.toggle('mu-vertical', vertical);
+        muAjustarTamanho();
+        muAjustarGol3d();
+        muAjustarSlots3d();
+        muDesenharSetas();
+        muDesenharFormas();
     }
 
     // ── Modo transmissão (OBS) ─────────────────────────────────────────────
@@ -424,7 +467,9 @@
         const campo = document.getElementById('muCampo');
         if (!campo) return;
         const h = campo.clientHeight;
-        const base = muEmTransmissao() ? Math.min(Math.max(h / MU_ALTURA_REFERENCIA, 1), 2.4) : 1;
+        // Em pé quem aperta é a largura: o jogador acompanha a menor das medidas
+        const base = muVertical ? Math.min(Math.max(Math.min(campo.clientWidth / 430, h / 690), 0.7), 2.4)
+            : muEmTransmissao() ? Math.min(Math.max(h / MU_ALTURA_REFERENCIA, 1), 2.4) : 1;
         campo.style.setProperty('--mu-base', base.toFixed(3));
         // A perspectiva é uma distância de câmera em px: fixa, num campo muito
         // maior, a câmera "entra" no gramado e o fundo some. Cresce na mesma
@@ -512,6 +557,7 @@
         if (!semGravar && muChaveVisual) {
             try { localStorage.setItem(muChaveVisual, modo); } catch (e) { /* navegação anônima */ }
         }
+        if (!semGravar) muMudou();
     }
 
     function muTogglePosicoes() {
@@ -519,6 +565,7 @@
         const sem = muRoot.classList.toggle('mu-sem-posicoes');
         const btn = document.getElementById('muBtnPosicoes');
         if (btn) { btn.classList.toggle('ativo', !sem); btn.setAttribute('aria-pressed', String(!sem)); }
+        muMudou();
     }
 
     // Só um time no campo: o outro some do gramado, da placa e do elenco (as
@@ -536,6 +583,7 @@
         // Seta começando num jogador escondido ficaria no ar
         if (muSetaOrigem && getComputedStyle(muSetaOrigem).display === 'none') muLimparOrigemSeta();
         muDesenharSetas();
+        muMudou();
     }
 
     function muToggleTelaCheia() {
@@ -550,7 +598,7 @@
                 '<span class="mu-banco-nome-time">' + muEsc(nome) + '</span>' +
                 (muCores ? '<input type="color" class="mu-banco-cor" value="' + MU_COR_PADRAO[time] + '"' +
                     ' title="Cor da borda dos jogadores deste time"' +
-                    ' oninput="muSetCorTime(' + time + ', this.value)">' : '') +
+                    ' oninput="muSetCorTime(' + time + ', this.value)" onchange="muMudou()">' : '') +
                 '<button type="button" class="mu-btn-add" title="Adicionar jogador avulso (ainda fora da API)" onclick="muToggleFormFicticio(' + time + ')">+</button></div>' +
             '<div id="muFormFic' + time + '" class="mu-form-ficticio" style="display:none;">' +
                 '<input id="muFicNum' + time + '" class="mu-fic-num" maxlength="3" placeholder="Nº">' +
@@ -632,7 +680,10 @@
         p.y += dy || 0;
         // Faixa vertical 10-90%: mesmo limite da renderização inicial, para o
         // círculo/nome do jogador não serem cortados pelo overflow do campo.
-        return { x: Math.min(Math.max(p.x, 2), 98), y: Math.min(Math.max(p.y, 10), 90) };
+        // Em pé a margem maior passa para os lados.
+        return muVertical
+            ? { x: Math.min(Math.max(p.x, 10), 90), y: Math.min(Math.max(p.y, 2), 98) }
+            : { x: Math.min(Math.max(p.x, 2), 98), y: Math.min(Math.max(p.y, 10), 90) };
     }
 
     document.addEventListener('pointermove', ev => {
@@ -684,6 +735,7 @@
         // Área vazia (ou adversário): fica onde soltou — o left/top já foi
         // aplicado no pointermove.
         muDesenharSetas();
+        muMudou();
     });
 
     document.addEventListener('pointercancel', ev => {
@@ -724,6 +776,7 @@
         muAplicarNoSlot(alvo, drag.el.dataset);
         muCriarItemBanco(time, removido);
         drag.el.remove();
+        muMudou();
     }
 
     // Atualiza data-attributes e o visual (foto/número/média/nome/sigla) de um
@@ -835,6 +888,7 @@
         if (muSetaOrigem === slot) muLimparOrigemSeta();
         slot.remove();
         muDesenharSetas();
+        muMudou();
     }
 
     function muDropCampo(ev) {
@@ -851,6 +905,7 @@
             muAplicarNoSlot(alvo, drag.el.dataset);
             muCriarItemBanco(drag.time, removido);
             drag.el.remove();
+            muMudou();
             return;
         }
         if (completo) {
@@ -867,6 +922,7 @@
                   x: pos.x, y: pos.y }));
         muAjustarSlot3d(document.getElementById('muCampo').lastElementChild);
         drag.el.remove();
+        muMudou();
     }
 
     // ── Jogador avulso (ainda fora da API): entra no elenco e daí pro campo ──
@@ -888,6 +944,7 @@
         numEl.value = '';
         nomeEl.value = '';
         muToggleFormFicticio(time);
+        muMudou();
     }
 
     // ── Buscar jogador (acervo todo): convocado ou reforço fora da última
@@ -980,6 +1037,7 @@
 
         muCriarItemBanco(time, { jogadorid: j.id, numero: j.numero, nome: j.nome, sigla: j.sigla, foto: j.foto });
         muPiscar(banco.firstElementChild);
+        muMudou();
     }
 
     function muPiscar(el) {
@@ -1028,6 +1086,7 @@
         const destino = muPctCampo(ev.clientX, ev.clientY);
         (muSetas[muSetaOrigem.id] = muSetas[muSetaOrigem.id] || []).push(destino);
         muDesenharSetas();
+        muMudou();
         // Mantém a origem selecionada: permite adicionar várias setas ao mesmo jogador
     }
 
@@ -1061,6 +1120,7 @@
                     ev.stopPropagation();
                     muSetas[slotId] = muSetas[slotId].filter(o => o !== s);
                     muDesenharSetas();
+                    muMudou();
                 });
                 svg.appendChild(line);
             });
@@ -1168,8 +1228,10 @@
     document.addEventListener('pointerup', () => {
         if (muTextoDrag) {
             // arrasto de verdade não conta como 1º clique da remoção
-            if (muTextoDrag.moved) muFormaUltimoTap = { forma: null, t: 0 };
+            const moveu = muTextoDrag.moved;
+            if (moveu) muFormaUltimoTap = { forma: null, t: 0 };
             muTextoDrag = null;
+            if (moveu) muMudou();
             return;
         }
         if (!muFormaDraw) return;
@@ -1182,6 +1244,7 @@
         muFormaUltimoTap = { forma: null, t: 0 }; // desenho concluído não conta como 1º clique da remoção
         muFormas.push(f);
         muDesenharFormas();
+        muMudou();
         muPedirTextoForma(f);
     });
 
@@ -1246,6 +1309,7 @@
             const remover = () => {
                 muFormas = muFormas.filter(o => o !== f);
                 muDesenharFormas();
+                muMudou();
             };
             const el = muFormaEl(f, w, h);
             el.classList.add('mu-forma');
@@ -1288,6 +1352,7 @@
             if (confirmar && inp.value.trim()) {
                 f.texto = inp.value.trim();
                 muDesenharFormas();
+                muMudou();
             }
             inp.remove();
         };

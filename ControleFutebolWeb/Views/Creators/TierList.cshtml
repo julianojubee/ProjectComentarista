@@ -1,0 +1,99 @@
+@using System.Text.Json
+@model ControleFutebolWeb.Models.ViewModels.CreatorsTierListViewModel
+@{
+    Layout = "_LayoutCreators";
+    ViewData["Title"] = "Tier list";
+    ViewData["Ferramenta"] = "tier-list";
+    // Pelo MediaProxy: mesma origem, para o escudo poder entrar na imagem gerada.
+    string? Escudo(string? url) => string.IsNullOrEmpty(url) ? null : Url.Action("Imagem", "MediaProxy", new { url });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/creators-arte.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/creators-tier.css" asp-append-version="true" />
+}
+
+<div class="cr-wrap">
+    <h1 class="cr-titulo">Tier list</h1>
+    <p class="cr-sub">Classifique os times de uma competição ou os jogadores de um elenco. O modo às cegas mostra um nome por vez.</p>
+
+    @if (Model.Competicoes.Count == 0)
+    {
+        <p class="cr-aviso">Nenhuma competição com jogos registrados por enquanto.</p>
+    }
+    else
+    {
+        <form class="cr-barra" method="get" action="/creators/tier-list">
+            <div class="cr-campo-form">
+                <label for="competicao">Competição</label>
+                <select id="competicao" name="competicao" class="cr-select" data-buscavel="Digite a competição" onchange="this.form.submit()">
+                    @foreach (var c in Model.Competicoes)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == Model.CompeticaoId)">@c.Nome</option>
+                    }
+                </select>
+            </div>
+            <div class="cr-campo-form cr-campo-curto">
+                <label for="temporada">Temporada</label>
+                <select id="temporada" name="temporada" class="cr-select" onchange="this.form.submit()">
+                    @foreach (var t in Model.Temporadas)
+                    {
+                        <option value="@t" selected="@(t == Model.Temporada)">@t</option>
+                    }
+                </select>
+            </div>
+            <div class="cr-campo-form">
+                <label for="ctFonte">Classificar</label>
+                <select id="ctFonte" class="cr-select" data-buscavel="Digite o time" onchange="ctTrocarFonte(this.value)">
+                    <option value="times">Times da competição</option>
+                    @foreach (var t in Model.Times)
+                    {
+                        <option value="@t.Id">Jogadores: @t.Nome</option>
+                    }
+                </select>
+            </div>
+        </form>
+
+        <div class="ct-palco" id="ctPalco" data-chave="@Model.CompeticaoId:@Model.Temporada"
+             data-competicao="@Model.Competicoes.FirstOrDefault(c => c.Id == Model.CompeticaoId)?.Nome @Model.Temporada">
+            <div class="ct-acoes">
+                <div class="ct-modos" role="group" aria-label="Modo">
+                    <button type="button" data-modo="tier" aria-pressed="true" onclick="ctTrocarModo('tier')">Tier list</button>
+                    <button type="button" data-modo="cegas" aria-pressed="false" onclick="ctTrocarModo('cegas')">Às cegas</button>
+                </div>
+                <label class="ct-so-tier">Faixas
+                    <select id="ctModelo" class="cr-select" onchange="ctAplicarModelo(this.value)">
+                        <option value="">Escolha um modelo</option>
+                        <option value="letras">S, A, B, C, D</option>
+                        <option value="tabela">Título até rebaixamento</option>
+                        <option value="jogadores">Craque até reserva</option>
+                    </select>
+                </label>
+                <button type="button" class="cr-trocar ct-so-tier" onclick="ctNovaFaixa()">Nova faixa</button>
+                <label class="ct-so-cegas">Posições
+                    <select id="ctTotal" class="cr-select" onchange="ctSortear()">
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                    </select>
+                </label>
+                <button type="button" class="cr-trocar ct-so-cegas" onclick="ctSortear()">Sortear de novo</button>
+                <button type="button" class="cr-trocar" id="ctDesfazer" onclick="ctDesfazer()" title="Desfazer (Ctrl+Z)" disabled>Desfazer</button>
+                <button type="button" class="cr-trocar ct-so-tier" id="ctLimpar" onclick="ctLimpar()" disabled>Limpar</button>
+                <span class="ct-empurra"></span>
+                <button type="button" class="cr-trocar" id="ctTelaCheia" onclick="ctTelaCheia()">Tela cheia</button>
+                <button type="button" class="cs-principal" id="ctGerar" onclick="ctAbrirArte()" disabled>Gerar imagem</button>
+            </div>
+            <div class="ct-quadro" id="ctQuadro"></div>
+            <section class="ct-banco" id="ctBanco" aria-label="Para classificar"></section>
+            <p class="ct-aviso" id="ctAviso" role="status"></p>
+        </div>
+
+        <partial name="_ImagemParaPostar" model="Model.Arte" />
+        <script type="application/json" id="ctTimes">@Html.Raw(JsonSerializer.Serialize(Model.Times.Select(t => new { id = t.Id, nome = t.Nome, img = Escudo(t.EscudoUrl) })))</script>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/creators-arte.js" asp-append-version="true"></script>
+    <script src="~/js/creators-tier.js" asp-append-version="true"></script>
+}

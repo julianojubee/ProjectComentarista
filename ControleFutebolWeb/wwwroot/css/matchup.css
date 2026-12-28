@@ -642,7 +642,7 @@
        barra. O 1,68 é a proporção do gramado já inclinado (a margem negativa
        que muEncostarCena aplica come a faixa vazia de cima) e o ÷1,2 deixa
        espaço para a borda de baixo, que a perspectiva alarga. */
-    .mu-tv .mu-cena-3d { max-width: min(calc(100% / 1.36), max(560px, calc((100vh - 365px) * 1.6))); }
+    .mu-tv .mu-cena-3d { max-width: min(calc(100% / 1.36), max(560px, calc((100vh - 405px) * 1.6))); }
     /* Celular/tablet em pé: uma coluna, campo primeiro e os elencos embaixo,
        na largura toda (o width:auto da regra de 900px perdia para o 185px
        declarado depois dela) e com a lista mais curta */
@@ -784,3 +784,45 @@
         background: rgba(8,13,24,.92); color: #e2e8f0; border: 1px solid rgba(255,255,255,.14);
         border-radius: 10px; padding: 10px 16px; font-size: .95rem; font-weight: 600; white-space: nowrap;
     }
+
+    /* ══ Campo em pé (.mu-vertical, ver muGirar) ══════════════════════════════
+       Para vídeo vertical. O gramado volta a ser chapado, como em tela
+       estreita, e as marcações giram junto com os jogadores. */
+    .mu-vertical .mu-cena-3d {
+        aspect-ratio: 9 / 14; perspective: none !important;
+        max-width: min(100%, max(430px, calc((100vh - 300px) * .64))); margin: 0 auto;
+        border-radius: 10px; background: #124a29;
+    }
+    /* A faixa de grama em volta dá lugar ao nome e à sigla dos goleiros, que
+       ficam em cima da linha de fundo */
+    .mu-vertical .mu-cena-3d > .mu-campo-3d {
+        inset: 30px 10px; transform: none !important; transform-style: flat; overflow: visible; border-radius: 0;
+        box-shadow: inset 0 0 0 2px rgba(255,255,255,.5);
+        background:
+            repeating-linear-gradient(180deg, rgba(255,255,255,.028) 0 6.25%, transparent 6.25% 12.5%),
+            linear-gradient(180deg, #14532d 0%, #166534 50%, #14532d 100%);
+    }
+    .mu-vertical .mu-cena-3d > .mu-campo-3d::before { display: none; }
+    .mu-vertical :is(.mu-gol-frame, .mu-gol-teto, .mu-gol-lado, .mu-gol-sombra) { display: none; }
+    .mu-vertical .mu-campo-3d .mu-slot { zoom: 1; transform: translate(-50%, -50%) scale(var(--mu-base, 1)); }
+    .mu-vertical .mu-campo-3d .mu-forma-input { transform: translate(-50%, -50%); }
+    .mu-vertical .mu-linha-meio { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
+    .mu-vertical .mu-circulo { width: 30%; height: auto; }
+    .mu-vertical :is(.mu-area-esq, .mu-area-dir) { left: 20%; right: 20%; width: auto; height: 13%; border: 1.5px solid rgba(255,255,255,.3); }
+    .mu-vertical .mu-campo-3d :is(.mu-gol-esq, .mu-gol-dir) {
+        display: block; left: 36%; right: 36%; width: auto; height: 4.8%;
+        background: none; border: 1.5px solid rgba(255,255,255,.3);
+    }
+    .mu-vertical :is(.mu-area-esq, .mu-campo-3d .mu-gol-esq) { top: -1px; bottom: auto; }
+    .mu-vertical :is(.mu-area-dir, .mu-campo-3d .mu-gol-dir) { top: auto; bottom: -1px; }
+
+    /* Transmissão em pé: uma coluna 9:16 no meio da janela, com a placa em cima
+       e o campo no resto; é ela que se recorta no OBS para Shorts e Reels */
+    .mu-transmissao.mu-vertical { --mu-col: min(100vw, calc(100vh * 9 / 16)); padding: 0; background: #060d18; }
+    .mu-transmissao.mu-vertical .mu-header { max-width: var(--mu-col); margin: 0 auto; border-radius: 0; border-width: 0; }
+    .mu-transmissao.mu-vertical .mu-time-info { padding: 10px 12px 14px; gap: 8px; }
+    .mu-transmissao.mu-vertical .mu-time-info img { width: 38px; height: 38px; }
+    .mu-transmissao.mu-vertical .mu-time-nome { font-size: 1.5rem; }
+    .mu-transmissao.mu-vertical .mu-vs { font-size: 1.4rem; padding: 0 4px 4px; }
+    .mu-transmissao.mu-vertical .mu-cena-3d { width: var(--mu-col); max-width: none; height: 100%; aspect-ratio: auto; border-radius: 0; }
+    .mu-transmissao.mu-vertical .mu-cena-3d > .mu-campo-3d { inset: 44px 12px; }

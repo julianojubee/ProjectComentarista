@@ -14,11 +14,12 @@ namespace ControleFutebolWeb.Controllers
     // Área PÚBLICA para criadores de conteúdo (/creators) — a terceira parte do
     // site acessível sem login, junto do blog e de /analise/{token}.
     //
-    // São cinco ferramentas de tela, todas de leitura:
+    // São seis ferramentas de tela, todas de leitura:
     //   /creators/escalacao   — Match Up: escolhe dois times, o campo vem montado
     //                           com a última escalação registrada de cada um e o
     //                           creator arrasta à vontade;
     //   /creators/selecao     — os 11 da competição escolhidos à mão pelo creator;
+    //   /creators/tier-list   — times ou jogadores em faixas, e ranking às cegas;
     //   /creators/tabelas     — classificação de uma competição/temporada;
     //   /creators/jogos-hoje  — os jogos de um dia, com placar ao vivo e gols;
     //   /creators/simulador   — tabela recalculada com os placares que o visitante
@@ -384,6 +385,24 @@ namespace ControleFutebolWeb.Controllers
                     time = t.Nome,
                 }),
             });
+        }
+
+        // ── Tier list ─────────────────────────────────────────────────────────
+
+        // GET /creators/tier-list?competicao=1&temporada=2025
+        // O servidor só entrega os times da competição; os jogadores de um elenco
+        // vêm de /creators/selecao/elenco, e a classificação fica no navegador.
+        [HttpGet("tier-list")]
+        public async Task<IActionResult> TierList(int? competicao = null, int? temporada = null)
+        {
+            var vm = new CreatorsTierListViewModel { Competicoes = await CompeticoesComJogosAsync() };
+
+            vm.CompeticaoId = await CompeticaoEscolhidaAsync(vm.Competicoes, competicao);
+            if (vm.CompeticaoId == null) return View(vm);
+
+            (vm.Temporadas, vm.Temporada) = await TemporadasAsync(vm.CompeticaoId.Value, temporada);
+            vm.Times = await TimesDaCompeticaoAsync(vm.CompeticaoId.Value, vm.Temporada);
+            return View(vm);
         }
 
         // ── Jogos do dia ──────────────────────────────────────────────────────

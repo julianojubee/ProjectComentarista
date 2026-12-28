@@ -1,0 +1,43 @@
+@model ControleFutebolWeb.Models.ViewModels.CreatorsArteViewModel
+@* Janela da imagem para redes sociais, comum às ferramentas de /creators.
+   Comportamento em js/creators-arte.js; estilos em css/creators-arte.css. *@
+<dialog class="cs-arte" id="crArte" aria-labelledby="crArteNome" data-ferramenta="@Model.Ferramenta">
+    <div class="cs-arte-grade">
+        <div class="cs-arte-previa"><canvas id="crArteCanvas" role="img" width="1080" height="1350"></canvas></div>
+        <div class="cs-arte-opcoes">
+            <div class="cs-arte-topo">
+                <h2 id="crArteNome">Imagem para postar</h2>
+                <button type="button" class="cs-fechar" aria-label="Fechar" onclick="document.getElementById('crArte').close()">&times;</button>
+            </div>
+            <p class="cs-faltam" id="crArteFaltam"></p>
+            <fieldset class="cs-formatos">
+                <legend>Formato</legend>
+                @foreach (var f in Model.Formatos)
+                {
+                    <label><input type="radio" name="crFormato" value="@f.Valor" checked="@(f == Model.Formatos[0])" /><span><i style="aspect-ratio:@f.Amostra"></i>@f.Rotulo</span></label>
+                }
+            </fieldset>
+            <fieldset class="cs-temas">
+                <legend>@Model.RotuloTemas</legend>
+                @foreach (var t in Model.Temas)
+                {
+                    <label><input type="radio" name="crTema" value="@t.Valor" checked="@(t == Model.Temas[0])" /><span><i style="background:@t.Amostra"></i>@t.Rotulo</span></label>
+                }
+            </fieldset>
+            <div class="cr-campo-form">
+                <label for="crArteTitulo">Título</label>
+                <input id="crArteTitulo" class="cr-select" type="text" maxlength="60" value="@Model.Titulo" autocomplete="off" />
+            </div>
+            <div class="cr-campo-form">
+                <label for="crArteAssinatura">Seu @@ (opcional)</label>
+                <input id="crArteAssinatura" class="cr-select" type="text" maxlength="40" placeholder="@@seuperfil" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            </div>
+            <div class="cs-arte-acoes">
+                <button type="button" class="cs-principal" id="crArteCompartilhar" data-pronta onclick="crCompartilharArte()" hidden disabled>Compartilhar</button>
+                <button type="button" class="cs-principal" data-pronta onclick="crBaixarArte()" disabled>Baixar imagem</button>
+                <button type="button" class="cr-trocar" id="crArteCopiar" data-pronta onclick="crCopiarArte()" hidden disabled>Copiar imagem</button>
+            </div>
+            <p class="cs-aviso-arte" id="crArteAviso" role="status"></p>
+        </div>
+    </div>
+</dialog>

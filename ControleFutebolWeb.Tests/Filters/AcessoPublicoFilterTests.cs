@@ -12,6 +12,7 @@ namespace ControleFutebolWeb.Tests.Filters
         [Theory]
         [InlineData("Creators", "Index", "hub")]
         [InlineData("Creators", "JogosHoje", "jogos-hoje")]
+        [InlineData("Creators", "TierList", "tier-list")]
         [InlineData("Nba", "Index", "nba-jogos")]
         [InlineData("Nba", "Jogador", "nba-jogador")]
         [InlineData("nba", "classificacao", "nba-classificacao")]

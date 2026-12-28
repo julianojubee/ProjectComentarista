@@ -6,6 +6,49 @@ namespace ControleFutebolWeb.Models.ViewModels
     // JavaScript entrar em ação — o que o creator monta na tela não volta para
     // o servidor, então não há modelo de entrada aqui.
 
+    // Janela "Imagem para postar" (_ImagemParaPostar): o que muda de uma
+    // ferramenta para a outra. O valor das opções é a chave de CR_FORMATOS e
+    // CR_TEMAS, em js/creators-arte.js.
+    public class CreatorsArteViewModel
+    {
+        // Amostra: a proporção do formato ("4/5") ou a cor do tema.
+        public record Opcao(string Valor, string Rotulo, string Amostra);
+
+        public static readonly Opcao Feed = new("feed", "Feed", "4/5");
+        public static readonly Opcao Stories = new("stories", "Stories", "9/16");
+        public static readonly Opcao Quadrado = new("quadrado", "Quadrado", "1");
+        public static readonly Opcao Largo = new("largo", "YouTube", "16/9");
+
+        public string Ferramenta { get; set; } = "";
+        public string Titulo { get; set; } = "";
+        public List<Opcao> Formatos { get; set; } = new() { Feed, Stories, Quadrado };
+        public string RotuloTemas { get; set; } = "Cor do campo";
+        public List<Opcao> Temas { get; set; } = new()
+        {
+            new("verde", "Verde", "#1f7040"), new("azul", "Azul", "#17356a"), new("claro", "Claro", "#e3e9f0"),
+        };
+    }
+
+    public class CreatorsTierListViewModel
+    {
+        public List<Competicao> Competicoes { get; set; } = new();
+        public int? CompeticaoId { get; set; }
+
+        public List<int> Temporadas { get; set; } = new();
+        public int Temporada { get; set; }
+
+        public List<Time> Times { get; set; } = new();
+
+        public CreatorsArteViewModel Arte { get; } = new()
+        {
+            Ferramenta = "tier-list",
+            Titulo = "Minha tier list",
+            Formatos = new() { CreatorsArteViewModel.Feed, CreatorsArteViewModel.Stories, CreatorsArteViewModel.Largo },
+            RotuloTemas = "Fundo",
+            Temas = new() { new("azul", "Escuro", "#101f38"), new("claro", "Claro", "#e3e9f0") },
+        };
+    }
+
     public class CreatorsEscalacaoViewModel
     {
         // Competições que têm escalação registrada; filtrar por uma delas encurta
@@ -14,6 +57,13 @@ namespace ControleFutebolWeb.Models.ViewModels
         public int? CompeticaoId { get; set; }
 
         public List<Time> Times { get; set; } = new();
+
+        // O título é preenchido no navegador, com o confronto aberto
+        public CreatorsArteViewModel Arte { get; } = new()
+        {
+            Ferramenta = "escalacao",
+            Formatos = new() { CreatorsArteViewModel.Largo, CreatorsArteViewModel.Feed, CreatorsArteViewModel.Stories },
+        };
     }
 
     // Hub /creators: resumo dos jogos de hoje para a faixa do topo
@@ -39,6 +89,11 @@ namespace ControleFutebolWeb.Models.ViewModels
 
         public List<Formacao> Formacoes { get; set; } = new();
         public int? FormacaoId { get; set; }
+
+        public CreatorsArteViewModel Arte { get; } = new()
+        {
+            Ferramenta = "selecao", Titulo = "Minha seleção do campeonato",
+        };
 
         public Formacao? Formacao => Formacoes.FirstOrDefault(f => f.Id == FormacaoId);
     }

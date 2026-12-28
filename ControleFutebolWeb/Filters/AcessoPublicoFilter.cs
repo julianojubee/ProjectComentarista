@@ -29,6 +29,7 @@ namespace ControleFutebolWeb.Filters
         {
             ["Creators.Index"] = "hub",
             ["Creators.Escalacao"] = "escalacao",
+            ["Creators.TierList"] = "tier-list",
             ["Creators.Selecao"] = "selecao",
             ["Creators.Tabelas"] = "tabelas",
             ["Creators.JogosHoje"] = "jogos-hoje",
