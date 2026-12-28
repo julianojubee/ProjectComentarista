@@ -125,7 +125,9 @@
 
     <p class="sim-cen-nota">
         ✓ e ✗ são certeza matemática; os percentuais vêm de @(Model.Simulacoes > 0 ? $"{Model.Simulacoes:N0}" : "") sorteios dos jogos
-        em aberto, pela força de ataque e defesa de cada time nos jogos oficiais. Empate em pontos conta como
+        em aberto, @(Model.ForcaComXg
+            ? "pela força de cada time nos jogos oficiais (gols esperados e placar, ajustados pelos adversários enfrentados)"
+            : "pela força de ataque e defesa de cada time nos jogos oficiais"). Empate em pontos conta como
         indefinido até o fim, porque o desempate ainda pode virar.
     </p>
 </div>

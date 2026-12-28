@@ -149,5 +149,55 @@ namespace ControleFutebolWeb.Tests.Helpers
             var soma = r.Times.Sum(t => t.Metas["REBAIX"].Probabilidade);
             Assert.InRange(soma, 3.95, 4.05);
         }
+
+        // Inter e Mirassol empatam todos os placares; no xG, o Mirassol domina.
+        private static Jogo Oficial(int casa, int visitante, bool comXg)
+        {
+            string Xg(int id) => id == 5 ? "3.0" : "0.4";
+            return new Jogo
+            {
+                TimeCasaId = casa, TimeVisitanteId = visitante, PlacarCasa = 1, PlacarVisitante = 1,
+                TimeCasa = new Time { Id = casa, IdApi = casa + 1000 },
+                TimeVisitante = new Time { Id = visitante, IdApi = visitante + 1000 },
+                EstatisticasJson = !comXg ? null :
+                    $"[{{\"TimeId\":{casa + 1000},\"Stats\":{{\"expected_goals\":\"{Xg(casa)}\"}}}}," +
+                    $"{{\"TimeId\":{visitante + 1000},\"Stats\":{{\"expected_goals\":\"{Xg(visitante)}\"}}}}]",
+            };
+        }
+
+        private static CenariosCampeonato ComJogosOficiais(int comXg, int semXg)
+        {
+            var oficiais = Enumerable.Range(0, comXg + semXg)
+                .Select(i => i % 2 == 0 ? Oficial(4, 5, i < comXg) : Oficial(5, 4, i < comXg)).ToList();
+            var abertos = new List<(int, int)> { (4, 5), (5, 4) };
+            return CenariosCampeonatoCalculator.Calcular(Tabela(), abertos, oficiais, Metas, simulacoes: 2000);
+        }
+
+        [Fact]
+        public void ComXg_UsaORankingDeForca()
+        {
+            var com = ComJogosOficiais(comXg: 8, semXg: 0);
+            var sem = ComJogosOficiais(comXg: 0, semXg: 8);
+
+            Assert.True(com.ForcaComXg);
+            Assert.False(sem.ForcaComXg);
+            // Só o xG separa os dois times: a chance do Mirassol tem de subir com ele.
+            double Mirassol(CenariosCampeonato c) => c.Times.Single(t => t.TimeId == 5).Metas["REBAIX"].Probabilidade;
+            Assert.True(Mirassol(com) > Mirassol(sem) + 0.1);
+        }
+
+        [Theory]
+        [InlineData(4, 4, true)]   // metade dos jogos com xG: já vale
+        [InlineData(3, 5, false)]
+        public void CoberturaDeXg_DecideOCalculo(int comXg, int semXg, bool esperado)
+        {
+            Assert.Equal(esperado, ComJogosOficiais(comXg, semXg).ForcaComXg);
+        }
+
+        [Fact]
+        public void SemJogoOficial_FicaNoCalculoDeGols()
+        {
+            Assert.False(ComJogosOficiais(0, 0).ForcaComXg);
+        }
     }
 }

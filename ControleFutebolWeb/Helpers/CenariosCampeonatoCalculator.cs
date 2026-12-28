@@ -60,6 +60,12 @@ namespace ControleFutebolWeb.Helpers
         public List<DestaqueCenario> Destaques { get; set; } = new();
         public int JogosEmAberto { get; set; }
         public int Simulacoes { get; set; }
+
+        /// <summary>
+        /// O sorteio usou o ranking de força com xG (<see cref="ForcaTimesCalculator"/>);
+        /// false = só os gols marcados e sofridos.
+        /// </summary>
+        public bool ForcaComXg { get; set; }
     }
 
     /// <summary>
@@ -73,7 +79,9 @@ namespace ControleFutebolWeb.Helpers
     ///    imprensa para cravar (não explora que dois rivais que se enfrentam não podem
     ///    ambos vencer).
     ///  • Monte Carlo (chance): sorteia os jogos em aberto milhares de vezes com um
-    ///    modelo de Poisson pela força de ataque/defesa de cada time nos jogos oficiais.
+    ///    modelo de Poisson. A força dos times vem do ForcaTimesCalculator quando a
+    ///    competição tem xG (ver <see cref="CoberturaMinimaXg"/>) e, sem xG, do
+    ///    ataque/defesa em gols nos jogos oficiais.
     ///
     /// Os palpites do simulador entram como resultado já acontecido: é assim que o
     /// usuário pergunta "e se o Inter vencer os 4 e o Mirassol perder 2?".
@@ -81,6 +89,13 @@ namespace ControleFutebolWeb.Helpers
     public static class CenariosCampeonatoCalculator
     {
         public const int SimulacoesPadrao = 4000;
+
+        /// <summary>
+        /// Fatia dos jogos oficiais que precisa ter xG para o sorteio usar o ranking de
+        /// força. A vantagem dele vem do xG: refazendo o Brasileirão 2026, só com gols ele
+        /// empatou com o cálculo de ataque/defesa.
+        /// </summary>
+        public const double CoberturaMinimaXg = 0.5;
 
         /// <summary>Monta as faixas a partir das zonas cadastradas na competição.</summary>
         public static List<MetaCenario> MetasDaCompeticao(Competicao? competicao, int totalTimes)
@@ -260,13 +275,7 @@ namespace ControleFutebolWeb.Helpers
             int simulacoes, int semente)
         {
             var n = tabela.Count;
-            var forca = Forca.Calcular(tabela, jogosOficiais);
-
-            var lambdas = jogos
-                .Select(j => (
-                    Casa: forca.MediaCasa * forca.Ataque[j.Casa] * forca.Defesa[j.Vis],
-                    Vis: forca.MediaFora * forca.Ataque[j.Vis] * forca.Defesa[j.Casa]))
-                .ToArray();
+            var lambdas = GolsEsperados(resultado, tabela, jogos, jogosOficiais);
 
             var baseP = tabela.Select(t => t.Pontos).ToArray();
             var baseV = tabela.Select(t => t.Vitorias).ToArray();
@@ -332,6 +341,32 @@ namespace ControleFutebolWeb.Helpers
             for (int i = 0; i < n; i++)
                 for (int m = 0; m < metas.Count; m++)
                     resultado.Times[i].Metas[metas[m].Codigo].Probabilidade = contagem[m, i] / (double)simulacoes;
+        }
+
+        /// <summary>Gols esperados de cada lado nos jogos em aberto, na ordem de <paramref name="jogos"/>.</summary>
+        private static (double Casa, double Vis)[] GolsEsperados(
+            CenariosCampeonato resultado, IReadOnlyList<Classificacao> tabela,
+            List<(int Casa, int Vis)> jogos, IReadOnlyList<Jogo> jogosOficiais)
+        {
+            var idsTabela = tabela.Select(t => t.TimeId).ToHashSet();
+            var ranking = ForcaTimesCalculator.Calcular(jogosOficiais
+                .Where(j => idsTabela.Contains(j.TimeCasaId) && idsTabela.Contains(j.TimeVisitanteId)));
+
+            resultado.ForcaComXg = ranking.Jogos > 0
+                && ranking.JogosComXg >= CoberturaMinimaXg * ranking.Jogos;
+
+            if (resultado.ForcaComXg)
+                return jogos
+                    .Select(j => ranking.Prever(tabela[j.Casa].TimeId, tabela[j.Vis].TimeId))
+                    .Select(p => (p.GolsCasa, p.GolsVisitante))
+                    .ToArray();
+
+            var forca = Forca.Calcular(tabela, jogosOficiais);
+            return jogos
+                .Select(j => (
+                    forca.MediaCasa * forca.Ataque[j.Casa] * forca.Defesa[j.Vis],
+                    forca.MediaFora * forca.Ataque[j.Vis] * forca.Defesa[j.Casa]))
+                .ToArray();
         }
 
         private static int Poisson(Random rnd, double lambda)
