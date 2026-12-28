@@ -13,15 +13,22 @@ namespace ControleFutebolWeb.Helpers
 
         public int Jogos => Vitorias + Empates + Derrotas;
 
+        /// <summary>Vitória vale 3 e empate vale 1, também nos jogos de mata-mata.</summary>
+        public int Pontos => Vitorias * 3 + Empates;
+
         /// <summary>Pontos ganhos sobre os disputados, em %.</summary>
         public int Aproveitamento => Jogos == 0
             ? 0
-            : (int)Math.Round((Vitorias * 3 + Empates) * 100.0 / (Jogos * 3), MidpointRounding.AwayFromZero);
+            : (int)Math.Round(Pontos * 100.0 / (Jogos * 3), MidpointRounding.AwayFromZero);
     }
+
+    /// <param name="Acumulado">Pontos somados do primeiro mês do recorte até este.</param>
+    public record MesCampanha(int Ano, int Mes, Campanha Total, int Acumulado);
 
     /// <param name="Temporada">0 = todas as temporadas.</param>
     /// <param name="Competicao">Vazio = todas as competições.</param>
-    public record RecorteCampanha(int Temporada, string Competicao, Campanha Total, Campanha Casa, Campanha Fora);
+    public record RecorteCampanha(int Temporada, string Competicao, Campanha Total, Campanha Casa, Campanha Fora,
+        List<MesCampanha> Meses);
 
     /// <summary>
     /// A campanha do time no topo da página do clube: total e cada combinação de temporada
@@ -81,10 +88,40 @@ namespace ControleFutebolWeb.Helpers
                     recortes.Add(new RecorteCampanha(temporada, competicao,
                         Somar(timeId, doRecorte),
                         Somar(timeId, doRecorte.Where(j => j.TimeCasaId == timeId)),
-                        Somar(timeId, doRecorte.Where(j => j.TimeCasaId != timeId))));
+                        Somar(timeId, doRecorte.Where(j => j.TimeCasaId != timeId)),
+                        PorMes(timeId, doRecorte)));
                 }
             }
             return recortes;
+        }
+
+        /// <summary>
+        /// A campanha mês a mês (no horário de Brasília), do primeiro ao último mês com jogo.
+        /// Mês sem jogo no meio do caminho entra zerado, para a curva não pular o tempo parado.
+        /// </summary>
+        public static List<MesCampanha> PorMes(int timeId, IEnumerable<Jogo> jogos)
+        {
+            var porMes = jogos
+                .Where(j => TemPlacar(j) && j.Data.HasValue)
+                .GroupBy(j =>
+                {
+                    var data = DateHelper.ParaBrasilia(j.Data)!.Value;
+                    return new DateTime(data.Year, data.Month, 1);
+                })
+                .ToDictionary(g => g.Key, g => Somar(timeId, g));
+
+            var meses = new List<MesCampanha>();
+            if (porMes.Count == 0) return meses;
+
+            var acumulado = 0;
+            var ultimo = porMes.Keys.Max();
+            for (var mes = porMes.Keys.Min(); mes <= ultimo; mes = mes.AddMonths(1))
+            {
+                var campanha = porMes.GetValueOrDefault(mes) ?? new Campanha();
+                acumulado += campanha.Pontos;
+                meses.Add(new MesCampanha(mes.Year, mes.Month, campanha, acumulado));
+            }
+            return meses;
         }
 
         private static (int Pro, int Contra) Gols(int timeId, Jogo jogo) => jogo.TimeCasaId == timeId

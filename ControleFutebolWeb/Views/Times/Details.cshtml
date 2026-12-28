@@ -1011,6 +1011,28 @@
                     <div class="ctd-partidas" id="tdUltimos"></div>
                     <button type="button" class="ctd-partidas-mais" data-ir="jogos" id="tdVerJogos">Ver todos os jogos</button>
                 }
+                @* Curva de pontos: preenchida por js/time-detalhes.js, conforme os filtros. *@
+                @if (total.Total.Jogos > 0)
+                {
+                    <div id="tdEvolucao">
+                        <div class="td-evo-topo">
+                            <h2 class="td-titulo">Evolução mês a mês <small id="tdEvoRecorte"></small></h2>
+                            <div class="td-sub" role="group" aria-label="Pontos no gráfico">
+                                <button type="button" data-evo="acumulado" aria-pressed="true">Acumulado</button>
+                                <button type="button" data-evo="mes" aria-pressed="false">Por mês</button>
+                            </div>
+                        </div>
+                        <div class="td-evo-grafico"><canvas id="tdEvoCanvas" role="img"></canvas></div>
+                        <p class="td-evo-nota">Vitória vale 3 pontos e empate vale 1, também no mata-mata. Decisão por pênaltis conta como empate.</p>
+                        <details class="td-evo-tabela">
+                            <summary>Ver os números de cada mês</summary>
+                            <table class="td-tabela">
+                                <thead><tr><th></th><th>Jogos</th><th>V</th><th>E</th><th>D</th><th>Pontos</th><th title="Aproveitamento">Aprov.</th><th>Acum.</th></tr></thead>
+                                <tbody id="tdEvoLinhas"></tbody>
+                            </table>
+                        </details>
+                    </div>
+                }
             </div>
             <div>
                 @if (Model.JogosFuturos.Any())

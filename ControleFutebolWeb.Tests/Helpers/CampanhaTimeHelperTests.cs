@@ -62,12 +62,47 @@ public class CampanhaTimeHelperTests
         Assert.Equal(De(0, ""), De(2025, "") + De(2026, ""));
     }
 
+    private static Jogo Em(DateTime utc, int pro, int contra)
+    {
+        var jogo = J(true, pro, contra);
+        jogo.Data = utc;
+        return jogo;
+    }
+
+    [Fact]
+    public void PorMes_AcumulaPontos_EMantemMesSemJogo()
+    {
+        var meses = CampanhaTimeHelper.PorMes(Time, new[]
+        {
+            Em(new DateTime(2027, 1, 20), 2, 0),
+            Em(new DateTime(2026, 10, 10), 1, 0),
+            Em(new DateTime(2026, 10, 17), 1, 1),
+            Em(new DateTime(2026, 11, 5), 0, 1),
+            J(true, 5, 0), // sem data
+        });
+
+        Assert.Equal(
+            new[] { (2026, 10, 4, 4), (2026, 11, 0, 4), (2026, 12, 0, 4), (2027, 1, 3, 7) },
+            meses.Select(m => (m.Ano, m.Mes, m.Total.Pontos, m.Acumulado)));
+        Assert.Equal(1, meses[1].Total.Jogos);
+        Assert.Equal(0, meses[2].Total.Jogos);
+    }
+
+    [Fact]
+    public void PorMes_UsaOHorarioDeBrasilia()
+    {
+        // 1h de 1/9 em UTC ainda são 22h de 31/8 no Brasil
+        var mes = Assert.Single(CampanhaTimeHelper.PorMes(Time, new[] { Em(new DateTime(2026, 9, 1, 1, 0, 0), 1, 0) }));
+        Assert.Equal(8, mes.Mes);
+    }
+
     [Fact]
     public void TimeSemJogos_TemTotalZerado()
     {
         var total = Assert.Single(CampanhaTimeHelper.Recortes(Time, Array.Empty<Jogo>()));
         Assert.Equal(0, total.Total.Jogos);
         Assert.Equal(0, total.Total.Aproveitamento);
+        Assert.Empty(total.Meses);
     }
 
     [Theory]

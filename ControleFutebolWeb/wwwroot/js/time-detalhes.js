@@ -96,6 +96,121 @@
         return linhas.length;
     }
 
+    // ── Evolução mês a mês ────────────────────────────────────────────────
+    const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    let graficoEvo = null;
+    let modoEvo = 'acumulado'; // ou 'mes'
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+    // Valor escrito no gráfico: no fim da curva, ou em cima de cada barra quando cabem.
+    const rotulosEvo = {
+        id: 'rotulosEvo',
+        afterDatasetsDraw(chart) {
+            const pontos = chart.getDatasetMeta(0).data;
+            const valores = chart.data.datasets[0].data;
+            const { ctx } = chart;
+            ctx.save();
+            ctx.fillStyle = chart.options.color;
+            ctx.font = "700 14px 'Barlow', Arial, sans-serif";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            pontos.forEach((p, i) => {
+                const mostrar = chart.config.type === 'line' ? i === pontos.length - 1 : pontos.length <= 12;
+                if (mostrar) ctx.fillText(valores[i], p.x, p.y - 8);
+            });
+            ctx.restore();
+        }
+    };
+
+    function desenharEvolucao() {
+        if (!$('tdEvolucao')) return;
+        const meses = recorte(filtro.temporada, filtro.comp)?.meses || [];
+        $('tdEvolucao').hidden = meses.length === 0;
+        graficoEvo?.destroy();
+        graficoEvo = null;
+        if (!meses.length) return;
+
+        const variosAnos = meses[0].ano !== meses[meses.length - 1].ano;
+        const nome = m => MESES[m.mes - 1] + (variosAnos ? `/${String(m.ano).slice(2)}` : '');
+        const acumulado = modoEvo === 'acumulado';
+        const valores = meses.map(m => acumulado ? m.acumulado : m.total.pontos);
+
+        $('tdEvoRecorte').textContent = textoRecorte();
+        todos('[data-evo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.evo === modoEvo)));
+        $('tdEvoLinhas').replaceChildren(...meses.map(m => {
+            const linha = document.createElement('tr');
+            const c = m.total;
+            [nome(m), c.jogos, c.vitorias, c.empates, c.derrotas, c.pontos, c.jogos ? c.aproveitamento + '%' : '–', m.acumulado]
+                .forEach((valor, i) => {
+                    const celula = document.createElement(i ? 'td' : 'th');
+                    if (!i) celula.scope = 'row';
+                    celula.textContent = valor;
+                    linha.append(celula);
+                });
+            return linha;
+        }));
+
+        const canvas = $('tdEvoCanvas');
+        canvas.setAttribute('aria-label', (acumulado ? 'Pontos acumulados' : 'Pontos em cada mês') +
+            ': ' + meses.map((m, i) => `${nome(m)} ${valores[i]}`).join(', '));
+        if (!window.Chart) return;
+
+        const estilo = getComputedStyle(document.querySelector('.ctd'));
+        const cor = token => estilo.getPropertyValue(token).trim();
+        const fonte = { family: "'Barlow', Arial, sans-serif", size: 13 };
+        graficoEvo = new Chart(canvas, {
+            type: acumulado ? 'line' : 'bar',
+            data: {
+                labels: meses.map(nome),
+                datasets: [{
+                    data: valores,
+                    borderColor: cor('--gold-ink'),
+                    backgroundColor: cor('--gold-ink'),
+                    ...(acumulado
+                        ? { borderWidth: 2, pointRadius: meses.length > 24 ? 0 : 4, pointHoverRadius: 6, borderJoinStyle: 'round' }
+                        : { maxBarThickness: 24, borderRadius: 4 })
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                color: cor('--text-strong'),
+                layout: { padding: { top: 26, right: 14 } },
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { grid: { display: false }, border: { color: cor('--line') }, ticks: { color: cor('--text-muted'), font: fonte, maxRotation: 0, autoSkipPadding: 10 } },
+                    y: { beginAtZero: true, grid: { color: cor('--line') }, border: { display: false }, ticks: { color: cor('--text-muted'), font: fonte, precision: 0, maxTicksLimit: 6 } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        displayColors: false,
+                        titleFont: fonte,
+                        bodyFont: fonte,
+                        callbacks: {
+                            title: itens => { const m = meses[itens[0].dataIndex]; return `${MESES[m.mes - 1]}/${m.ano}`; },
+                            label: item => {
+                                const m = meses[item.dataIndex], c = m.total;
+                                const total = `Acumulado: ${plural(m.acumulado, 'ponto', 'pontos')}`;
+                                if (!c.jogos) return ['Sem jogos no mês', total];
+                                return [
+                                    `${plural(c.pontos, 'ponto', 'pontos')} em ${plural(c.jogos, 'jogo', 'jogos')} (${c.aproveitamento}%)`,
+                                    `${c.vitorias}V ${c.empates}E ${c.derrotas}D`,
+                                    total
+                                ];
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [rotulosEvo]
+        });
+    }
+
+    todos('[data-evo]').forEach(b => b.addEventListener('click', () => { modoEvo = b.dataset.evo; desenharEvolucao(); }));
+    window.addEventListener('site-theme-change', desenharEvolucao); // o canvas não acompanha os tokens do tema
+
     function aplicarFiltros() {
         // Competição que não existe na temporada escolhida volta para "Todas"
         if (filtro.comp && !recorte(filtro.temporada, filtro.comp)) filtro.comp = '';
@@ -116,6 +231,8 @@
             preencher(document.querySelector('[data-lado="casa"]'), r.casa);
             preencher(document.querySelector('[data-lado="fora"]'), r.fora);
         }
+
+        desenharEvolucao();
 
         const n = atualizarLista('ctd-resultados');
         if ($('tdQtdResultados')) $('tdQtdResultados').textContent = `${n} ${n === 1 ? 'jogo' : 'jogos'}`;

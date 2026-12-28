@@ -92,6 +92,18 @@
 .td-tabela tbody tr:last-child > * { border-bottom: 0; }
 .td-tabela a:hover { color: var(--gold-ink); text-decoration: underline; }
 
+/* Evolução mês a mês */
+#tdEvolucao { margin-top: 28px; }
+.td-evo-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.td-evo-topo .td-titulo, .td-evo-topo .td-sub { margin: 0; }
+.td-evo-grafico { position: relative; height: 260px; }
+.td-evo-nota { margin: 8px 0 0; font-size: .85rem; color: var(--text-dim); }
+.td-evo-tabela { margin-top: 10px; }
+.td-evo-tabela summary { padding: 6px 0; font-size: .95rem; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.td-evo-tabela summary:hover { color: var(--text-strong); }
+.td-evo-tabela .td-tabela { margin-top: 8px; }
+.td-evo-tabela .td-tabela tbody th { width: auto; white-space: nowrap; }
+
 /* Uma linha por jogo, sem segunda linha para "Analisar" */
 .ctd .ctd-partida { grid-template-columns: 20px 44px minmax(0, 1fr) auto; min-height: 48px; padding: 6px 14px; }
 .ctd .ctd-partida[hidden] { display: none !important; }
