@@ -114,24 +114,32 @@ namespace ControleFutebolWeb.Services
         /// contra e gol da vitória. Exposto para a fachada de nota automática montar a
         /// calculadora sem passar pelo cálculo inteiro.
         /// </summary>
+        /// <param name="doElenco">
+        /// Contexto do ContextoNotaHelper já carregado com o ELENCO INTEIRO dos jogos.
+        /// Obrigatório quando <paramref name="lados"/> cobre só um jogador: refeito a
+        /// partir de lados filtrados, o gol da vitória some sempre que outro jogador
+        /// também marcou. Null = carrega aqui, com os lados recebidos.
+        /// </param>
         public async Task<Dictionary<(int JogadorId, int JogoId), ContextoRating>> CarregarContextosAsync(
             IReadOnlyCollection<int> jogoIds, string? usuarioId,
             IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            IReadOnlyDictionary<(int JogadorId, int JogoId), CriteriosNotaHelper.ContextoNota>? doElenco = null)
             => Montar(
                 await ConsultaPlacares(jogoIds).ToDictionaryAsync(j => j.Id, j => (j.PlacarCasa, j.PlacarVisitante), ct),
                 await ConsultaGolsContra(jogoIds).ToListAsync(ct),
-                await ContextoNotaHelper.CarregarAsync(_context, jogoIds, usuarioId, lados, ct),
+                doElenco ?? await ContextoNotaHelper.CarregarAsync(_context, jogoIds, usuarioId, lados, ct),
                 lados);
 
         /// <inheritdoc cref="CarregarContextosAsync"/>
         public Dictionary<(int JogadorId, int JogoId), ContextoRating> CarregarContextos(
             IReadOnlyCollection<int> jogoIds, string? usuarioId,
-            IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados)
+            IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados,
+            IReadOnlyDictionary<(int JogadorId, int JogoId), CriteriosNotaHelper.ContextoNota>? doElenco = null)
             => Montar(
                 ConsultaPlacares(jogoIds).ToDictionary(j => j.Id, j => (j.PlacarCasa, j.PlacarVisitante)),
                 ConsultaGolsContra(jogoIds).ToList(),
-                ContextoNotaHelper.Carregar(_context, jogoIds, usuarioId, lados),
+                doElenco ?? ContextoNotaHelper.Carregar(_context, jogoIds, usuarioId, lados),
                 lados);
 
         private IQueryable<PlacarJogo> ConsultaPlacares(IReadOnlyCollection<int> jogoIds) =>

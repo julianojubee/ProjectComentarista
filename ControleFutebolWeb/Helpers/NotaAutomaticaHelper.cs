@@ -188,6 +188,11 @@ namespace ControleFutebolWeb.Helpers
         /// então precisam incluir os do usuário — não só os compartilhados.
         /// </param>
         /// <param name="lados">Mapa do LadoJogadorHelper, quando o chamador já o carregou.</param>
+        /// <param name="contextosClassicos">
+        /// Mapa do ContextoNotaHelper feito com o elenco inteiro dos jogos. Obrigatório
+        /// quando <paramref name="lados"/> está filtrado num jogador só: vale para os dois
+        /// motores, e sem ele o gol da vitória e o goleiro decisivo saem errados.
+        /// </param>
         public static async Task<CalculadoraNotaAutomatica> CarregarAsync(
             FutebolContext context,
             IReadOnlyCollection<int> jogoIds,
@@ -217,7 +222,8 @@ namespace ControleFutebolWeb.Helpers
             {
                 var servico = new Services.RatingAutomaticoService(context);
                 baseline = await servico.CarregarBaselineAsync(ct);
-                contextosRating = await servico.CarregarContextosAsync(jogoIds, usuarioId, lados, ct);
+                contextosRating = await servico.CarregarContextosAsync(
+                    jogoIds, usuarioId, lados, ct, contextosClassicos);
             }
 
             return new CalculadoraNotaAutomatica(
@@ -251,7 +257,7 @@ namespace ControleFutebolWeb.Helpers
             {
                 var servico = new Services.RatingAutomaticoService(context);
                 baseline = servico.CarregarBaseline();
-                contextosRating = servico.CarregarContextos(jogoIds, usuarioId, lados);
+                contextosRating = servico.CarregarContextos(jogoIds, usuarioId, lados, contextosClassicos);
             }
 
             return new CalculadoraNotaAutomatica(
