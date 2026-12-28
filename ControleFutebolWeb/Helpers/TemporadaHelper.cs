@@ -36,6 +36,14 @@ namespace ControleFutebolWeb.Helpers
             => cruzaAno ? $"{temporada}/{(temporada + 1) % 100:00}" : temporada.ToString();
 
         /// <summary>
+        /// O time segue o calendário europeu quando a maioria dos jogos dele é por competições
+        /// desse calendário. Vale para o time inteiro: um Mundial ou uma Supercopa, que cabem
+        /// num ano só, não mudam o rótulo da temporada de um clube europeu.
+        /// </summary>
+        public static bool TimeCruzaAno(IReadOnlyCollection<Models.Jogo> jogos, ICollection<int> competicoesEuropeias)
+            => jogos.Count(j => competicoesEuropeias.Contains(j.CompeticaoId)) * 2 > jogos.Count;
+
+        /// <summary>
         /// Descobre quais competições usam o calendário europeu (temporada atravessando
         /// o ano civil) olhando as datas dos jogos — não há campo no cadastro dizendo
         /// se a liga é europeia. Um jogo isolado no ano seguinte (final adiada, por

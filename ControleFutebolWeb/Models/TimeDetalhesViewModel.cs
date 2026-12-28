@@ -26,6 +26,9 @@
         // Temporadas com jogos realizados; o painel do elenco mostra uma de cada vez.
         public List<int> TemporadasElenco { get; set; } = new();
         public int TemporadaElencoSelecionada { get; set; }
+        // Clube de calendário europeu: a temporada 2026 aparece como "2026/27".
+        public bool TemporadaCruzaAno { get; set; }
+        public string RotuloTemporada(int temporada) => Helpers.TemporadaHelper.Rotulo(temporada, TemporadaCruzaAno);
         // Jogo de onde veio a escalação exibida no campinho (a última usada pelo
         // clube). Null = está sendo mostrada a escalação padrão salva/os slots
         // vazios da formação padrão.

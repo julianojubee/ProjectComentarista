@@ -563,11 +563,37 @@
         '</div>';
     }
 
+    // Chances de vitória/empate/derrota (ChancesPreJogoHelper). Sem o objeto (mata-mata)
+    // o bloco não aparece; com motivo, aparece só a explicação.
+    function chancesPreJogo(dados) {
+        var c = dados.chances;
+        if (!c) return '';
+        var titulo = '<div class="pj-section-title">Chances do jogo</div>';
+        if (c.motivo) return '<div class="pj-chances">' + titulo + '<div class="pj-vazio">' + escHtml(c.motivo) + '</div></div>';
+
+        var casa = escHtml((dados.casa && dados.casa.nome) || 'Mandante');
+        var vis = escHtml((dados.visitante && dados.visitante.nome) || 'Visitante');
+        var gols = function (v) { return v.toFixed(1).replace('.', ','); };
+        return '<div class="pj-chances">' + titulo +
+            '<div class="pj-ch-nums">' +
+                '<div><b>' + c.casa + '%</b><span>' + casa + '</span></div>' +
+                '<div><b>' + c.empate + '%</b><span>Empate</span></div>' +
+                '<div><b>' + c.visitante + '%</b><span>' + vis + '</span></div>' +
+            '</div>' +
+            '<div class="pj-ch-barra" aria-hidden="true">' +
+                '<i class="casa" style="width:' + c.casa + '%"></i><i class="emp" style="width:' + c.empate + '%"></i><i class="vis" style="width:' + c.visitante + '%"></i>' +
+            '</div>' +
+            '<div class="pj-ch-nota">Gols esperados: ' + gols(c.golsCasa) + ' x ' + gols(c.golsVisitante) + '. Conta feita com ' +
+                (c.comXg ? 'xG e placar' : 'o placar') + ' de ' + c.jogos + ' jogos da competição, ajustada pelos adversários e pelo mando. ' +
+                'Não considera desfalques nem escalação.</div>' +
+        '</div>';
+    }
+
     // Grade completa do resumo (as duas colunas + a origem dos números)
     function resumoPreJogo(dados, op) {
         op = op || { somenteLeitura: true };
         var origem = [dados.competicao, dados.temporada].filter(Boolean).join(' ');
-        return '<div class="pj-grid">' + colunaPreJogo(dados.casa, 'casa', op) + colunaPreJogo(dados.visitante, 'vis', op) + '</div>' +
+        return chancesPreJogo(dados) + '<div class="pj-grid">' + colunaPreJogo(dados.casa, 'casa', op) + colunaPreJogo(dados.visitante, 'vis', op) + '</div>' +
             '<div class="pj-ind-rodape">' + (origem ? escHtml(origem) + ', s' : 'S') + 'ó os jogos antes desta partida.</div>';
     }
 

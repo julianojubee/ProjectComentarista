@@ -690,7 +690,7 @@
                 <span class="d" data-b="derrotas" style="flex-grow:@total.Total.Derrotas"></span>
             </div>
             <div class="td-campanha-pe">
-                <span id="tdRecorte">@(temporadas.Count > 0 ? $"Todas as competições de {temporadas[0]}" : "Todas as temporadas e competições")</span>
+                <span id="tdRecorte">@(temporadas.Count > 0 ? $"Todas as competições de {Model.RotuloTemporada(temporadas[0])}" : "Todas as temporadas e competições")</span>
                 <span class="td-forma">
                     Últimos @formaTime.Count
                     @foreach (var r in formaTime)
@@ -721,7 +721,7 @@
                     <option value="0">Todas as temporadas</option>
                     @foreach (var temporada in temporadas)
                     {
-                        <option value="@temporada" selected="@(temporada == temporadaInicial)">@temporada</option>
+                        <option value="@temporada" selected="@(temporada == temporadaInicial)">@Model.RotuloTemporada(temporada)</option>
                     }
                 </select>
             }
@@ -1032,7 +1032,7 @@
                 }
                 @if (artilheiros.Any())
                 {
-                    <h2 class="td-titulo">Artilheiros do elenco <small>em @Model.TemporadaElencoSelecionada, todas as competições</small></h2>
+                    <h2 class="td-titulo">Artilheiros do elenco <small>em @Model.RotuloTemporada(Model.TemporadaElencoSelecionada), todas as competições</small></h2>
                     <table class="td-tabela">
                         <thead><tr><th></th><th>Jogos</th><th>Gols</th><th>Assist.</th></tr></thead>
                         <tbody>
@@ -1374,7 +1374,7 @@
             <span class="acc-meta">
                 @if (Model.TemporadaElencoSelecionada > 0)
                 {
-                    <text>temporada @Model.TemporadaElencoSelecionada, </text>
+                    <text>temporada @Model.RotuloTemporada(Model.TemporadaElencoSelecionada), </text>
                 }
                 @elencoResumo.JogosConsiderados jogo(s)
             </span>
@@ -1390,7 +1390,7 @@
                                 onchange="location.href='/Times/Details/@Model.Time.Id?temporadaElenco=' + this.value + '#estatisticas'">
                             @foreach (var t in Model.TemporadasElenco)
                             {
-                                <option value="@t" selected="@(t == Model.TemporadaElencoSelecionada)">@t</option>
+                                <option value="@t" selected="@(t == Model.TemporadaElencoSelecionada)">@Model.RotuloTemporada(t)</option>
                             }
                         </select>
                     </div>
@@ -3427,5 +3427,6 @@ function buscarEstatisticasApi() { Estatisticas.buscar(); }
 
 <script>
     window.TIME_CAMPANHAS = @Html.Raw(Json.Serialize(Model.Campanhas));
+    window.TIME_ROTULOS = @Html.Raw(Json.Serialize(temporadas.ToDictionary(t => t.ToString(), Model.RotuloTemporada)));
 </script>
 <script src="~/js/time-detalhes.js" asp-append-version="true"></script>

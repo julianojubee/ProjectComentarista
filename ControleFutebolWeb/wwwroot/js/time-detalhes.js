@@ -55,7 +55,7 @@
     function textoRecorte() {
         const { temporada, comp } = filtro;
         const unica = $('tdTemporada') ? 0 : RECORTES.find(r => r.temporada > 0)?.temporada || 0;
-        const ano = temporada || unica;
+        const ano = window.TIME_ROTULOS?.[temporada || unica]; // "2026" ou "2026/27"
         if (comp) return ano ? `${comp} ${ano}` : `${comp}, todas as temporadas`;
         return ano ? `Todas as competições de ${ano}` : 'Todas as temporadas e competições';
     }

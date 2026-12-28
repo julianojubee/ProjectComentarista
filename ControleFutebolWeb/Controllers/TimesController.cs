@@ -574,8 +574,12 @@ namespace ControleFutebolWeb.Controllers
 
             var elencoResumo = MontarResumoElenco(elenco, estatisticasElenco, jogosRealizadosIds.Count);
 
+            var calendarioEuropeu = await TemporadaHelper.CompeticoesDeCalendarioEuropeuAsync(
+                _context, jogos.Select(j => j.CompeticaoId).Distinct().ToList());
+
             var viewModel = new TimeDetalhesViewModel
             {
+                TemporadaCruzaAno = TemporadaHelper.TimeCruzaAno(jogos, calendarioEuropeu),
                 Time = time,
                 Elenco = elenco,
                 Jogos = jogos,

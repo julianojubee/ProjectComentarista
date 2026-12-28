@@ -669,7 +669,21 @@ namespace ControleFutebolWeb.Services
             var casa = await MontarResumoPreJogoAsync(jogo, jogo.TimeCasaId, jogo.TimeCasa, imagemUrl);
             var visitante = await MontarResumoPreJogoAsync(jogo, jogo.TimeVisitanteId, jogo.TimeVisitante, imagemUrl);
 
-            return new { casa, visitante, competicao = jogo.Competicao?.Nome, temporada = jogo.Temporada > 0 ? jogo.Temporada : (int?)null };
+            // Base das chances: a competição inteira (a força de um time depende dos
+            // adversários dos adversários), com o mesmo corte por data do resumo.
+            var anteriores = await _context.Jogos
+                .AsNoTracking()
+                .Include(j => j.TimeCasa)
+                .Include(j => j.TimeVisitante)
+                .Where(j => j.CompeticaoId == jogo.CompeticaoId
+                         && j.Temporada == jogo.Temporada
+                         && j.Id != jogo.Id
+                         && j.PlacarCasa != null && j.PlacarVisitante != null
+                         && (jogo.Data == null || j.Data < jogo.Data))
+                .ToListAsync();
+            var chances = ChancesPreJogoHelper.Calcular(jogo, anteriores);
+
+            return new { casa, visitante, chances, competicao = jogo.Competicao?.Nome, temporada = jogo.Temporada > 0 ? jogo.Temporada : (int?)null };
         }
 
         // Resumo de um time para o painel Pré-jogo, restrito à mesma competição/temporada do jogo.
