@@ -185,6 +185,18 @@
 .fj-selo.ruim { background: #a3261d; }
 .fj-rolar + .fj-btn, .fj-sub + .fj-btn { margin-top: 10px; }
 
+/* ── Parcerias ── */
+.fj .fj-parc-blocos > * + * { margin-top: 26px; }
+.fj-parc-blocos > div > * + * { margin-top: 10px; }
+/* Prende o rótulo invisível da última coluna, que alargava a página no celular. */
+.fj-parc-blocos .fj-rolar { position: relative; }
+.fj-parc b { font-size: 16px; }
+.fj-parc small { display: block; font-size: 13px; color: var(--text-muted); }
+.fj .fj-parc-nome { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.fj-parc-nome img { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #fff; }
+.fj-parc .fj-sobe { color: var(--ok); font-weight: 600; }
+.fj-parc .fj-desce { color: var(--bad); font-weight: 600; }
+
 /* Lista de jogos: a mesma tabela de antes, sem a caixa em volta. */
 .fj .je-hist-scroll { background: none; border: 0; border-radius: 0; }
 

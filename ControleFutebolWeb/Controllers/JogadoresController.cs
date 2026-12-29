@@ -1257,6 +1257,19 @@ namespace ControleFutebolWeb.Controllers
             return View(vm);
         }
 
+        // GET: /Jogadores/Parcerias/5?competicaoId=&temporada=&com=1&com=2
+        // Seção "Parcerias" da página do jogador, que a própria página busca quando o
+        // usuário chega nela. "com" é a dupla ou o trio escolhido na tela.
+        [HttpGet]
+        public async Task<IActionResult> Parcerias(
+            int id, int? competicaoId, int? temporada, int[]? com,
+            [FromServices] ParceriasJogadorService parcerias, CancellationToken ct)
+        {
+            var vm = await parcerias.MontarAsync(
+                id, _userManager.GetUserId(User), competicaoId, temporada, com ?? Array.Empty<int>(), ct);
+            return vm == null ? NotFound() : PartialView("_Parcerias", vm);
+        }
+
         // GET: /Jogadores/EstatisticasJogo/5?jogoId=123
         // Todas as ações do jogador NAQUELE jogo: estatísticas importadas completas
         // (api-football), eventos com minuto (gols, assistências, cartões,

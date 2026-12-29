@@ -543,6 +543,7 @@
         <a href="#desempenho">Desempenho</a>
         <a href="#notas">Notas no site</a>
         <a href="#jogos">Jogos</a>
+        <a href="#parcerias">Parcerias</a>
         <a href="#carreira">Carreira</a>
         @if (temFonteExterna) { <a href="#lesoes">Lesões e títulos</a> }
     </nav>
@@ -961,8 +962,15 @@
         <div data-slot="jogos"></div>
     </section>
 
+    <!-- ── Parcerias (carrega quando a pessoa chega na seção) ────────── -->
+    <section class="fj-sec alt" id="parcerias">
+        <h2 class="fj-titulo">Parcerias</h2>
+        <p class="fj-sub">Como ele e o time se saem com cada companheiro em campo e sem ele. Segue o filtro de competição e temporada das notas.</p>
+        <div id="parcConteudo" class="fj-parc-blocos" aria-live="polite"><p class="fj-carregando">Comparando os companheiros…</p></div>
+    </section>
+
     <!-- ── Carreira ──────────────────────────────────────────────────── -->
-    <section class="fj-sec alt" id="carreira">
+    <section class="fj-sec" id="carreira">
         <h2 class="fj-titulo">Carreira</h2>
         @if (temFonteExterna)
         {
@@ -977,7 +985,7 @@
 
     @if (temFonteExterna)
     {
-        <section class="fj-sec" id="lesoes">
+        <section class="fj-sec alt" id="lesoes">
             <h2 class="fj-titulo">Lesões e títulos</h2>
             <div data-slot="lesoes"><p class="fj-carregando">Carregando lesões e títulos…</p></div>
         </section>
@@ -1266,6 +1274,62 @@
     const jogadorId = @Model.Jogador.Id;
 
     document.addEventListener('DOMContentLoaded', atualizarBotaoHistorico);
+
+    // ── Parcerias: busca ao chegar na seção e a cada dupla ou trio escolhido ──
+    (function () {
+        const caixa = document.getElementById('parcConteudo');
+        const filtro = '@(competicaoAtual.HasValue ? $"&competicaoId={competicaoAtual}" : "")@(temporadaAtual.HasValue ? $"&temporada={temporadaAtual}" : "")'.replaceAll('&amp;', '&');
+        let pedido = 0;
+
+        function buscar(ids) {
+            const meu = ++pedido;
+            caixa.setAttribute('aria-busy', 'true');
+            fetch(`/Jogadores/Parcerias/${jogadorId}?${ids.map(i => `com=${i}`).join('&')}${filtro}`)
+                .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+                .then(html => {
+                    if (meu !== pedido) return;
+                    const nova = new DOMParser().parseFromString(html, 'text/html');
+                    // Trocar a dupla só refaz a comparação: o ranking continua o mesmo.
+                    const antiga = document.getElementById('parcCombinacao');
+                    const parte = nova.getElementById('parcCombinacao');
+                    if (antiga && parte) antiga.replaceWith(parte);
+                    else caixa.replaceChildren(...nova.body.childNodes);
+                })
+                .catch(() => {
+                    if (meu !== pedido) return;
+                    caixa.querySelectorAll('.fj-carregando, .fj-parc-erro').forEach(e => e.remove());
+                    const aviso = document.createElement('p');
+                    aviso.className = 'fj-aviso fj-parc-erro';
+                    aviso.textContent = 'Não foi possível comparar as parcerias agora. ';
+                    const tentar = document.createElement('button');
+                    tentar.type = 'button';
+                    tentar.className = 'fj-btn';
+                    tentar.textContent = 'Tentar de novo';
+                    tentar.addEventListener('click', () => { aviso.remove(); buscar(ids); });
+                    aviso.appendChild(tentar);
+                    caixa.append(aviso);
+                })
+                .finally(() => { if (meu === pedido) caixa.removeAttribute('aria-busy'); });
+        }
+
+        caixa.addEventListener('change', e => {
+            if (!e.target.matches('[data-parc-com]')) return;
+            buscar([...caixa.querySelectorAll('[data-parc-com]')].map(s => s.value).filter(Boolean));
+        });
+        caixa.addEventListener('click', e => {
+            const ver = e.target.closest('[data-parc-ver]');
+            if (!ver) return;
+            document.getElementById('parcCombinacao').scrollIntoView({ block: 'center' });
+            buscar([ver.dataset.parcVer]);
+        });
+
+        const olho = new IntersectionObserver(entradas => {
+            if (!entradas.some(e => e.isIntersecting)) return;
+            olho.disconnect();
+            buscar([]);
+        }, { rootMargin: '300px' });
+        olho.observe(caixa);
+    })();
 
     // ── Parte externa: desempenho, carreira, lesões e títulos ─────────────────
     // A página já está inteira na tela quando isto roda; se a fonte cair, só estes

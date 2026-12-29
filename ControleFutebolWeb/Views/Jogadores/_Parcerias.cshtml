@@ -1,0 +1,179 @@
+@using ControleFutebolWeb.Helpers
+@using static ControleFutebolWeb.Helpers.ParceriasHelper
+@model ControleFutebolWeb.Models.ViewModels.ParceriasViewModel
+@{
+    Layout = null;
+    var pt = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+    var ranking = Model.Ranking;
+    var combinacao = Model.Combinacao;
+
+    string F(double? v, string formato = "0.00") => v?.ToString(formato, pt) ?? "–";
+    // Sobre os valores já arredondados, para a conta fechar com o que está na tela.
+    string Dif(double? com, double? sem) => com is double a && sem is double b ? (Math.Round(a, 2) - Math.Round(b, 2)).ToString("+0.00;-0.00;0.00", pt) : "–";
+    string Classe(double? com, double? sem, bool menorMelhor = false)
+    {
+        if (com is not double a || sem is not double b || Math.Abs(a - b) < 0.005) return "";
+        return a > b != menorMelhor ? "fj-sobe" : "fj-desce";
+    }
+    string Jogos(int n) => n == 1 ? "1 jogo" : $"{n} jogos";
+    string Confianca(Parceria p) => p.Confianca switch
+    {
+        ParceriasHelper.Confianca.SinalForte => "Sinal forte",
+        ParceriasHelper.Confianca.Indicio => "Indício",
+        _ => "Pode ser acaso",
+    };
+    string Nome(int id) => Model.Companheiros[id].Nome;
+}
+
+@functions {
+    string FotoDe(string? foto) => Url.FotoSrc(foto) ?? "/images/placeholder-jogador.png";
+}
+
+@if (ranking.Todas.Count == 0)
+{
+    <p class="fj-sub">Ainda não há jogos com escalação para comparar os companheiros de @Model.NomeJogador.</p>
+    return;
+}
+
+@{
+    void Tabela(IReadOnlyList<Parceria> lista, bool comparar)
+    {
+        <div class="fj-rolar">
+            <table class="fj-tabela fj-parc">
+                <thead>
+                    <tr>
+                        <th scope="col">Companheiro</th>
+                        <th scope="col" class="num">Juntos</th>
+                        <th scope="col" class="num">Nota dele</th>
+                        <th scope="col" class="num">Pontos do time por jogo</th>
+                        <th scope="col" class="num">Gols da dupla</th>
+                        @if (comparar) { <th scope="col">Confiança</th> }
+                        <th scope="col"><span class="visually-hidden">Detalhes</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in lista)
+                    {
+                        var c = Model.Companheiros[p.Companheiros[0]];
+                        <tr>
+                            <td>
+                                <a class="fj-parc-nome" href="/Jogadores/Estatisticas/@c.Id">
+                                    <img src="@FotoDe(c.FotoUrl)" alt="" loading="lazy" onerror="this.onerror=null; this.src='/images/placeholder-jogador.png'" />
+                                    @c.Nome
+                                </a>
+                            </td>
+                            <td class="num">@Jogos(p.Com.Jogos)</td>
+                            <td class="num"><b>@F(p.Com.Nota)</b>@if (comparar) { <small class="@Classe(p.Com.Nota, p.Sem.Nota)">sem ele @F(p.Sem.Nota)</small> }</td>
+                            <td class="num"><b>@F(p.Com.Pontos)</b>@if (comparar) { <small class="@Classe(p.Com.Pontos, p.Sem.Pontos)">sem ele @F(p.Sem.Pontos)</small> }</td>
+                            <td class="num">@p.GolsJuntos</td>
+                            @if (comparar) { <td class="nq">@Confianca(p)<small>@Jogos(p.Sem.Jogos) sem ele</small></td> }
+                            <td class="num"><button type="button" class="fj-abrir" data-parc-ver="@c.Id" aria-label="Detalhar a parceria com @c.Nome">Detalhar</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+<div>
+    <h3 class="fj-tag">Melhores parcerias</h3>
+    @if (ranking.Melhores.Count > 0) { Tabela(ranking.Melhores, true); }
+    else { <p class="fj-sub">Nenhum companheiro com jogos suficientes para comparar e resultado melhor.</p> }
+</div>
+
+<div>
+    <h3 class="fj-tag">Parcerias a melhorar</h3>
+    @if (ranking.Piores.Count > 0) { Tabela(ranking.Piores, true); }
+    else { <p class="fj-sub">Nenhum companheiro com jogos suficientes para comparar e resultado pior.</p> }
+</div>
+
+@if (ranking.SemComparacao.Count > 0)
+{
+    <div>
+        <h3 class="fj-tag">Quase sempre juntos</h3>
+        <p class="fj-sub">Faltam jogos de @Model.NomeJogador sem estes companheiros, então não dá para dizer se a parceria melhora ou piora os números.</p>
+        @{ Tabela(ranking.SemComparacao, false); }
+    </div>
+}
+
+<div id="parcCombinacao" tabindex="-1">
+    <h3 class="fj-tag">Testar uma dupla ou um trio</h3>
+    <div class="fj-filtros">
+        @for (var i = 0; i < ControleFutebolWeb.Services.ParceriasJogadorService.MaximoCompanheiros; i++)
+        {
+            var atual = combinacao != null && i < combinacao.Companheiros.Count ? combinacao.Companheiros[i] : 0;
+            <select class="fj-select" data-parc-com aria-label="Companheiro @(i + 1)">
+                <option value="">@(i == 0 ? "Escolha um companheiro" : "Mais um (opcional)")</option>
+                @foreach (var p in ranking.Todas.OrderBy(p => Nome(p.Companheiros[0]), StringComparer.Create(pt, true)))
+                {
+                    var cid = p.Companheiros[0];
+                    <option value="@cid" selected="@(cid == atual)">@Nome(cid) (@p.Com.Jogos)</option>
+                }
+            </select>
+        }
+    </div>
+    @if (combinacao != null)
+    {
+        var (com, sem) = (combinacao.Com, combinacao.Sem);
+        var nomes = combinacao.Companheiros.Select(Nome).ToList();
+        var texto = nomes.Count == 1 ? nomes[0] : $"{string.Join(", ", nomes.SkipLast(1))} e {nomes[^1]}";
+        if (com.Jogos == 0)
+        {
+            <p class="fj-aviso">@Model.NomeJogador não tem jogo com @texto em campo ao mesmo tempo por pelo menos @MinutosJuntos minutos.</p>
+        }
+        else
+        {
+            bool temSem = sem.Jogos > 0;
+            var linhas = new (string Rotulo, double? Com, double? Sem, bool MenorMelhor)[]
+            {
+                ($"Nota de {Model.NomeJogador}", com.Nota, sem.Nota, false),
+                ("Gols e assistências dele por jogo", com.Participacoes, temSem ? sem.Participacoes : null, false),
+                ("Pontos do time por jogo", com.Pontos, temSem ? sem.Pontos : null, false),
+                ("Gols marcados pelo time por jogo", com.GolsPro, temSem ? sem.GolsPro : null, false),
+                ("Gols sofridos pelo time por jogo", com.GolsContra, temSem ? sem.GolsContra : null, true),
+            };
+            <div class="fj-rolar">
+                <table class="fj-tabela fj-parc">
+                    <thead>
+                        <tr>
+                            <th scope="col">Com @texto</th>
+                            <th scope="col" class="num">Juntos (@Jogos(com.Jogos))</th>
+                            <th scope="col" class="num">@(nomes.Count == 1 ? "Sem ele" : "Faltando alguém") (@Jogos(sem.Jogos))</th>
+                            <th scope="col" class="num">Diferença</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in linhas)
+                        {
+                            <tr>
+                                <td>@l.Rotulo</td>
+                                <td class="num"><b>@F(l.Com)</b></td>
+                                <td class="num">@F(l.Sem)</td>
+                                <td class="num @Classe(l.Com, l.Sem, l.MenorMelhor)">@Dif(l.Com, l.Sem)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="fj-sub">
+                @combinacao.Minutos.ToString("N0", pt) minutos juntos e @(combinacao.GolsJuntos == 1 ? "1 gol" : $"{combinacao.GolsJuntos} gols") com passe de um para o outro.
+                @(combinacao.Forca == null
+                    ? $"Poucos jogos para concluir: são precisos {MinimoCom} juntos e {MinimoSem} sem."
+                    : $"Confiança: {Confianca(combinacao).ToLower(pt)}.")
+            </p>
+        }
+    }
+</div>
+
+<details class="fj-detalhe">
+    <summary>Como a conta é feita</summary>
+    <ul>
+        <li>Conta como "juntos" o jogo em que estiveram em campo ao mesmo tempo por pelo menos @MinutosJuntos minutos. Com menos que isso, o jogo fica fora.</li>
+        <li>"Sem ele" são os jogos de @Model.NomeJogador pelo mesmo time e na mesma temporada em que o companheiro não entrou.</li>
+        <li>A ordem junta a nota dele e os pontos do time, com o mesmo peso, e desconta quem tem poucos jogos. Para entrar são precisos @MinimoCom jogos juntos e @MinimoSem sem.</li>
+        <li>"Gols da dupla" são os que um marcou com assistência do outro.</li>
+        <li>Os números mostram o que aconteceu, não a causa: adversário, mando e o resto da escalação também pesam. "Pode ser acaso" quer dizer que a diferença é do tamanho da variação normal entre jogos, e "sinal forte" exige pelo menos @MinimoSinalForte jogos de cada lado.</li>
+        <li>Use como pista, não como previsão: na nossa base, a diferença vista em metade dos jogos de uma dupla quase nunca se repete igual na outra metade.</li>
+    </ul>
+</details>
