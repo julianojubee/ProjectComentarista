@@ -23,8 +23,8 @@ namespace ControleFutebolWeb.Services
             int jogadorId, string? uid, int? competicaoId, int? timeId, int? temporada,
             IReadOnlyCollection<int> combinacao, CancellationToken ct = default)
         {
-            var nome = await _context.Jogadores.Where(j => j.Id == jogadorId).Select(j => j.Nome).FirstOrDefaultAsync(ct);
-            if (nome == null) return null;
+            var jogador = await _context.Jogadores.Where(j => j.Id == jogadorId).Select(j => new { j.Nome, j.FotoUrl }).FirstOrDefaultAsync(ct);
+            if (jogador == null) return null;
 
             var todos = await CarregarJogosAsync(jogadorId, uid, competicaoId, ct);
             var (jogos, timeValido, temporadaValida) = Filtrar(todos, timeId, temporada);
@@ -39,9 +39,10 @@ namespace ControleFutebolWeb.Services
             // Só quem de fato jogou com ele nos jogos do filtro.
             var escolhidos = combinacao.Distinct().Where(companheiros.ContainsKey).Take(MaximoCompanheiros).ToList();
 
-            return new ParceriasViewModel
+            var vm = new ParceriasViewModel
             {
-                NomeJogador = nome,
+                NomeJogador = jogador.Nome,
+                FotoUrl = jogador.FotoUrl,
                 Times = await TimesAsync(todos, ct),
                 Temporadas = await TemporadasAsync(todos.Where(j => timeValido == null || j.TimeId == timeValido).ToList(), ct),
                 TimeId = timeValido,
@@ -50,6 +51,27 @@ namespace ControleFutebolWeb.Services
                 Companheiros = companheiros,
                 Combinacao = escolhidos.Count > 0 ? Avaliar(jogos, escolhidos) : null,
             };
+            if (vm.Combinacao is { Com.Jogos: > 0 })
+                vm.OrigemDaCombinacao = await OrigemAsync(jogos, escolhidos, vm.Temporadas, competicaoId, ct);
+            return vm;
+        }
+
+        private async Task<ParceriasViewModel.Origem> OrigemAsync(
+            List<JogoDoJogador> jogos, List<int> companheiros, List<ParceriasViewModel.Opcao> temporadas,
+            int? competicaoId, CancellationToken ct)
+        {
+            var juntos = jogos.Where(j => companheiros.All(j.Companheiros.ContainsKey)).ToList();
+            var times = juntos.Select(j => j.TimeId).Distinct().ToList();
+            var anos = juntos.Select(j => j.Temporada).Distinct().ToList();
+
+            var time = times.Count != 1 ? null : await _context.Times.AsNoTracking()
+                .Where(t => t.Id == times[0]).Select(t => new { t.Nome, t.EscudoUrl }).FirstOrDefaultAsync(ct);
+            var cor = time == null ? null : await CoresUniformeHelper.CorDoTimeAsync(_context, times[0], ct);
+            var competicao = competicaoId == null ? null : await _context.Competicoes
+                .Where(c => c.Id == competicaoId).Select(c => c.Nome).FirstOrDefaultAsync(ct);
+
+            return new ParceriasViewModel.Origem(time?.Nome, time?.EscudoUrl, cor,
+                anos.Count == 1 ? temporadas.FirstOrDefault(t => t.Valor == anos[0])?.Rotulo : null, competicao);
         }
 
         // O time em que ele jogou por último vem primeiro.

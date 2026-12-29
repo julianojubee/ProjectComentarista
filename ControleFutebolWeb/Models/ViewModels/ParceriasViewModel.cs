@@ -20,5 +20,13 @@ namespace ControleFutebolWeb.Models.ViewModels
 
         /// <summary>Dupla ou trio escolhido na tela. Null = nenhum.</summary>
         public ParceriasHelper.Parceria? Combinacao { get; set; }
+
+        /// <summary>
+        /// De onde são os jogos da combinação, para o cabeçalho do card. Time e temporada só
+        /// quando são um só; com mais de um, ficam null.
+        /// </summary>
+        public sealed record Origem(string? Time, string? EscudoUrl, string? Cor, string? Temporada, string? Competicao);
+        public Origem? OrigemDaCombinacao { get; set; }
+        public string? FotoUrl { get; set; }
     }
 }

@@ -187,7 +187,7 @@
 
 /* ── Parcerias ── */
 .fj .fj-parc-blocos > * + * { margin-top: 26px; }
-.fj-parc-blocos > div > * + * { margin-top: 10px; }
+.fj-parc-blocos > div:not(.fj-filtros) > * + * { margin-top: 10px; }
 /* Prende o rótulo invisível da última coluna, que alargava a página no celular. */
 .fj-parc-blocos .fj-rolar { position: relative; }
 .fj-parc b { font-size: 16px; }

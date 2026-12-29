@@ -34,6 +34,16 @@ namespace ControleFutebolWeb.Helpers
         }
 
         /// <summary>
+        /// Imagem para desenhar em canvas (cards para postar). O canvas só exporta imagem da
+        /// mesma origem: tudo o que é de fora passa pelo MediaProxy. Host fora da lista dele
+        /// falha, e o card sai sem a foto.
+        /// </summary>
+        public static string? ImagemParaCanvas(this IUrlHelper url, string? imagem) =>
+            string.IsNullOrWhiteSpace(imagem) ? null
+            : imagem.StartsWith('/') ? imagem
+            : url.Action("Imagem", "MediaProxy", new { url = imagem });
+
+        /// <summary>
         /// Mesma regra do <see cref="FotoSrc"/>, mas gera URL absoluta — necessário
         /// para as respostas da API (api/v1/*), consumidas pelo app Android, que não
         /// têm uma "página atual" para resolver uma URL relativa contra.

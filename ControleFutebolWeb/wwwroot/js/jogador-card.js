@@ -14,7 +14,11 @@
         return s && s.dataset.card ? JSON.parse(s.dataset.card) : jcFixos().site;
     }
 
+    // Card da parceria aberto na janela (js/parceria-card.js); null = card do jogador
+    var jcParceria = null;
+
     function jcAbrir() {
+        jcParceria = null;
         crMostrarArte(crTituloPadrao(), '');
     }
 
@@ -23,9 +27,10 @@
         if (document.getElementById('crArte').open) crAtualizarArte();
     });
 
-    function crNomeArquivo() { return crArquivo(['card', jcFixos().nome]); }
+    function crNomeArquivo() { return crArquivo(jcParceria ? ['parceria', jcParceria.titulo] : ['card', jcFixos().nome]); }
 
     function crAtualizarArte() {
+        if (jcParceria) { pcAtualizar(jcParceria); return; }
         var prefs = crGuardarPrefs(), fixos = jcFixos(), faltam = document.getElementById('crArteFaltam');
         if (jcCarregando()) {
             crComecarArte();

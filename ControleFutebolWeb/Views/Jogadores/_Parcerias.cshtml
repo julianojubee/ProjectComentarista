@@ -153,6 +153,30 @@
                 ("Gols marcados pelo time por jogo", com.GolsPro, temSem ? sem.GolsPro : null, false),
                 ("Gols sofridos pelo time por jogo", com.GolsContra, temSem ? sem.GolsContra : null, true),
             };
+
+            // Card para postar (js/parceria-card.js). Com poucos jogos "sem", o card mostra só
+            // os números juntos: a comparação sairia da tela sem a ressalva da confiança.
+            var origem = Model.OrigemDaCombinacao;
+            var corCard = origem?.Cor;
+            var comparar = sem.Jogos >= MinimoSem && com.Jogos >= MinimoCom;
+            var rotulosCard = new[] { $"Nota de {Model.NomeJogador}", "Gols e assistências dele", "Pontos do time", "Gols do time", "Gols sofridos" };
+            var card = new
+            {
+                titulo = $"{Model.NomeJogador} com {texto}",
+                subtitulo = string.Join(", ", new[] { origem?.Time, origem?.Competicao, origem?.Temporada }.Where(x => !string.IsNullOrEmpty(x))),
+                escudo = Url.ImagemParaCanvas(origem?.EscudoUrl),
+                cor = corCard,
+                tinta = corCard == null ? null : "#" + CoresUniformeHelper.NumeroLegivel(corCard),
+                fotos = new[] { new { nome = Model.NomeJogador, foto = Url.ImagemParaCanvas(Model.FotoUrl) } }
+                    .Concat(combinacao.Companheiros.Select(c => new { nome = Nome(c), foto = Url.ImagemParaCanvas(Model.Companheiros[c].FotoUrl) })),
+                juntos = Jogos(com.Jogos),
+                rotuloSem = nomes.Count == 1 ? $"Sem {nomes[0]}" : "Faltando alguém",
+                sem = comparar ? Jogos(sem.Jogos) : null,
+                linhas = linhas.Select((l, i) => new { nome = rotulosCard[i], com = F(l.Com), sem = comparar ? F(l.Sem) : null })
+                    .Where(l => l.com != "–"),
+                rodape = $"Médias por jogo. {combinacao.Minutos.ToString("N0", pt)} minutos juntos"
+                    + (combinacao.GolsJuntos == 0 ? "" : combinacao.GolsJuntos == 1 ? ", 1 gol de um com passe do outro" : $", {combinacao.GolsJuntos} gols de um com passe do outro"),
+            };
             <div class="fj-rolar">
                 <table class="fj-tabela fj-parc">
                     <thead>
@@ -182,6 +206,7 @@
                     ? $"Poucos jogos para concluir: são precisos {MinimoCom} juntos e {MinimoSem} sem."
                     : $"Confiança: {Confianca(combinacao).ToLower(pt)}.")
             </p>
+            <button type="button" class="fj-btn" data-parc-card="@CardJogadorHelper.Json(card)">Gerar card</button>
         }
     }
 </div>
