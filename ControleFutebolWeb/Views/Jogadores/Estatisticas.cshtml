@@ -965,7 +965,7 @@
     <!-- ── Parcerias (carrega quando a pessoa chega na seção) ────────── -->
     <section class="fj-sec alt" id="parcerias">
         <h2 class="fj-titulo">Parcerias</h2>
-        <p class="fj-sub">Como ele e o time se saem com cada companheiro em campo e sem ele. Segue o filtro de competição e temporada das notas.</p>
+        <p class="fj-sub">Como ele e o time se saem com cada companheiro em campo e sem ele.@(competicaoAtual.HasValue ? " Só os jogos da competição escolhida nas notas." : "")</p>
         <div id="parcConteudo" class="fj-parc-blocos" aria-live="polite"><p class="fj-carregando">Comparando os companheiros…</p></div>
     </section>
 
@@ -1278,13 +1278,20 @@
     // ── Parcerias: busca ao chegar na seção e a cada dupla ou trio escolhido ──
     (function () {
         const caixa = document.getElementById('parcConteudo');
-        const filtro = '@(competicaoAtual.HasValue ? $"&competicaoId={competicaoAtual}" : "")@(temporadaAtual.HasValue ? $"&temporada={temporadaAtual}" : "")'.replaceAll('&amp;', '&');
+        const competicao = '@competicaoAtual';
+        // Começa na temporada escolhida nas notas; daí em diante valem os filtros da seção.
+        let filtros = { timeId: '', temporada: '@temporadaAtual' };
         let pedido = 0;
 
-        function buscar(ids) {
+        const escolhidos = () => [...caixa.querySelectorAll('[data-parc-com]')].map(s => s.value).filter(Boolean);
+
+        // tudo = refaz o ranking também (mudou o time ou a temporada).
+        function buscar(ids, tudo) {
             const meu = ++pedido;
             caixa.setAttribute('aria-busy', 'true');
-            fetch(`/Jogadores/Parcerias/${jogadorId}?${ids.map(i => `com=${i}`).join('&')}${filtro}`)
+            const busca = new URLSearchParams(ids.map(i => ['com', i]));
+            Object.entries({ competicaoId: competicao, ...filtros }).forEach(([k, v]) => { if (v) busca.append(k, v); });
+            fetch(`/Jogadores/Parcerias/${jogadorId}?${busca}`)
                 .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
                 .then(html => {
                     if (meu !== pedido) return;
@@ -1292,8 +1299,10 @@
                     // Trocar a dupla só refaz a comparação: o ranking continua o mesmo.
                     const antiga = document.getElementById('parcCombinacao');
                     const parte = nova.getElementById('parcCombinacao');
-                    if (antiga && parte) antiga.replaceWith(parte);
-                    else caixa.replaceChildren(...nova.body.childNodes);
+                    if (!tudo && antiga && parte) { antiga.replaceWith(parte); return; }
+                    const foco = document.activeElement?.dataset?.parcFiltro;
+                    caixa.replaceChildren(...nova.body.childNodes);
+                    if (foco) caixa.querySelector(`[data-parc-filtro="${foco}"]`)?.focus({ preventScroll: true });
                 })
                 .catch(() => {
                     if (meu !== pedido) return;
@@ -1305,7 +1314,7 @@
                     tentar.type = 'button';
                     tentar.className = 'fj-btn';
                     tentar.textContent = 'Tentar de novo';
-                    tentar.addEventListener('click', () => { aviso.remove(); buscar(ids); });
+                    tentar.addEventListener('click', () => { aviso.remove(); buscar(ids, tudo); });
                     aviso.appendChild(tentar);
                     caixa.append(aviso);
                 })
@@ -1313,8 +1322,13 @@
         }
 
         caixa.addEventListener('change', e => {
-            if (!e.target.matches('[data-parc-com]')) return;
-            buscar([...caixa.querySelectorAll('[data-parc-com]')].map(s => s.value).filter(Boolean));
+            if (e.target.matches('[data-parc-filtro]')) {
+                filtros = { timeId: '', temporada: '' };
+                caixa.querySelectorAll('[data-parc-filtro]').forEach(s => { filtros[s.dataset.parcFiltro] = s.value; });
+                buscar(escolhidos(), true);
+            } else if (e.target.matches('[data-parc-com]')) {
+                buscar(escolhidos());
+            }
         });
         caixa.addEventListener('click', e => {
             const ver = e.target.closest('[data-parc-ver]');
@@ -1326,7 +1340,7 @@
         const olho = new IntersectionObserver(entradas => {
             if (!entradas.some(e => e.isIntersecting)) return;
             olho.disconnect();
-            buscar([]);
+            buscar([], true);
         }, { rootMargin: '300px' });
         olho.observe(caixa);
     })();

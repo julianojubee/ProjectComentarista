@@ -20,13 +20,14 @@ namespace ControleFutebolWeb.Services
         public ParceriasJogadorService(FutebolContext context) => _context = context;
 
         public async Task<ParceriasViewModel?> MontarAsync(
-            int jogadorId, string? uid, int? competicaoId, int? temporada,
+            int jogadorId, string? uid, int? competicaoId, int? timeId, int? temporada,
             IReadOnlyCollection<int> combinacao, CancellationToken ct = default)
         {
             var nome = await _context.Jogadores.Where(j => j.Id == jogadorId).Select(j => j.Nome).FirstOrDefaultAsync(ct);
             if (nome == null) return null;
 
-            var jogos = await CarregarJogosAsync(jogadorId, uid, competicaoId, temporada, ct);
+            var todos = await CarregarJogosAsync(jogadorId, uid, competicaoId, ct);
+            var (jogos, timeValido, temporadaValida) = Filtrar(todos, timeId, temporada);
             var ranking = Montar(jogos);
 
             var ids = ranking.Todas.Select(p => p.Companheiros[0]).ToList();
@@ -41,20 +42,48 @@ namespace ControleFutebolWeb.Services
             return new ParceriasViewModel
             {
                 NomeJogador = nome,
-                TotalJogos = jogos.Count,
+                Times = await TimesAsync(todos, ct),
+                Temporadas = await TemporadasAsync(todos.Where(j => timeValido == null || j.TimeId == timeValido).ToList(), ct),
+                TimeId = timeValido,
+                Temporada = temporadaValida,
                 Ranking = ranking,
                 Companheiros = companheiros,
                 Combinacao = escolhidos.Count > 0 ? Avaliar(jogos, escolhidos) : null,
             };
         }
 
+        // O time em que ele jogou por último vem primeiro.
+        private async Task<List<ParceriasViewModel.Opcao>> TimesAsync(List<JogoDoJogador> jogos, CancellationToken ct)
+        {
+            var ids = jogos.Select(j => j.TimeId).Distinct().ToList();
+            var nomes = await _context.Times.AsNoTracking()
+                .Where(t => ids.Contains(t.Id)).Select(t => new { t.Id, t.Nome }).ToDictionaryAsync(t => t.Id, t => t.Nome, ct);
+            return jogos.GroupBy(j => j.TimeId)
+                .OrderByDescending(g => g.Max(j => j.Temporada)).ThenByDescending(g => g.Count())
+                .Select(g => new ParceriasViewModel.Opcao(g.Key, nomes.GetValueOrDefault(g.Key, "Time")))
+                .ToList();
+        }
+
+        // Rótulo "2025/26" ou "2025" pela maioria dos jogos dele na temporada.
+        private async Task<List<ParceriasViewModel.Opcao>> TemporadasAsync(List<JogoDoJogador> jogos, CancellationToken ct)
+        {
+            var ids = jogos.Select(j => j.JogoId).ToList();
+            var competicoes = await _context.Jogos.AsNoTracking()
+                .Where(j => ids.Contains(j.Id)).Select(j => new { j.Id, j.CompeticaoId }).ToDictionaryAsync(j => j.Id, j => j.CompeticaoId, ct);
+            var europeias = await TemporadaHelper.CompeticoesDeCalendarioEuropeuAsync(
+                _context, competicoes.Values.Distinct().ToList());
+            return jogos.GroupBy(j => j.Temporada).OrderByDescending(g => g.Key)
+                .Select(g => new ParceriasViewModel.Opcao(g.Key, TemporadaHelper.Rotulo(g.Key,
+                    g.Count(j => europeias.Contains(competicoes[j.JogoId])) * 2 >= g.Count())))
+                .ToList();
+        }
+
         private async Task<List<JogoDoJogador>> CarregarJogosAsync(
-            int jogadorId, string? uid, int? competicaoId, int? temporada, CancellationToken ct)
+            int jogadorId, string? uid, int? competicaoId, CancellationToken ct)
         {
             var jogos = await _context.Jogos.AsNoTracking()
                 .Where(j => j.PlacarCasa != null && j.PlacarVisitante != null
                          && (competicaoId == null || j.CompeticaoId == competicaoId)
-                         && (temporada == null || j.Temporada == temporada)
                          && (_context.EstatisticasJogador.Any(e => e.JogoId == j.Id && e.JogadorId == jogadorId && e.Minutos > 0)
                           || _context.Escalacoes.Any(e => e.JogoId == j.Id && e.JogadorId == jogadorId && e.UsuarioId == null)))
                 .Select(j => new { j.Id, j.TimeCasaId, j.TimeVisitanteId, j.Temporada, Casa = j.PlacarCasa!.Value, Visitante = j.PlacarVisitante!.Value })

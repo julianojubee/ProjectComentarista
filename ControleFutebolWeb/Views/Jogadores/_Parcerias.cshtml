@@ -29,6 +29,26 @@
     string FotoDe(string? foto) => Url.FotoSrc(foto) ?? "/images/placeholder-jogador.png";
 }
 
+@if (Model.Times.Count > 1 || Model.Temporadas.Count > 1 || Model.TimeId != null || Model.Temporada != null)
+{
+    <div class="fj-filtros">
+        @if (Model.Times.Count > 1)
+        {
+            <select class="fj-select" data-parc-filtro="timeId" aria-label="Time das parcerias">
+                <option value="">Todos os times</option>
+                @foreach (var t in Model.Times) { <option value="@t.Valor" selected="@(t.Valor == Model.TimeId)">@t.Rotulo</option> }
+            </select>
+        }
+        @if (Model.Temporadas.Count > 0)
+        {
+            <select class="fj-select" data-parc-filtro="temporada" aria-label="Temporada das parcerias">
+                <option value="">Todas as temporadas</option>
+                @foreach (var t in Model.Temporadas) { <option value="@t.Valor" selected="@(t.Valor == Model.Temporada)">@t.Rotulo</option> }
+            </select>
+        }
+    </div>
+}
+
 @if (ranking.Todas.Count == 0)
 {
     <p class="fj-sub">Ainda não há jogos com escalação para comparar os companheiros de @Model.NomeJogador.</p>

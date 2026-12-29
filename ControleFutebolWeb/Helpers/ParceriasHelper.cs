@@ -89,6 +89,20 @@ namespace ControleFutebolWeb.Helpers
             return new Intervalo(inicio, Math.Max(inicio, fim));
         }
 
+        /// <summary>
+        /// Recorta os jogos por time e temporada. Time em que ele não jogou, ou temporada
+        /// que não existe naquele time (sobra da escolha anterior), vira "todos" em vez de
+        /// deixar a tela vazia. Devolve os filtros que valeram.
+        /// </summary>
+        public static (List<JogoDoJogador> Jogos, int? TimeId, int? Temporada) Filtrar(
+            IReadOnlyCollection<JogoDoJogador> jogos, int? timeId, int? temporada)
+        {
+            if (!jogos.Any(j => j.TimeId == timeId)) timeId = null;
+            var doTime = jogos.Where(j => timeId == null || j.TimeId == timeId).ToList();
+            if (!doTime.Any(j => j.Temporada == temporada)) temporada = null;
+            return (doTime.Where(j => temporada == null || j.Temporada == temporada).ToList(), timeId, temporada);
+        }
+
         /// <summary>Avalia o jogador com TODOS os companheiros informados em campo.</summary>
         public static Parceria Avaliar(IReadOnlyCollection<JogoDoJogador> jogos, IReadOnlyList<int> companheiros)
         {

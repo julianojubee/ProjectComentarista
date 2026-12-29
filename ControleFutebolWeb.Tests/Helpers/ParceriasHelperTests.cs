@@ -129,6 +129,26 @@ public class ParceriasHelperTests
         Assert.Equal(Confianca.Indicio, p.Confianca);
     }
 
+    [Theory]
+    [InlineData(null, null, 4, null, null)]
+    [InlineData(20, null, 2, 20, null)]
+    [InlineData(20, 2026, 1, 20, 2026)]
+    [InlineData(null, 2025, 2, null, 2025)]
+    [InlineData(20, 2024, 2, 20, null)]  // temporada que só existe no outro time
+    [InlineData(99, null, 4, null, null)] // time em que não jogou
+    public void Filtrar_por_time_e_temporada(int? time, int? temporada, int total, int? timeVale, int? temporadaVale)
+    {
+        var jogos = new[]
+        {
+            J(1, 0, 7, time: 10, temporada: 2024), J(1, 0, 7, time: 10, temporada: 2025),
+            J(1, 0, 7, time: 20, temporada: 2025), J(1, 0, 7, time: 20, temporada: 2026),
+        };
+
+        var r = Filtrar(jogos, time, temporada);
+
+        Assert.Equal((total, timeVale, temporadaVale), (r.Jogos.Count, r.TimeId, r.Temporada));
+    }
+
     [Fact]
     public void Sem_notas_a_forca_usa_so_o_time()
     {
