@@ -63,7 +63,27 @@ Time sem link também serve: abra no Transfermarkt o elenco do clube na visão d
 O programa reconhece o time da liga pelas datas de nascimento (pelo menos 3 iguais) e põe o
 link no mesmo script.
 
-O programa não usa o histórico de transferências nem a busca por nome do Transfermarkt: o
+## Transferências
+
+Na aba **Transferências**, escolha a liga. Uma consulta traz as entradas e saídas de todos os
+clubes dela, e o programa compara com o time de cada jogador no site. Copa não tem essa página.
+
+- **Confirmadas** (já marcadas): o elenco do clube novo no Transfermarkt tem o jogador.
+- **Para conferir** (desmarcadas): a página diz que mudou, mas nenhum elenco confirma.
+- As outras abas são só para consulta: sem clube, clube sem link no site, não achados e já certas.
+
+O script troca o time, grava o contrato novo e registra na Janela de Transferências. Quem ainda
+não tem contrato conhecido fica sem, até a próxima busca de contratos do time. Para desfazer,
+vale o mesmo `...-desfazer.sql`. Quando o jogador estrear, a importação não registra de novo.
+
+A página da liga fica guardada por um dia. Dos elencos, só são consultados os que decidem algum
+caso, e o guardado é baixado de novo quando é de antes da mudança. Com a consulta bloqueada, a
+página da liga também pode ser salva pelo navegador.
+
+Depois de gravar transferências, rode a busca de contratos dos times que mudaram, se quiser os
+outros dados (foto, nome completo, altura).
+
+O programa não usa o histórico de transferências de cada jogador nem a busca por nome do Transfermarkt: o
 `robots.txt` de lá não permite esses endereços (`/ceapi` e `/schnellsuche`).
 
 Sem tela: `--competicao 1,90` ou `--time 344`. `--local` usa o banco de desenvolvimento e

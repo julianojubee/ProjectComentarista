@@ -66,6 +66,11 @@ body { margin: 0; background: var(--page-bg); font-family: 'Barlow', Arial, sans
 }
 a.at-card:hover, label.at-card:hover { border-color: #d4a520; background: var(--p-2); color: inherit; }
 label.at-card { cursor: pointer; }
+button.at-card { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+button.at-card:hover { border-color: #d4a520; background: var(--p-2); }
+button.at-card span.at-card-info > span { display: block; }
+.at-clube { min-width: 150px; align-items: center; }
+.at-clube .at-logo { width: 34px; height: 34px; }
 .at-card:has(input:checked) { border-color: #d4a520; box-shadow: inset 4px 0 0 #d4a520; }
 .at-card.sem-link { border-style: dashed; }
 .at-card-info { min-width: 0; flex: 1; }

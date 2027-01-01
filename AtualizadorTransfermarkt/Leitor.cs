@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AtualizadorTransfermarkt;
 
-public record LigaResumo(int Id, string Nome, string Regiao, string? LogoUrl, int Temporada, int Times, int ComLink);
+public record LigaResumo(int Id, string Nome, string Regiao, string? LogoUrl, int Temporada, int Times, int ComLink, string? CodigoTm = null);
 
 public record TimeResumo(int Id, string Nome, string? Cidade, string? EscudoUrl, int? IdClube,
     int Jogadores, int ComContrato, DateTime? AtualizadoEm)
@@ -35,7 +35,7 @@ public class Leitor(string conexao)
         await using var db = Abrir();
         var ligas = await db.Competicoes.AsNoTracking()
             .Where(c => !c.EhSelecaoNacional && !c.Nome.StartsWith("TESTE"))
-            .Select(c => new { c.Id, c.Nome, c.Regiao, c.LogoUrl })
+            .Select(c => new { c.Id, c.Nome, c.Regiao, c.LogoUrl, c.IdApi })
             .ToListAsync(ct);
 
         var participacoes = await db.Jogos.Select(j => new { j.CompeticaoId, j.Temporada, TimeId = j.TimeCasaId })
@@ -50,7 +50,7 @@ public class Leitor(string conexao)
             {
                 var temporada = porLiga[l.Id].Max(p => p.Temporada);
                 var times = porLiga[l.Id].Where(p => p.Temporada == temporada).Select(p => p.TimeId).ToList();
-                return new LigaResumo(l.Id, l.Nome, l.Regiao, l.LogoUrl, temporada, times.Count, times.Count(t => clubes[t]));
+                return new LigaResumo(l.Id, l.Nome, l.Regiao, l.LogoUrl, temporada, times.Count, times.Count(t => clubes[t]), LigasTransfermarkt.CodigoDaLiga(l.IdApi));
             })
             .OrderBy(l => l.Nome, StringComparer.Create(new("pt-BR"), ignoreCase: true))
             .ToList();
@@ -87,6 +87,52 @@ public class Leitor(string conexao)
             : await db.Competicoes.Where(c => c.Id == ligaId).Select(c => c.IdApi).FirstOrDefaultAsync(ct);
         var links = await db.Times.Where(t => t.LinkTransfermarket != null).Select(t => t.LinkTransfermarket).ToListAsync(ct);
         return (idApi, links.Select(ControleFutebolWeb.Services.TransfermarktContratosService.ExtrairIdClube).OfType<int>().ToList());
+    }
+
+    /// <summary>Times do site pelo id do clube no Transfermarkt (o do link).</summary>
+    public async Task<ILookup<int, Time>> TimesPorClubeAsync(CancellationToken ct = default)
+    {
+        await using var db = Abrir();
+        var times = await db.Times.AsNoTracking().Where(t => !t.EhSelecao && t.LinkTransfermarket != null && t.LinkTransfermarket != "")
+            .Select(t => new Time { Id = t.Id, Nome = t.Nome, EscudoUrl = t.EscudoUrl, LinkTransfermarket = t.LinkTransfermarket }).ToListAsync(ct);
+        return times.Select(t => (Clube: ControleFutebolWeb.Services.TransfermarktContratosService.ExtrairIdClube(t.LinkTransfermarket), Time: t))
+            .Where(x => x.Clube != null).ToLookup(x => x.Clube!.Value, x => x.Time);
+    }
+
+    public async Task<ILookup<long, Jogador>> JogadoresPorIdTmAsync(List<long> ids, CancellationToken ct = default)
+    {
+        await using var db = Abrir();
+        return (await ComTimeAsync(db.Jogadores.Where(j => j.IdTransfermarkt != null && ids.Contains(j.IdTransfermarkt.Value)), ct))
+            .ToLookup(j => j.IdTransfermarkt!.Value);
+    }
+
+    /// <summary>Jogadores nascidos nesses dias e ainda sem o id do Transfermarkt.</summary>
+    public async Task<ILookup<DateOnly, Jogador>> JogadoresSemIdTmAsync(List<DateOnly> nascimentos, CancellationToken ct = default)
+    {
+        var dias = nascimentos.Select(d => d.ToDateTime(TimeOnly.MinValue)).ToList();
+        await using var db = Abrir();
+        return (await ComTimeAsync(db.Jogadores.Where(j => j.IdTransfermarkt == null && j.DataNascimento != null && dias.Contains(j.DataNascimento.Value.Date)), ct))
+            .ToLookup(j => DateOnly.FromDateTime(j.DataNascimento!.Value));
+    }
+
+    private static Task<List<Jogador>> ComTimeAsync(IQueryable<Jogador> jogadores, CancellationToken ct) =>
+        jogadores.AsNoTracking().OrderBy(j => j.Id).Select(j => new Jogador
+        {
+            Id = j.Id, TimeId = j.TimeId, Nome = j.Nome, PrimeiroNome = j.PrimeiroNome, UltimoNome = j.UltimoNome, DataNascimento = j.DataNascimento,
+            FotoUrl = j.FotoUrl, IdTransfermarkt = j.IdTransfermarkt, Falecido = j.Falecido, Aposentado = j.Aposentado,
+            Time = new Time { Id = j.Time.Id, Nome = j.Time.Nome, EscudoUrl = j.Time.EscudoUrl, EhSelecao = j.Time.EhSelecao, LinkTransfermarket = j.Time.LinkTransfermarket }
+        }).ToListAsync(ct);
+
+    /// <summary>Como estão agora os jogadores que o script de transferências vai mudar.</summary>
+    public async Task<List<Jogador>> AntesDaTransferenciaAsync(List<int> ids, CancellationToken ct = default)
+    {
+        await using var db = Abrir();
+        return await db.Jogadores.AsNoTracking().Where(j => ids.Contains(j.Id)).OrderBy(j => j.Id).Select(j => new Jogador
+        {
+            Id = j.Id, TimeId = j.TimeId, IdTransfermarkt = j.IdTransfermarkt, ContratoAte = j.ContratoAte, NoClubeDesde = j.NoClubeDesde,
+            ValorMercado = j.ValorMercado, EmprestadoPor = j.EmprestadoPor, EmprestadoPorId = j.EmprestadoPorId,
+            ContratoAtualizadoEm = j.ContratoAtualizadoEm, Aposentado = j.Aposentado, AposentadoEm = j.AposentadoEm
+        }).ToListAsync(ct);
     }
 
     private static async Task<List<int>> IdsDaLigaAsync(FutebolContext db, int ligaId, CancellationToken ct)

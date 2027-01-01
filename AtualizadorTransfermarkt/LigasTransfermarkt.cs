@@ -30,6 +30,10 @@ public static class LigasTransfermarkt
 
     public static string? Pagina(int? idApi) => idApi is int id ? Paginas.GetValueOrDefault(id) : null;
 
+    /// <summary>Código da liga ("BRA1"). Copa não tem: a página de transferências é por liga.</summary>
+    public static string? CodigoDaLiga(int? idApi) =>
+        Pagina(idApi) is { } p && p.StartsWith("startseite/wettbewerb/") ? p.Split('/')[^1] : null;
+
     /// <summary>
     /// Liga cada time ao clube de nome mais parecido. É só um palpite: quem confirma é a
     /// comparação do elenco, então aqui vale arriscar, mas nunca no empate.

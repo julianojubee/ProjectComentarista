@@ -185,6 +185,12 @@ namespace ControleFutebolWeb.Services
         public Task<string?> BaixarPaginaElencoAsync(int idClube, CancellationToken ct = default) =>
             BaixarAsync(EnderecoElenco(idClube), ct);
 
+        /// <summary>Entradas e saídas de todos os clubes da liga ("BRA1") na temporada atual.</summary>
+        public static string EnderecoTransferencias(string codigoLiga) => $"{Base}-/transfers/wettbewerb/{codigoLiga}";
+
+        public Task<string?> BaixarPaginaTransferenciasAsync(string codigoLiga, CancellationToken ct = default) =>
+            BaixarAsync(EnderecoTransferencias(codigoLiga), ct);
+
         public static List<ClubeTM> LerClubes(string html, string onde)
         {
             var doc = new HtmlDocument();

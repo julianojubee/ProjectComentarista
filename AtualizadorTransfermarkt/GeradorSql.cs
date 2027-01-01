@@ -118,13 +118,13 @@ public static class GeradorSql
         return sb.ToString();
     }
 
-    private static string Numero(long? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "NULL";
+    internal static string Numero(long? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "NULL";
 
     private const string FaltaNome =
         "c.primeiro IS NOT NULL AND (COALESCE(j.primeironome, '') = '' OR COALESCE(j.ultimonome, '') = '')";
 
     /// <summary>Texto que vem de fora, entre aspas e só com ASCII ("Abad\u00ED").</summary>
-    private static string Texto(string? s)
+    internal static string Texto(string? s)
     {
         if (s == null) return "NULL";
         var sb = new StringBuilder("E'");
@@ -133,9 +133,9 @@ public static class GeradorSql
         return sb.Append('\'').ToString();
     }
 
-    private static string Hora(DateTime? d, string fuso) =>
+    internal static string Hora(DateTime? d, string fuso) =>
         d == null ? "NULL" : $"'{d.Value.ToString("yyyy-MM-dd HH:mm:ss.ffffff", CultureInfo.InvariantCulture)}{fuso}'";
 
-    private static string Data(DateOnly? d) =>
+    internal static string Data(DateOnly? d) =>
         d == null ? "NULL" : $"'{d.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}'";
 }

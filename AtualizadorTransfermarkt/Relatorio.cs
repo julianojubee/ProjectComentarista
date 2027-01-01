@@ -9,6 +9,19 @@ public class Relatorio
 {
     private readonly StringBuilder _sb = new();
 
+    private Relatorio(params object?[] cabecalho) => Linha(cabecalho);
+
+    public static string DeTransferencias(IEnumerable<MudancaDeTime> lista, Func<MudancaDeTime, bool> incluida)
+    {
+        var r = new Relatorio("No script", "Situação", "Id no site", "Nome no site", "Nome no Transfermarkt", "Id no Transfermarkt",
+            "Time no site", "Destino", "Movimentos na página", "Contrato até", "No clube desde", "Observação");
+        foreach (var t in lista)
+            r.Linha(incluida(t) ? "Sim" : "Não", t.Situacao, t.Jogador?.Id, t.Jogador?.Nome, t.NomeTm, t.IdTm, t.De?.Nome, t.Para?.Nome ?? t.Destino,
+                string.Join(" | ", t.Movimentos.Select(m => $"{m.De.Nome} > {m.Para.Nome} ({m.Tipo})")),
+                t.NoElenco?.ContratoAte, t.NoElenco?.NoClubeDesde, t.Observacao);
+        return r.ToString();
+    }
+
     public Relatorio() => Linha("Time", "Situação", "Id no site", "Nome no site", "Nome no Transfermarkt",
         "Id no Transfermarkt", "Casado por", "Contrato no site", "Contrato no Transfermarkt",
         "No clube desde (site)", "No clube desde (Transfermarkt)", "Observação");

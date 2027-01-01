@@ -17,6 +17,8 @@ public static class Tela
     public record PedidoBusca(List<int> Times, int? Liga, bool Novo = false);
     public record PedidoScript(List<int> Jogadores, List<int>? Fotos);
     public record PedidoExecucao(string Id);
+    public record PedidoTransferencias(int Liga, bool Novo = false);
+    public record PedidoScriptTransferencias(List<long> Jogadores);
 
     public static async Task AbrirAsync(Leitor leitor, Saida saida, bool local, string? destinoSsh, string banco, Executor? executor, bool abrirNavegador)
     {
@@ -25,6 +27,7 @@ public static class Tela
         builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(Porta));
         var app = builder.Build();
         var busca = new BuscaEmAndamento(leitor, saida.Paginas);
+        var transferencias = new BuscaDeTransferencias(leitor, saida);
         var execucoes = new Execucoes(leitor, executor);
 
         app.Use(async (ctx, next) =>
@@ -104,6 +107,39 @@ public static class Tela
             });
         });
 
+        // ── Transferências ──
+        app.MapGet("/api/transferencias", () => transferencias.Estado());
+        app.MapPost("/api/transferencias/parar", () => transferencias.Parar());
+        app.MapPost("/api/transferencias", async (PedidoTransferencias p, CancellationToken ct) =>
+        {
+            if (await LigaComCodigoAsync(p.Liga, ct) is not { } liga) return Results.BadRequest(new { erro = "Essa liga não tem página de transferências conhecida." });
+            return transferencias.Iniciar(liga, p.Novo) ? Results.Ok() : Results.Conflict(new { erro = "Já existe uma busca de transferências em andamento." });
+        });
+        app.MapPost("/api/transferencias/pagina", async (HttpRequest req, int liga, CancellationToken ct) =>
+        {
+            if (await LigaComCodigoAsync(liga, ct) is not { } l) return Results.BadRequest(new { erro = "essa liga não tem página de transferências conhecida" });
+            using var leitura = new StreamReader(req.Body);
+            return await saida.Transferencias.ReceberAsync(l.CodigoTm!, await leitura.ReadToEndAsync(ct)) is { } erro
+                ? Results.BadRequest(new { erro }) : Results.Ok();
+        });
+        app.MapPost("/api/transferencias/script", async (PedidoScriptTransferencias p) =>
+        {
+            if (transferencias.Rodando || transferencias.Resultado is not { } r)
+                return Results.Conflict(new { erro = "Espere a busca terminar para gerar o script." });
+            var escolhidos = p.Jogadores.ToHashSet();
+            var (csv, script) = await saida.GravarTransferenciasAsync(r.Lista, t => escolhidos.Contains(t.IdTm));
+            if (script == null) return Results.BadRequest(new { erro = "Marque pelo menos um jogador." });
+            if (!execucoes.Preparar(script)) return Results.Conflict(new { erro = "Espere a atualização em andamento terminar." });
+            return Results.Ok(new
+            {
+                script.Id, csv, script.Sql, jogadores = script.Lista.Count, links = 0, fotos = 0,
+                podeExecutar = executor != null, comando = Comando(script.Sql)
+            });
+        });
+
+        async Task<LigaResumo?> LigaComCodigoAsync(int id, CancellationToken ct) =>
+            (await leitor.LigasAsync(ct)).FirstOrDefault(l => l.Id == id && l.CodigoTm != null);
+
         app.MapPost("/api/script/executar", async (PedidoExecucao p) =>
         {
             var (r, desfazer, erro) = await execucoes.ExecutarAsync(p.Id);
@@ -134,11 +170,11 @@ public static class Tela
 public class Execucoes(Leitor leitor, Executor? executor)
 {
     private readonly SemaphoreSlim _vez = new(1, 1);
-    private Script? _script;
+    private IScript? _script;
     private bool _incerto;   // a tentativa anterior deste script pode ter gravado
 
     /// <summary>Gerar outro script invalida o anterior: só vale o que está na tela.</summary>
-    public bool Preparar(Script script)
+    public bool Preparar(IScript script)
     {
         if (!_vez.Wait(0)) return false;
         (_script, _incerto) = (script, false);
@@ -157,7 +193,7 @@ public class Execucoes(Leitor leitor, Executor? executor)
                 return (null, null, "Este script já foi executado ou foi trocado por outro. Gere de novo para executar.");
 
             // Antes de gravar: se não der para salvar como desfazer, não executa.
-            var desfazer = await Saida.GravarDesfazerAsync(script, await leitor.EstadoAtualAsync(script));
+            var desfazer = await script.GravarDesfazerAsync(leitor);
             Console.WriteLine($"{DateTime.Now:HH:mm:ss} Executando {Path.GetFileName(script.Sql)}...");
             var r = await executor.ExecutarAsync(script.Conteudo);
             Console.WriteLine($"{DateTime.Now:HH:mm:ss} {r.Situacao}: {r.Jogadores} jogadores, {r.Links} links.\n{r.Saida}\n");
@@ -172,6 +208,72 @@ public class Execucoes(Leitor leitor, Executor? executor)
             return (r, desfazer, null);
         }
         finally { _vez.Release(); }
+    }
+}
+
+/// <summary>A busca de transferências de uma liga (uma por vez) e o resultado da última.</summary>
+public class BuscaDeTransferencias(Leitor leitor, Saida saida)
+{
+    private readonly object _trava = new();
+    private CancellationTokenSource? _cts;
+    private LigaResumo? _liga;
+    private ResultadoTransferencias? _resultado;
+    private int _feitos, _total;
+    private string? _atual, _erro;
+    private bool _recusado, _parada;
+
+    public bool Rodando { get { lock (_trava) return _cts != null; } }
+    public ResultadoTransferencias? Resultado { get { lock (_trava) return _resultado; } }
+    public void Parar() { lock (_trava) _cts?.Cancel(); }
+
+    public bool Iniciar(LigaResumo liga, bool novo)
+    {
+        lock (_trava)
+        {
+            if (_cts != null) return false;
+            (_cts, _liga, _resultado, _feitos, _total, _atual, _erro, _recusado, _parada) = (new(), liga, null, 0, 0, null, null, false, false);
+            var ct = _cts.Token;
+            _ = Task.Run(() => RodarAsync(liga, novo, ct));
+            return true;
+        }
+    }
+
+    private async Task RodarAsync(LigaResumo liga, bool novo, CancellationToken ct)
+    {
+        try
+        {
+            using var http = new HttpClient();
+            var buscador = new Buscador(http, saida.Paginas);
+            var r = await new BuscadorTransferencias(leitor, buscador, saida.Paginas, saida.Transferencias)
+                .BuscarAsync(liga.CodigoTm!, novo, (feitos, total, atual) => { lock (_trava) (_feitos, _total, _atual) = (feitos, total, atual); }, ct);
+            lock (_trava) (_resultado, _recusado) = (r, buscador.Recusado);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { lock (_trava) _parada = true; }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Erro na busca de transferências: {ex}");
+            lock (_trava) _erro = ex.GetBaseException().Message;
+        }
+        finally { lock (_trava) { _cts?.Dispose(); _cts = null; _atual = null; } }
+    }
+
+    public object Estado()
+    {
+        lock (_trava)
+            return new
+            {
+                rodando = _cts != null, feitos = _feitos, total = _total, atual = _atual, erro = _erro ?? _resultado?.Falha, recusado = _recusado, parada = _parada,
+                liga = _liga, futuras = _resultado?.Futuras, paginaDe = _resultado?.PaginaDe, faltaram = _resultado?.ElencosQueFaltaram,
+                lista = _resultado?.Lista.Select(t => new
+                {
+                    t.IdTm, t.NomeTm, situacao = t.Situacao.ToString(), t.PodeEntrar, t.PorNascimento, t.Observacao, t.Destino,
+                    jogador = t.Jogador is { } j ? new { j.Id, j.Nome, j.FotoUrl } : null,
+                    de = t.De is { } d ? new { d.Nome, d.EscudoUrl } : null,
+                    para = t.Para is { } p ? new { p.Nome, p.EscudoUrl } : null,
+                    contrato = t.NoElenco?.ContratoAte, desde = t.NoElenco?.NoClubeDesde, t.NoElenco?.EmprestadoPor,
+                    movimentos = t.Movimentos.Select(m => new { de = m.De.Nome, para = m.Para.Nome, m.Tipo })
+                }).ToList()
+            };
     }
 }
 

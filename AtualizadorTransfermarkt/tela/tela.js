@@ -285,7 +285,7 @@ function telaConferencia(estado) {
     const lista = el('div');
     const gerar = el('button', {
         type: 'button', className: 'at-btn',
-        onclick: () => gerarScript(todos.filter(j => !fora.has(j.id)).map(j => j.id), [...trocar], gerar, pronto)
+        onclick: () => gerarScript('/api/script', { jogadores: todos.filter(j => !fora.has(j.id)).map(j => j.id), fotos: [...trocar] }, gerar, pronto)
     }, 'Gerar script');
 
     const contar = () => {
@@ -387,6 +387,179 @@ function telaConferencia(estado) {
     desenhar('todos');
 }
 
+// ── 4. Transferências ──────────────────────────────────────────────────────
+async function telaTransferencias(vez, escolher) {
+    const estado = await api('/api/transferencias');
+    if (vez !== tela) return;
+    if (estado.rodando) {
+        andamentoTransferencias(estado);
+        relogio = setTimeout(() => telaTransferencias(vez).catch(mostrarErro), 1000);
+    } else if (estado.lista?.length && !escolher) conferirTransferencias(estado);
+    else await ligasDeTransferencias(vez, estado);
+}
+
+async function ligasDeTransferencias(vez, estado) {
+    ligas ??= await api('/api/ligas');
+    if (vez !== tela) return;
+    const novo = el('input', { type: 'checkbox' });
+    const comPagina = ligas.filter(l => l.codigoTm);
+    const pedir = async (liga, baixar) => {
+        try {
+            await api('/api/transferencias', { liga, novo: baixar });
+            location.hash === '#/transferencias' ? navegar() : location.hash = '#/transferencias';
+        } catch (e) { mostrarErro(e); }
+    };
+    const cartao = l => el('button', { type: 'button', className: 'at-card', onclick: () => pedir(l.id, novo.checked) },
+        imagem(l.logoUrl, l.nome),
+        el('span', { className: 'at-card-info' },
+            el('span', { className: 'at-card-nome' }, l.nome),
+            el('span', { className: 'at-card-sub' }, `${l.regiao}, `, b(l.comLink), ` de ${qtd(l.times, 'time', 'times')} com link`)));
+
+    const salva = el('select', { className: 'at-busca', 'aria-label': 'Liga da página salva' }, comPagina.map(l => el('option', { value: l.id }, l.nome)));
+    const abrir = el('a', { className: 'at-link', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir transferências da liga');
+    const apontar = () => { abrir.href = `https://www.transfermarkt.com.br/-/transfers/wettbewerb/${comPagina.find(l => l.id === +salva.value)?.codigoTm}`; };
+    salva.onchange = apontar;
+    if (comPagina.length) apontar();
+    const arquivo = el('input', {
+        type: 'file', accept: '.html,.htm', 'aria-label': 'Escolher a página salva',
+        onchange: async () => {
+            const f = arquivo.files[0];
+            if (!f) return;
+            try { await api(`/api/transferencias/pagina?liga=${salva.value}`, await f.text()); await pedir(+salva.value, false); }
+            catch (e) { mostrarErro(new Error(`${f.name}: ${e.message}.`)); }
+            arquivo.value = '';
+        }
+    });
+
+    app.replaceChildren(
+        cabecalho({ titulo: 'Transferências', sub: 'Escolha a liga. O programa compara as entradas e saídas do Transfermarkt com o time de cada jogador no site.' }),
+        el('div', { className: 'at-filtros' }, el('label', { className: 'at-opcao' }, novo, el('span', {}, 'Baixar de novo',
+            el('small', {}, 'Sem marcar, usa a página da liga guardada há menos de um dia, se houver.')))),
+        el('div', { className: 'at-main' },
+            estado.erro && aviso(`A última busca não funcionou: ${estado.erro}.`),
+            estado.parada && aviso('Você parou a busca.', 'alerta'),
+            el('details', { className: 'at-salvas' },
+                el('summary', {}, 'Consulta bloqueada? Use a página salva do navegador'),
+                el('ol', {},
+                    el('li', {}, 'Liga: ', salva, ' ', abrir),
+                    el('li', {}, 'Na página aberta, aperte Ctrl+S e salve como "Página da Web, somente HTML".'),
+                    el('li', {}, 'Escolha aqui o arquivo salvo: ', arquivo)),
+                el('p', {}, 'Os elencos que faltarem podem ser salvos do mesmo jeito, pela tela de times da liga.')),
+            el('div', { className: 'at-grid' }, comPagina.map(cartao))));
+}
+
+function andamentoTransferencias(estado) {
+    const agora = `t${tela}|${estado.feitos}|${estado.total}|${estado.atual}`;
+    if (agora === andamento) return;
+    andamento = agora;
+    app.replaceChildren(
+        cabecalho({
+            titulo: `Transferências: ${estado.liga.nome}`,
+            sub: estado.total ? [b(estado.feitos), ` de ${qtd(estado.total, 'elenco conferido', 'elencos conferidos')}`, estado.atual ? `. Agora: ${estado.atual}` : ''] : 'Lendo a página da liga...',
+            acoes: [el('button', {
+                type: 'button', className: 'at-btn sec',
+                onclick: e => { e.target.disabled = true; api('/api/transferencias/parar', {}).catch(mostrarErro); }
+            }, 'Parar busca')]
+        }),
+        el('div', { className: 'at-main' },
+            el('div', { className: 'at-progresso', role: 'progressbar', 'aria-label': 'Elencos conferidos', 'aria-valuemin': 0, 'aria-valuemax': estado.total, 'aria-valuenow': estado.feitos },
+                el('div', { style: `width:${estado.total ? estado.feitos / estado.total * 100 : 0}%` }))));
+}
+
+const SITUACOES = {
+    Confirmada: ['Confirmadas', 'ok', 'No elenco novo'],
+    Conferir: ['Para conferir', 'alerta', 'Conferir'],
+    SemClube: ['Sem clube', 'alerta', 'Sem clube'],
+    ClubeSemLigacao: ['Clube sem link', 'erro', 'Clube sem link'],
+    JogadorNaoEncontrado: ['Não achados no site', 'erro', 'Não achado'],
+    Indefinida: ['Indefinidas', 'erro', 'Indefinida'],
+    JaNoClube: ['Já certas', 'ok', 'Já certa']
+};
+const EXPLICA = {
+    Confirmada: 'O elenco do clube novo no Transfermarkt já tem o jogador. Vêm marcadas.',
+    Conferir: 'A página da liga diz que mudou, mas nenhum elenco confirma. Marque só as que você souber que são certas.',
+    SemClube: 'Saíram sem destino conhecido ou pararam de jogar. Nada muda no site, que exige um time.',
+    ClubeSemLigacao: 'O clube novo não está no site ou está sem o link do Transfermarkt. Cadastre o link no time e busque de novo.',
+    JogadorNaoEncontrado: 'Não deu para saber qual cadastro do site é. Nada muda.',
+    Indefinida: 'Não deu para saber em que clube o jogador ficou. Nada muda.',
+    JaNoClube: 'O site já está igual ao Transfermarkt.'
+};
+
+function conferirTransferencias(estado) {
+    const de = s => estado.lista.filter(t => t.situacao === s);
+    const marcados = new Set(de('Confirmada').map(t => t.idTm));
+    const texto = el('p', { 'aria-live': 'polite' });
+    const pronto = el('div');
+    const lista = el('div');
+    const gerar = el('button', {
+        type: 'button', className: 'at-btn',
+        onclick: () => gerarScript('/api/transferencias/script', { jogadores: [...marcados] }, gerar, pronto)
+    }, 'Gerar script');
+    const contar = () => {
+        texto.replaceChildren(b(marcados.size), marcados.size === 1 ? ' jogador vai mudar de time' : ' jogadores vão mudar de time');
+        gerar.disabled = !marcados.size;
+        pronto.replaceChildren();
+    };
+    const time = (t, nome) => t ? el('div', { className: 'at-pessoa at-clube' }, imagem(t.escudoUrl, t.nome, true), el('div', {}, t.nome)) : nome || 'Não informado';
+    const linha = t => {
+        const nome = t.jogador?.nome || t.nomeTm;
+        const tr = el('tr', {},
+            el('td', {}, t.podeEntrar && el('input', {
+                type: 'checkbox', checked: marcados.has(t.idTm), 'aria-label': `Incluir ${nome} no script`,
+                onchange: e => {
+                    e.target.checked ? marcados.add(t.idTm) : marcados.delete(t.idTm);
+                    tr.classList.toggle('fora', !e.target.checked);
+                    contar();
+                }
+            })),
+            el('td', {}, el('div', { className: 'at-pessoa' }, t.jogador && retrato(t.jogador.fotoUrl, nome, 'site'), el('div', {}, nome,
+                t.jogador && t.jogador.nome !== t.nomeTm && el('small', { className: 'neutro' }, `No Transfermarkt: ${t.nomeTm}`),
+                t.porNascimento && el('small', {}, 'Achado pelo nascimento e pelo nome')))),
+            el('td', {}, time(t.de)),
+            el('td', {}, time(t.para, t.destino)),
+            el('td', {}, t.movimentos.map(m => el('div', {}, `${m.de} → ${m.para}`, el('small', { className: 'neutro' }, tipo(m.tipo)))),
+                t.observacao && el('small', {}, t.observacao[0].toUpperCase() + t.observacao.slice(1))),
+            el('td', { className: 'data' }, data(t.contrato) || 'Não informado',
+                t.emprestadoPor && el('small', { className: 'neutro' }, `Emprestado por ${t.emprestadoPor}`)),
+            el('td', {}, el('span', { className: `at-selo ${SITUACOES[t.situacao][1]}` }, SITUACOES[t.situacao][2])));
+        tr.classList.toggle('fora', t.podeEntrar && !marcados.has(t.idTm));
+        return tr;
+    };
+    const colunas = ['Incluir', 'Jogador', 'Time no site', 'Vai para', 'Na página da liga', 'Contrato até', 'Situação'];
+    const desenhar = qual => {
+        abas.forEach(a => a.setAttribute('aria-pressed', a.dataset.filtro === qual));
+        const linhas = de(qual);
+        const todas = sim => { linhas.forEach(t => sim ? marcados.add(t.idTm) : marcados.delete(t.idTm)); contar(); desenhar(qual); };
+        lista.replaceChildren(el('p', {}, EXPLICA[qual]),
+            linhas.some(t => t.podeEntrar) ? el('div', { className: 'at-acoes at-lote' },
+                el('button', { type: 'button', className: 'at-link', onclick: () => todas(true) }, 'Marcar todas'),
+                el('button', { type: 'button', className: 'at-link', onclick: () => todas(false) }, 'Desmarcar todas')) : '',
+            linhas.length ? el('div', { className: 'at-time at-tabela' }, el('table', {},
+                el('thead', {}, el('tr', {}, colunas.map(c => el('th', { scope: 'col' }, c)))),
+                el('tbody', {}, linhas.map(linha)))) : el('p', { className: 'at-vazio' }, 'Nenhum jogador aqui.'));
+    };
+    const abas = Object.entries(SITUACOES).map(([s, [rotulo]]) => el('button', {
+        type: 'button', className: 'at-aba', 'data-filtro': s, onclick: () => desenhar(s)
+    }, `${rotulo} (${num(de(s).length)})`));
+
+    app.replaceChildren(
+        cabecalho({
+            titulo: `Transferências: ${estado.liga.nome}`, voltar: { href: '#/transferencias/ligas', texto: 'Trocar de liga' },
+            sub: [b(estado.lista.length), ' jogadores com movimento na temporada',
+                estado.paginaDe ? `. Página de ${new Date(estado.paginaDe).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '',
+                estado.futuras ? `. ${qtd(estado.futuras, 'movimento marcado', 'movimentos marcados')} para depois de hoje ${estado.futuras === 1 ? 'ficou' : 'ficaram'} de fora` : '', '.']
+        }),
+        el('div', { className: 'at-filtros' }, abas),
+        el('div', { className: 'at-main' },
+            estado.recusado && aviso('O Transfermarkt recusou uma consulta. Espere algumas horas antes de buscar de novo. O que já veio pode ser usado.', 'alerta'),
+            estado.faltaram > 0 && aviso(`${qtd(estado.faltaram, 'elenco não pôde ser conferido', 'elencos não puderam ser conferidos')}: quem chegou a ${estado.faltaram === 1 ? 'esse clube' : 'esses clubes'} não aparece como confirmado.`, 'alerta'),
+            pronto, lista),
+        el('div', { className: 'at-barra' }, texto, gerar));
+    contar();
+    desenhar(de('Confirmada').length ? 'Confirmada' : 'Conferir');
+}
+const tipo = t => t === '?' ? 'Valor não divulgado' : t === '-' || !t ? 'Sem valor' : t[0].toUpperCase() + t.slice(1);
+
 function botaoCopiar(rotulo, texto, classe = 'at-link') {
     const botao = el('button', {
         type: 'button', className: classe,
@@ -402,10 +575,10 @@ function botaoCopiar(rotulo, texto, classe = 'at-link') {
 const contagem = (jogadores, links, fotos) =>
     qtd(jogadores, 'jogador', 'jogadores') + (fotos ? ` (${num(fotos)} com foto nova)` : '') + (links ? ` e ${qtd(links, 'link de time', 'links de time')}` : '');
 
-async function gerarScript(jogadores, fotos, botao, destino) {
+async function gerarScript(url, escolha, botao, destino) {
     botao.disabled = true;
     try {
-        const r = await api('/api/script', { jogadores, fotos });
+        const r = await api(url, escolha);
         const onde = ambiente.local ? 'no banco de desenvolvimento' : 'em produção';
         const executar = r.podeExecutar && el('button', {
             type: 'button', className: 'at-btn',
@@ -486,8 +659,10 @@ function navegar() {
     const vez = ++tela;
     const liga = location.hash.match(/^#\/liga\/(\d+)$/);
     const naBusca = location.hash === '#/busca';
-    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', (a.dataset.nav === 'busca') === naBusca));
-    const abrir = naBusca ? telaBusca(vez) : liga ? telaTimes(vez, +liga[1]) : telaLigas(vez);
+    const nasTransferencias = location.hash.startsWith('#/transferencias');
+    const aba = naBusca ? 'busca' : nasTransferencias ? 'transferencias' : 'liga';
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === aba));
+    const abrir = naBusca ? telaBusca(vez) : nasTransferencias ? telaTransferencias(vez, location.hash.endsWith('/ligas')) : liga ? telaTimes(vez, +liga[1]) : telaLigas(vez);
     abrir.catch(e => { if (vez === tela) mostrarErro(e); });
     scrollTo(0, 0);
 }

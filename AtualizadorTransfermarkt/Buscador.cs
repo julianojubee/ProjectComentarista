@@ -63,9 +63,9 @@ public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas
     }
 
     /// <summary>Elenco da página guardada ou, sem ela, do site. Depois de uma recusa, só das guardadas.</summary>
-    private async Task<(List<JogadorTM>? Plantel, DateTime? Em, string? Falha)> ElencoAsync(int idClube, CancellationToken ct)
+    public async Task<(List<JogadorTM>? Plantel, DateTime? Em, string? Falha)> ElencoAsync(int idClube, CancellationToken ct, bool baixarDeNovo = false)
     {
-        if (usarGuardadas && await paginas.LerAsync(idClube, ct) is { } guardada && LerElenco(guardada.Html) is { Count: > 0 } lido)
+        if (usarGuardadas && !baixarDeNovo && await paginas.LerAsync(idClube, ct) is { } guardada && LerElenco(guardada.Html) is { Count: > 0 } lido)
             return (lido, guardada.Em, null);
         if (Recusado) return (null, null, NaoConsultado);
 
@@ -77,6 +77,13 @@ public class Buscador(HttpClient http, PaginasElenco paginas, bool usarGuardadas
         if (plantel.Count == 0) return (null, null, DescreverPaginaSemElenco(html));
         await paginas.GuardarAsync(idClube, html);
         return (plantel, null, null);
+    }
+
+    public async Task<(string? Html, string? Falha)> BaixarTransferenciasAsync(string codigoLiga, CancellationToken ct)
+    {
+        var html = await _tm.BaixarPaginaTransferenciasAsync(codigoLiga, ct);
+        Recusado = _tm.Recusado;
+        return (html, html == null ? _tm.UltimaFalha ?? "o site não respondeu" : null);
     }
 
     private const string NaoConsultado = "não consultado, porque o Transfermarkt recusou a consulta anterior";
