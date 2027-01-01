@@ -56,6 +56,8 @@
 .an-root .mb-pen-winner { font-size: .9rem; color: #86efac; }
 
 .an-root .mb-meta { padding: 8px 0 0; gap: 2px 18px; color: rgba(255,255,255,.66); font-size: 14px; }
+.an-root .mb-comp-link { color: inherit; text-decoration: none; }
+.an-root .mb-comp-link:hover, .an-root .mb-comp-link:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 .mb-analisado { color: #86efac; font-weight: 600; }
 
 /* ── Abas ── */

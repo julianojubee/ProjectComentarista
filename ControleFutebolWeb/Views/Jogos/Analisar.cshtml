@@ -433,7 +433,7 @@
     <div class="mb-meta">
         @if (!string.IsNullOrWhiteSpace(Model.Jogo.Competicao?.Nome))
         {
-            <span>@Model.Jogo.Competicao.Nome</span>
+            <a class="mb-comp-link" href="@CompeticaoRotaHelper.Url(Url, Model.Jogo.Competicao.Id, temporada: Model.Jogo.Temporada)" title="Ver a competição">@Model.Jogo.Competicao.Nome</a>
         }
         @if (!string.IsNullOrWhiteSpace(localJogo))
         {
