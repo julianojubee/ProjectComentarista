@@ -388,13 +388,15 @@ function telaConferencia(estado) {
 }
 
 // ── 4. Transferências ──────────────────────────────────────────────────────
-async function telaTransferencias(vez, escolher) {
+async function telaTransferencias(vez, resultado) {
+    // A leitura das ligas demora em produção: sem isto, o clique parece não ter efeito.
+    if (!resultado) app.replaceChildren(cabecalho({ titulo: 'Transferências', sub: 'Carregando as ligas...' }));
     const estado = await api('/api/transferencias');
     if (vez !== tela) return;
     if (estado.rodando) {
         andamentoTransferencias(estado);
-        relogio = setTimeout(() => telaTransferencias(vez).catch(mostrarErro), 1000);
-    } else if (estado.lista?.length && !escolher) conferirTransferencias(estado);
+        relogio = setTimeout(() => telaTransferencias(vez, true).catch(mostrarErro), 1000);
+    } else if (estado.lista?.length && resultado) conferirTransferencias(estado);
     else await ligasDeTransferencias(vez, estado);
 }
 
@@ -406,7 +408,8 @@ async function ligasDeTransferencias(vez, estado) {
     const pedir = async (liga, baixar) => {
         try {
             await api('/api/transferencias', { liga, novo: baixar });
-            location.hash === '#/transferencias' ? navegar() : location.hash = '#/transferencias';
+            // Depois de uma busca parada ou com erro, a lista aparece neste mesmo endereço.
+            location.hash === '#/transferencias/resultado' ? navegar() : location.hash = '#/transferencias/resultado';
         } catch (e) { mostrarErro(e); }
     };
     const cartao = l => el('button', { type: 'button', className: 'at-card', onclick: () => pedir(l.id, novo.checked) },
@@ -438,6 +441,7 @@ async function ligasDeTransferencias(vez, estado) {
         el('div', { className: 'at-main' },
             estado.erro && aviso(`A última busca não funcionou: ${estado.erro}.`),
             estado.parada && aviso('Você parou a busca.', 'alerta'),
+            estado.lista?.length > 0 && el('p', {}, el('a', { className: 'at-link', href: '#/transferencias/resultado' }, `Voltar ao último resultado: ${estado.liga.nome}`)),
             el('details', { className: 'at-salvas' },
                 el('summary', {}, 'Consulta bloqueada? Use a página salva do navegador'),
                 el('ol', {},
@@ -544,7 +548,7 @@ function conferirTransferencias(estado) {
 
     app.replaceChildren(
         cabecalho({
-            titulo: `Transferências: ${estado.liga.nome}`, voltar: { href: '#/transferencias/ligas', texto: 'Trocar de liga' },
+            titulo: `Transferências: ${estado.liga.nome}`, acoes: [el('a', { className: 'at-btn sec', href: '#/transferencias' }, 'Escolher outra liga')],
             sub: [b(estado.lista.length), ' jogadores com movimento na temporada',
                 estado.paginaDe ? `. Página de ${new Date(estado.paginaDe).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '',
                 estado.futuras ? `. ${qtd(estado.futuras, 'movimento marcado', 'movimentos marcados')} para depois de hoje ${estado.futuras === 1 ? 'ficou' : 'ficaram'} de fora` : '', '.']
@@ -662,7 +666,7 @@ function navegar() {
     const nasTransferencias = location.hash.startsWith('#/transferencias');
     const aba = naBusca ? 'busca' : nasTransferencias ? 'transferencias' : 'liga';
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === aba));
-    const abrir = naBusca ? telaBusca(vez) : nasTransferencias ? telaTransferencias(vez, location.hash.endsWith('/ligas')) : liga ? telaTimes(vez, +liga[1]) : telaLigas(vez);
+    const abrir = naBusca ? telaBusca(vez) : nasTransferencias ? telaTransferencias(vez, location.hash.endsWith('/resultado')) : liga ? telaTimes(vez, +liga[1]) : telaLigas(vez);
     abrir.catch(e => { if (vez === tela) mostrarErro(e); });
     scrollTo(0, 0);
 }
