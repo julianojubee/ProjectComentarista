@@ -405,7 +405,7 @@ namespace ControleFutebolWeb.Services
                 var achado = EspnEscalacaoService.Casar(escaladosPorLado[ehCasa], nome, atleta?.Camisa)?.Jogador;
                 if (achado != null) return achado;
 
-                achado = EspnEscalacaoService.Casar(elencoPorLado[ehCasa], nome, atleta?.Camisa)?.Jogador;
+                achado = EspnEscalacaoService.Casar(elencoPorLado[ehCasa], nome, atleta?.Camisa, jogo.Data)?.Jogador;
                 if (achado == null) resultado.NaoResolvidos.Add(nome);
                 return achado;
             }

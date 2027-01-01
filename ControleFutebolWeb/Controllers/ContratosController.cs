@@ -70,6 +70,7 @@ namespace ControleFutebolWeb.Controllers
             if (jogosMin.HasValue && !JogosMinimos.Contains(jogosMin.Value)) jogosMin = null;
 
             var query = _context.Jogadores.AsNoTracking()
+                .SemFalecidos()
                 .Where(j => j.ContratoAte != null && !j.Aposentado);
 
             // Combos: só regiões, ligas e times que têm algum contrato conhecido.

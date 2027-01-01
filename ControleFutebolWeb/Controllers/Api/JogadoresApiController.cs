@@ -32,7 +32,7 @@ namespace ControleFutebolWeb.Controllers.Api
                 .AsNoTracking()
                 .Include(j => j.Time)
                 .Include(j => j.Nacionalidade)
-                .AsQueryable();
+                .SemFalecidos();
 
             if (timeId.HasValue)
                 query = query.Where(j => j.TimeId == timeId.Value);

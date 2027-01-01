@@ -68,7 +68,7 @@ namespace ControleFutebolWeb.Services
 
             var cadastros = await _context.Jogadores.AsNoTracking()
                 .Include(j => j.Time)
-                .Where(j => elegiveis.Contains(j.Id))
+                .Where(j => elegiveis.Contains(j.Id) && (!j.Falecido || j.Id == alvoId))
                 .ToDictionaryAsync(j => j.Id, ct);
 
             // Mesmo grupo de função do alvo ("Lateral Direito/Zagueiro" serve para LAT

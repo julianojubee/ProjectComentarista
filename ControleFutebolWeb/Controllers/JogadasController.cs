@@ -612,8 +612,14 @@ namespace ControleFutebolWeb.Controllers
             // Elenco arrastável: todo mundo do time (em seleção o vínculo é SelecaoId,
             // TimeId aponta pro clube — mesmo critério do Match-up).
             bool ehSelecao = time?.EhSelecao == true;
+            // Falecido só continua no elenco do jogo em que foi escalado.
+            var escalados = await _context.Escalacoes
+                .Where(e => e.JogoId == jogo.Id && e.JogadorId != null && (e.UsuarioId == uid || e.UsuarioId == null))
+                .Select(e => e.JogadorId!.Value)
+                .ToListAsync();
             var elenco = await _context.Jogadores
                 .AsNoTracking()
+                .SemFalecidosExceto(escalados)
                 .Where(j => j.TimeId == timeId || (ehSelecao && j.SelecaoId == timeId))
                 .OrderBy(j => j.NumeroCamisa == null).ThenBy(j => j.NumeroCamisa).ThenBy(j => j.Nome)
                 .Select(j => new

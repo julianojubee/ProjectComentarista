@@ -2084,6 +2084,13 @@ namespace ControleFutebolWeb.Services
             // cópia só sai, para não colidir com a do cadastro verdadeiro.
             await context.EstatisticasJogador.Where(x => x.JogadorId == id).ExecuteDeleteAsync(ct);
 
+            // A cópia sai, mas a marcação de falecido que o admin fez nela fica.
+            if (copia.Falecido && !verdadeiro.Falecido)
+            {
+                verdadeiro.Falecido = true;
+                verdadeiro.FalecidoEm = copia.FalecidoEm;
+            }
+
             context.Jogadores.Remove(copia);
             _logger.LogInformation("[ApiFoot] Jogador {Nome} ({Id}) era cópia sem id criada no time errado — fundido em {Alvo}.",
                 copia.Nome, id, alvo);
@@ -3136,6 +3143,12 @@ namespace ControleFutebolWeb.Services
                         jogador.SelecaoId = jogador.TimeId;
                         jogador.TimeId = time.Id;
                         alterado = true;
+                    }
+                    else if (jogador.Falecido)
+                    {
+                        // O clube dele é o último em que jogou, e não há transferência a registrar.
+                        _logger.LogInformation(
+                            "[ApiFoot] Transferência ignorada (jogador falecido): {Jogador} — {Destino}", jogador.Nome, time.Nome);
                     }
                     else if (!permitirTrocaClube)
                     {

@@ -148,7 +148,7 @@ namespace ControleFutebolWeb.Controllers
                 .Include(j => j.Time)
                 .Include(j => j.Nacionalidade)
                 .Include(j => j.Selecao)
-                .AsQueryable();
+                .SemFalecidos();
             if (posicoesSelec.Any())  jogadoresQuery = jogadoresQuery.Where(j => j.Posicao != null && posicoesSelec.Any(p => j.Posicao == p || j.Posicao!.StartsWith(p + "/") || j.Posicao!.EndsWith("/" + p)));
             if (timeIdsSelec.Any())   jogadoresQuery = jogadoresQuery.Where(j => timeIdsSelec.Contains(j.TimeId));
             if (nacIdsSelec.Any())    jogadoresQuery = jogadoresQuery.Where(j => j.NacionalidadeId != null && nacIdsSelec.Contains(j.NacionalidadeId.Value));
@@ -429,6 +429,7 @@ namespace ControleFutebolWeb.Controllers
             {
                 var p = await _perfilJogador.MontarAsync(id, uid, criterios, temporada);
                 if (p == null) return Json(new { error = "Jogador não encontrado." });
+                if (p.J.Falecido) return Json(new { error = JogadorFalecidoHelper.ForaDaComparacao });
                 perfis.Add(p);
             }
 

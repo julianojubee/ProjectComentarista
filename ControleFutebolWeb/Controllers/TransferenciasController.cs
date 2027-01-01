@@ -1,4 +1,5 @@
 ﻿using ControleFutebolWeb.Data;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -117,6 +118,7 @@ namespace ControleFutebolWeb.Controllers
             ViewBag.JogadoresManual = await _context.Jogadores
                 .AsNoTracking()
                 .Include(j => j.Time)
+                .SemFalecidos()
                 .OrderBy(j => j.Nome)
                 .Select(j => new { j.Id, Rotulo = j.Nome + " — " + (j.Time != null ? j.Time.Nome : "sem clube") })
                 .ToListAsync();
@@ -147,6 +149,12 @@ namespace ControleFutebolWeb.Controllers
             if (jogador == null || destino == null)
             {
                 TempData["Erro"] = "Jogador ou clube de destino não encontrado.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (jogador.Falecido)
+            {
+                TempData["Erro"] = $"{jogador.Nome} está marcado como falecido e não entra em transferências.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -296,6 +304,9 @@ namespace ControleFutebolWeb.Controllers
             if (jogador == null)
                 return Json(new { ok = false, mensagem = "Jogador não encontrado." });
 
+            if (jogador.Falecido)
+                return Json(new { ok = false, mensagem = $"{jogador.Nome} está marcado como falecido e não entra em transferências." });
+
             if (idApi <= 0 || string.IsNullOrWhiteSpace(nome))
                 return Json(new { ok = false, mensagem = "Clube de destino inválido." });
 
@@ -396,6 +407,9 @@ namespace ControleFutebolWeb.Controllers
 
             if (jogador == null)
                 return Json(new { ok = false, mensagem = "Jogador não encontrado." });
+
+            if (jogador.Falecido)
+                return Json(new { ok = false, mensagem = $"{jogador.Nome} está marcado como falecido." });
 
             if (jogador.Aposentado)
                 return Json(new { ok = false, mensagem = $"{jogador.Nome} já está marcado como aposentado." });

@@ -73,7 +73,7 @@ namespace ControleFutebolWeb.Services
                 if (string.IsNullOrWhiteSpace(idPlayer) ||
                     !fichas.TryGetValue(idPlayer, out var ficha)) return null;
 
-                var achado = EspnEscalacaoService.Casar(elencos[ficha.EhCasa], ficha.Nome, ficha.Camisa)?.Jogador;
+                var achado = EspnEscalacaoService.Casar(elencos[ficha.EhCasa], ficha.Nome, ficha.Camisa, jogo.Data)?.Jogador;
                 if (achado == null) naoResolvidos.Add(ficha.Nome);
                 return achado;
             }

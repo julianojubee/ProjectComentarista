@@ -233,6 +233,10 @@ namespace ControleFutebolWeb.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Jogador jogador)
         {
+            // Marcar falecimento é só na edição, que é do admin.
+            jogador.Falecido = false;
+            jogador.FalecidoEm = null;
+
             if (ModelState.IsValid)
             {
                 _context.Add(jogador);
@@ -315,6 +319,11 @@ namespace ControleFutebolWeb.Controllers
                 jogador.DataNascimento
             );
 
+            var erroFalecimento = JogadorFalecidoHelper.ValidarData(jogador.Falecido, jogador.FalecidoEm,
+                jogador.DataNascimento, DateOnly.FromDateTime(DateHelper.ParaBrasilia(DateTime.UtcNow)!.Value));
+            if (erroFalecimento != null)
+                ModelState.AddModelError(nameof(Jogador.FalecidoEm), erroFalecimento);
+
             if (ModelState.IsValid)
             {
                 try
@@ -377,6 +386,8 @@ namespace ControleFutebolWeb.Controllers
                     jogadorExistente.Peso = jogador.Peso;
                     jogadorExistente.Observacoes = jogador.Observacoes;
                     jogadorExistente.FotoUrl = jogador.FotoUrl;
+                    jogadorExistente.Falecido = jogador.Falecido;
+                    jogadorExistente.FalecidoEm = jogador.Falecido ? jogador.FalecidoEm : null;
                     jogadorExistente.DtAlt = DateTime.UtcNow;
 
                     await _context.SaveChangesAsync();
@@ -1799,6 +1810,7 @@ namespace ControleFutebolWeb.Controllers
                 .AsNoTracking()
                 .Include(j => j.Time)
                 .Include(j => j.Nacionalidade)
+                .SemFalecidos()
                 .Where(j => j.Id != alvo.Id)
                 .ToListAsync();
 
@@ -1973,7 +1985,7 @@ namespace ControleFutebolWeb.Controllers
             var query = _context.Jogadores
                 .AsNoTracking()
                 .Include(j => j.Time)
-                .AsQueryable();
+                .SemFalecidos();
 
             if (timeId.HasValue)
                 query = query.Where(j => j.TimeId == timeId.Value);
@@ -2024,6 +2036,8 @@ namespace ControleFutebolWeb.Controllers
             var a = await _perfilJogador.MontarAsync(id, uid, criterios, temporada);
             var b = await _perfilJogador.MontarAsync(comId, uid, criterios, temporada);
             if (a == null || b == null) return NotFound();
+            if (a.J.Falecido || b.J.Falecido)
+                return Json(new { error = JogadorFalecidoHelper.ForaDaComparacao });
 
             var ptBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
             string F(double v, string fmt = "0.##") => v.ToString(fmt, ptBr);

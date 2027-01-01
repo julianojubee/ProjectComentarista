@@ -116,7 +116,8 @@ namespace ControleFutebolWeb.Services
             // Quem jogou é fato da partida: vale a escalação compartilhada, não a cópia
             // que um analista mexeu.
             var escalados = (await _context.Escalacoes.AsNoTracking()
-                    .Where(e => ids.Contains(e.JogoId) && e.JogadorId != null && e.UsuarioId == null)
+                    .Where(e => ids.Contains(e.JogoId) && e.JogadorId != null && e.UsuarioId == null
+                             && (!e.Jogador.Falecido || e.JogadorId == jogadorId))
                     .Select(e => new { e.JogoId, JogadorId = e.JogadorId!.Value, e.IsTimeCasa, e.Titular, e.FaseEscalacao })
                     .ToListAsync(ct))
                 .GroupBy(e => (e.JogoId, e.JogadorId))

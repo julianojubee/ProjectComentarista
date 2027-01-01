@@ -137,6 +137,7 @@ namespace ControleFutebolWeb.Controllers
         private async Task<List<JogadoraMarcacao>> ElencoAsync(int timeId, Dictionary<int, bool> escalados)
         {
             var jogadores = await _context.Jogadores.AsNoTracking()
+                .SemFalecidosExceto(escalados.Keys.ToList())
                 .Where(j => j.TimeId == timeId || j.SelecaoId == timeId)
                 .ToListAsync();
 

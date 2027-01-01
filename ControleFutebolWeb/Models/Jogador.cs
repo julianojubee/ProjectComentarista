@@ -27,7 +27,10 @@ namespace ControleFutebolWeb.Models
             get
             {
                 if (!DataNascimento.HasValue) return 0;
-                var hoje = DateTime.Today;
+                // Falecido: a idade para na data do falecimento. Sem essa data não há
+                // idade para mostrar (0 é "não informada"), senão ele faria aniversário.
+                if (Falecido && FalecidoEm == null) return 0;
+                var hoje = Falecido ? FalecidoEm!.Value.ToDateTime(TimeOnly.MinValue) : DateTime.Today;
                 var idade = hoje.Year - DataNascimento.Value.Year;
                 if (DataNascimento.Value.Date > hoje.AddYears(-idade)) idade--;
                 return idade;
@@ -94,6 +97,14 @@ namespace ControleFutebolWeb.Models
         // estado atual, para não ficar parecendo que ele ainda defende aquele clube.
         public bool Aposentado { get; set; } = false;
         public DateTime? AposentadoEm { get; set; }
+
+        // Jogador falecido (marcado pelo admin no cadastro). Ele continua nos jogos que
+        // disputou e a página dele fica no ar, mas deixa de ser oferecido em escalações,
+        // relatórios, rankings e buscas — o filtro é o SemFalecidos(), de
+        // JogadorFalecidoHelper. Nenhuma importação grava nem limpa estes campos.
+        public bool Falecido { get; set; } = false;
+        /// <summary>Data do falecimento, quando informada.</summary>
+        public DateOnly? FalecidoEm { get; set; }
 
         // Quando o cadastro foi sincronizado com o perfil do FotMob (botão da tela de
         // estatísticas avançadas, ou nome trocado ao completar a altura). Preenchido,

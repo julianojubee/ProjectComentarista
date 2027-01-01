@@ -199,6 +199,7 @@
         color: var(--warn); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.28);
         border-radius: 999px; padding: .1rem .55rem;
     }
+    .je-memoria { color: var(--text-dim); font-size: .85rem; }
     .je-badge-lesao {
         display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700;
         color: var(--bad); background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
@@ -475,22 +476,29 @@
                     </span>
                 }
                 @* Lesão em curso: quem preenche é a parte externa, depois que a tela carregou. *@
-                <span class="je-badge-lesao" id="jeLesao" hidden></span>
-                @if (jog.Aposentado)
+                @if (!jog.Falecido) { <span class="je-badge-lesao" id="jeLesao" hidden></span> }
+                @if (jog.Falecido)
+                {
+                    <span class="je-memoria">In memoriam@(jog.FalecidoEm is DateOnly falecidoEm ? $", {falecidoEm:dd/MM/yyyy}" : "")</span>
+                }
+                else if (jog.Aposentado)
                 {
                     <span class="je-tr-badge-aposentado"
                           title="@(jog.AposentadoEm.HasValue ? $"Marcado como aposentado em {jog.AposentadoEm.Value.ToLocalTime():dd/MM/yyyy}" : "Marcado como aposentado")">🏁 Aposentado</span>
                 }
             </div>
             <div class="fj-acoes">
-                <button type="button" class="fj-btn" onclick="abrirComparar()">Comparar</button>
+                @* Falecido: a página é o registro da carreira, sem comparação nem mercado. *@
+                @if (!jog.Falecido) { <button type="button" class="fj-btn" onclick="abrirComparar()">Comparar</button> }
                 <button type="button" class="fj-btn" onclick="jcAbrir()" title="Imagem com os números do jogador, para postar">Gerar card</button>
                 <a href="/AnotacoesJogador?jogadorId=@jog.Id" class="fj-btn">Observações</a>
+                @if (!jog.Falecido || (ehAdmin && soFotMob))
+                {
                 <details class="je-mais" id="jeMais">
                     <summary class="fj-btn">Mais ▾</summary>
                     <div class="je-mais-menu">
-                        <button type="button" onclick="fecharMais(); abrirSemelhantes()">Jogadores semelhantes</button>
-                        @if (ehAdmin)
+                        @if (!jog.Falecido) { <button type="button" onclick="fecharMais(); abrirSemelhantes()">Jogadores semelhantes</button> }
+                        @if (ehAdmin && !jog.Falecido)
                         {
                         <button type="button" onclick="fecharMais(); abrirTransferencias()">Registrar transferência</button>
                         }
@@ -505,14 +513,18 @@
                         }
                     </div>
                 </details>
+                }
             </div>
         </div>
 
         <dl class="fj-dados">
             <div><dt>Posição</dt><dd>@(string.IsNullOrWhiteSpace(jog.Posicao) ? "Não informada" : jog.Posicao.Replace("/", ", "))</dd></div>
-            <div id="fjValor" @(jog.ValorMercado == null ? "hidden" : null)>
-                <dt>Valor de mercado</dt><dd><span class="fj-valor">@(jog.ValorMercado is long valor ? ValorEuros.Formatar(valor) : "")</span></dd>
-            </div>
+            @if (!jog.Falecido)
+            {
+                <div id="fjValor" @(jog.ValorMercado == null ? "hidden" : null)>
+                    <dt>Valor de mercado</dt><dd><span class="fj-valor">@(jog.ValorMercado is long valor ? ValorEuros.Formatar(valor) : "")</span></dd>
+                </div>
+            }
             @if (jog.Altura.HasValue || jog.Peso.HasValue)
             {
                 <div>
@@ -520,7 +532,7 @@
                     <dd>@string.Join(", ", new[] { jog.Altura is int alt ? $"{(alt / 100.0).ToString("0.00", pt)} m" : null, jog.Peso is int peso ? $"{peso} kg" : null }.Where(x => x != null))</dd>
                 </div>
             }
-            @if (jog.ContratoAte is DateOnly contratoAte)
+            @if (!jog.Falecido && jog.ContratoAte is DateOnly contratoAte)
             {
                 var hoje = DateOnly.FromDateTime(DateTime.Today);
                 var classeContrato = contratoAte < hoje ? "vencido" : contratoAte <= hoje.AddMonths(6) ? "perto" : "";

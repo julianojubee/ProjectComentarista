@@ -258,7 +258,7 @@ namespace ControleFutebolWeb.Controllers
         public IActionResult Detalhes(int id)
         {
             var time = _context.Times
-                .Include(t => t.Jogadores)
+                .Include(t => t.Jogadores.Where(j => !j.Falecido))
                 .ThenInclude(j => j.Nacionalidade)
                 .FirstOrDefault(t => t.Id == id);
 

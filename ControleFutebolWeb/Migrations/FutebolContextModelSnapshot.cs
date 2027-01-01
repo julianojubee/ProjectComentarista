@@ -2286,6 +2286,14 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("emprestadoporid");
 
+                    b.Property<bool>("Falecido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("falecido");
+
+                    b.Property<DateOnly?>("FalecidoEm")
+                        .HasColumnType("date")
+                        .HasColumnName("falecidoem");
+
                     b.Property<string>("FotoUrl")
                         .HasColumnType("text")
                         .HasColumnName("fotourl");

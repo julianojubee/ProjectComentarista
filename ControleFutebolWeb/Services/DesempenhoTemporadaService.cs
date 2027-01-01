@@ -138,14 +138,14 @@ namespace ControleFutebolWeb.Services
             // maio, e em janeiro os estaduais do ano novo ainda não começaram.
             var desde = DateTime.UtcNow.Year - 1;
 
-            var jogos = context.EstatisticasJogador
+            var jogos = context.EstatisticasJogador.SemFalecidos()
                 .Where(e => e.Minutos > 0 && e.Jogo.Temporada >= desde
                          && e.Jogador.ContratoAte != null && !e.Jogador.Aposentado)
                 .Select(e => new { e.JogadorId, e.JogoId, e.Jogo.Temporada });
             if (usuarioId != null)
                 jogos = jogos.Union(context.Notas
                     .Where(n => n.UsuarioId == usuarioId && n.Jogo.Temporada >= desde
-                             && n.Jogador.ContratoAte != null && !n.Jogador.Aposentado)
+                             && n.Jogador.ContratoAte != null && !n.Jogador.Aposentado && !n.Jogador.Falecido)
                     .Select(n => new { n.JogadorId, n.JogoId, n.Jogo.Temporada }));
 
             if (jogadorIds != null) jogos = jogos.Where(j => jogadorIds.Contains(j.JogadorId));

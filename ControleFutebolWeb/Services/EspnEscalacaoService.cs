@@ -129,7 +129,7 @@ namespace ControleFutebolWeb.Services
                 var elenco = await ElencoAsync(context, time.Id, ct);
                 foreach (var a in AtletasDaEspn(roster))
                 {
-                    var jogador = Casar(elenco, a.Nome, a.Numero)?.Jogador;
+                    var jogador = Casar(elenco, a.Nome, a.Numero, jogo.Data)?.Jogador;
                     if (jogador == null) continue;
                     listados.Add(jogador.Id);
                     if (a.Atuou) atuaram.Add(jogador.Id);
@@ -244,7 +244,7 @@ namespace ControleFutebolWeb.Services
 
             foreach (var a in TitularesDaEspn(roster))
             {
-                var casado = Casar(elenco, a.Nome, a.Numero);
+                var casado = Casar(elenco, a.Nome, a.Numero, jogo.Data);
                 var item = new ItemEscalacaoEspn
                 {
                     Nome = a.Nome,
@@ -436,7 +436,7 @@ namespace ControleFutebolWeb.Services
                 // oficial já passou pelo casamento por nome acima e não cai aqui: a
                 // camisa sozinha casaria a convocação nova com jogadores de uma edição
                 // anterior que continuam no elenco da seleção.
-                jogador = a.Vinculo == null ? Casar(elenco, a.Nome, a.Numero)?.Jogador : null;
+                jogador = a.Vinculo == null ? Casar(elenco, a.Nome, a.Numero, jogo.Data)?.Jogador : null;
                 if (jogador != null)
                 {
                     // Cadastro que nasceu sem camisa (gol ou lance lido de outra fonte
@@ -644,8 +644,12 @@ namespace ControleFutebolWeb.Services
         /// vindas de importações antigas ("Keo Boets" e "K. Boets", os dois com a
         /// camisa 71), e exigir candidato único fazia o chamador cadastrar um terceiro
         /// registro do mesmo jogador. Desempata em vez de criar.
+        ///
+        /// Jogador falecido continua casando pelo nome, para reimportar os jogos que ele
+        /// disputou. Só pela camisa, não em jogo posterior à data do falecimento: o número
+        /// passou para outro atleta.
         /// </summary>
-        internal static Casado? Casar(List<Jogador> elenco, string nome, int? numero)
+        internal static Casado? Casar(List<Jogador> elenco, string nome, int? numero, DateTime? dataJogo = null)
         {
             // (ver também CasarPorNomeECamisa, logo abaixo, que quem conhece a camisa
             // deve tentar antes)
@@ -655,7 +659,12 @@ namespace ControleFutebolWeb.Services
 
             if (numero != null)
             {
-                var porCamisa = elenco.Where(j => j.NumeroCamisa == numero).ToList();
+                var porCamisa = elenco
+                    .Where(j => j.NumeroCamisa == numero && !JogadorFalecidoHelper.FaleceuAntesDe(j, dataJogo))
+                    .ToList();
+                // Sem as datas não dá para saber de quem era a camisa: fica quem está em atividade.
+                if (porCamisa.Any(j => !j.Falecido) && (dataJogo == null || porCamisa.Any(j => j.Falecido && j.FalecidoEm == null)))
+                    porCamisa.RemoveAll(j => j.Falecido);
                 if (porCamisa.Count == 1) return new Casado(porCamisa[0], "camisa");
                 if (porCamisa.Count > 1) return new Casado(Desempatar(porCamisa, nome, numero), "camisa");
             }

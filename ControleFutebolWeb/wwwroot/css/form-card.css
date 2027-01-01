@@ -50,6 +50,8 @@
 .af-cancel:hover { border-color: #d4a520; color: var(--gold-ink); }
 
 .af-hint { font-size: .8rem; color: var(--text-dim); margin-top: .4rem; }
+.af-opcao { display: inline-flex; align-items: center; gap: .55rem; font-size: .92rem; cursor: pointer; }
+.af-opcao input { width: 17px; height: 17px; margin: 0; accent-color: var(--gold); }
 
 /* Caixa de alerta dentro do card (confirmação de exclusão) */
 .af-alerta {

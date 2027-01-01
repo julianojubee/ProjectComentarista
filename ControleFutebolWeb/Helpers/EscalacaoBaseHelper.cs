@@ -58,6 +58,48 @@ namespace ControleFutebolWeb.Helpers
             string fase,
             int formacaoPreferida)
         {
+            var resultado = await MontarBaseAsync(ctx, jogo, paraTimeCasa, usuarioId, fase, formacaoPreferida);
+            // Escalação nova não herda jogador falecido do último jogo nem da padrão.
+            await RetirarFalecidosAsync(ctx, resultado.Escalacoes);
+            return resultado;
+        }
+
+        /// <summary>
+        /// Jogo que ainda vai acontecer e já tinha escalação montada (a tela grava a base
+        /// ao ser aberta): a vaga do jogador falecido volta a ficar livre. Jogo que já
+        /// começou é registro e não muda.
+        /// </summary>
+        public static async Task<bool> RetirarFalecidosDeJogoFuturoAsync(
+            FutebolContext ctx, Jogo jogo, List<Escalacao> escalacoes)
+        {
+            if (jogo.Data == null || jogo.Data <= DateTime.UtcNow || jogo.PlacarCasa != null) return false;
+            return await RetirarFalecidosAsync(ctx, escalacoes);
+        }
+
+        private static async Task<bool> RetirarFalecidosAsync(FutebolContext ctx, List<Escalacao> escalacoes)
+        {
+            var ids = escalacoes.Where(e => e.JogadorId != null).Select(e => e.JogadorId!.Value).Distinct().ToList();
+            if (ids.Count == 0) return false;
+
+            var falecidos = await ctx.Jogadores
+                .Where(j => j.Falecido && ids.Contains(j.Id))
+                .Select(j => j.Id)
+                .ToListAsync();
+            if (falecidos.Count == 0) return false;
+
+            // Id 0 = linha que ainda não foi para o banco: só sai da lista.
+            ctx.Escalacoes.RemoveRange(JogadorFalecidoHelper.RetirarDaEscalacao(escalacoes, falecidos).Where(e => e.Id != 0));
+            return true;
+        }
+
+        private static async Task<Resultado> MontarBaseAsync(
+            FutebolContext ctx,
+            Jogo jogo,
+            bool paraTimeCasa,
+            string? usuarioId,
+            string fase,
+            int formacaoPreferida)
+        {
             var timeId = paraTimeCasa ? jogo.TimeCasaId : jogo.TimeVisitanteId;
 
             // 1) Última escalação real do time em jogos anteriores.

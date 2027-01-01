@@ -197,6 +197,7 @@ namespace ControleFutebolWeb.Controllers
             var padrao = RegexSemAcento(termo);
 
             var candidatos = await _context.Jogadores.AsNoTracking()
+                .SemFalecidos()
                 .Where(j => !j.Aposentado && Regex.IsMatch(j.Nome, padrao, RegexOptions.IgnoreCase))
                 .OrderBy(j => j.Nome.Length)
                 .Take(200)
@@ -367,6 +368,7 @@ namespace ControleFutebolWeb.Controllers
             if (t == null) return NotFound();
 
             var jogadores = await _context.Jogadores.AsNoTracking()
+                .SemFalecidos()
                 .Where(j => !j.Aposentado && (t.EhSelecao ? j.SelecaoId == time : j.TimeId == time))
                 .OrderBy(j => j.Nome)
                 .ToListAsync();

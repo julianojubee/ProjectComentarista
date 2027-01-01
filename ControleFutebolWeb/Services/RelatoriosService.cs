@@ -404,12 +404,12 @@ namespace ControleFutebolWeb.Services
                     else empates++;
                 }
 
-                var artilheiro = gols.Where(g => !g.Contra && g.Jogador != null)
+                var artilheiro = gols.SemFalecidos().Where(g => !g.Contra && g.Jogador != null)
                     .GroupBy(g => g.Jogador!)
                     .OrderByDescending(g => g.Count())
                     .FirstOrDefault();
 
-                var melhorAssistente = assistencias.Where(a => a.Jogador != null)
+                var melhorAssistente = assistencias.SemFalecidos().Where(a => a.Jogador != null)
                     .GroupBy(a => a.Jogador!)
                     .OrderByDescending(g => g.Count())
                     .FirstOrDefault();
@@ -674,6 +674,7 @@ namespace ControleFutebolWeb.Services
             // todos os jogadores que aparecem em qualquer fonte
             var todosJogadores = notas.Where(n => n.Jogador != null).Select(n => n.Jogador!)
                 .Concat(estatisticas.Where(e => e.Jogador != null).Select(e => e.Jogador!))
+                .SemFalecidos()
                 .GroupBy(j => j.Id)
                 .Select(g => g.First())
                 .ToList();
@@ -815,18 +816,19 @@ namespace ControleFutebolWeb.Services
                 .Select(g => new { JogadorId = g.Key, Coroas = g.Count(), Nota = g.Average(c => c.Nota) })
                 .OrderByDescending(x => x.Coroas)
                 .ThenByDescending(x => x.Nota)
-                .Take(top)
                 .ToList();
 
             var jogadores = await _context.Jogadores
                 .AsNoTrackingWithIdentityResolution()
                 .Include(j => j.Time)
                 .Include(j => j.Selecao)
+                .SemFalecidos()
                 .Where(j => porJogador.Select(x => x.JogadorId).Contains(j.Id))
                 .ToDictionaryAsync(j => j.Id);
 
             return porJogador
                 .Where(x => jogadores.ContainsKey(x.JogadorId))
+                .Take(top)
                 .Select(x => new JogadorEstatistica
                 {
                     Jogador = jogadores[x.JogadorId],
@@ -837,7 +839,7 @@ namespace ControleFutebolWeb.Services
         }
 
         private static List<JogadorEstatistica> RankGols(List<Gol> gols, bool contra, int top) =>
-            gols
+            gols.SemFalecidos()
                 .Where(g => g.Contra == contra && g.Jogador != null)
                 .GroupBy(g => g.Jogador!)
                 .Select(g => new JogadorEstatistica
@@ -851,7 +853,7 @@ namespace ControleFutebolWeb.Services
                 .ToList();
 
         private static List<JogadorEstatistica> RankPartidas(List<Escalacao> escalacoes, int top) =>
-            escalacoes
+            escalacoes.SemFalecidos()
                 .Where(e => e.Jogador != null)
                 .GroupBy(e => e.Jogador!)
                 .Select(g => new JogadorEstatistica
@@ -865,7 +867,7 @@ namespace ControleFutebolWeb.Services
                 .ToList();
 
         private static List<JogadorEstatistica> RankAssistencias(List<Assistencia> assistencias, int top) =>
-            assistencias
+            assistencias.SemFalecidos()
                 .Where(a => a.Jogador != null)
                 .GroupBy(a => a.Jogador!)
                 .Select(g => new JogadorEstatistica
@@ -879,7 +881,7 @@ namespace ControleFutebolWeb.Services
                 .ToList();
 
         private static List<JogadorEstatistica> RankCartoes(List<Cartao> cartoes, string tipo, int top) =>
-            cartoes
+            cartoes.SemFalecidos()
                 .Where(c => c.Tipo == tipo && c.Jogador != null)
                 .GroupBy(c => c.Jogador!)
                 .Select(g => new JogadorEstatistica
@@ -1094,6 +1096,13 @@ namespace ControleFutebolWeb.Services
             List<Jogo> jogos, int minJogosEstat, BaseEstatistica baseEstatistica,
             IReadOnlyDictionary<(int JogadorId, int JogoId), AtuacaoNoJogo> lados)
         {
+            // Só os rankings: os totais do campeonato, calculados fora daqui, contam todos.
+            gols = gols.SemFalecidos().ToList();
+            assistencias = assistencias.SemFalecidos().ToList();
+            cartoes = cartoes.SemFalecidos().ToList();
+            estatisticasJogadores = estatisticasJogadores.SemFalecidos().ToList();
+            estatisticasParaRankings = estatisticasParaRankings.SemFalecidos().ToList();
+
             vm.RankImpedimentos       = RankEstatJogador(estatisticasParaRankings, e => e.Offsides, minPartidas: minJogosEstat, baseCalculo: baseEstatistica);
             vm.RankFinalizacoesNoGol  = RankEstatJogador(estatisticasParaRankings, e => e.FinalizacoesNoGol, minPartidas: minJogosEstat, baseCalculo: baseEstatistica);
             vm.RankPassesChave        = RankEstatJogador(estatisticasParaRankings, e => e.PassesChave, minPartidas: minJogosEstat, baseCalculo: baseEstatistica);

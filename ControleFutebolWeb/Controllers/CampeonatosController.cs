@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ControleFutebolWeb.Data;
 using ControleFutebolWeb.Filters;
+using ControleFutebolWeb.Helpers;
 using ControleFutebolWeb.Helpers.Campeonatos;
 using ControleFutebolWeb.Models;
 using ControleFutebolWeb.Models.Campeonatos;
@@ -244,6 +245,7 @@ namespace ControleFutebolWeb.Controllers
             if (timeRealId != null)
             {
                 return await _context.Jogadores
+                    .SemFalecidos()
                     .Where(j => j.TimeId == timeRealId && !j.Aposentado)
                     .OrderBy(j => j.Nome)
                     .Select(j => new OpcaoAtleta("r:" + j.Id, j.Nome))

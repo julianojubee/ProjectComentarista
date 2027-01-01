@@ -135,6 +135,7 @@ namespace ControleFutebolWeb.Controllers
             var termo = $"%{q.Trim()}%";
 
             var jogadores = await _context.Jogadores
+                .SemFalecidos()
                 .Where(j => EF.Functions.ILike(j.Nome, termo))
                 .OrderBy(j => j.Aposentado).ThenBy(j => j.Nome)
                 .Take(20)
@@ -155,7 +156,7 @@ namespace ControleFutebolWeb.Controllers
             if (jogadorId != null)
             {
                 if (time.Elenco.Any(e => e.JogadorId == jogadorId)) return RedirectToAction(nameof(Elenco), new { id });
-                var j = await _context.Jogadores.AsNoTracking().FirstOrDefaultAsync(x => x.Id == jogadorId);
+                var j = await _context.Jogadores.AsNoTracking().SemFalecidos().FirstOrDefaultAsync(x => x.Id == jogadorId);
                 if (j == null) return NotFound();
                 item.JogadorId = j.Id;
                 item.NomeSnapshot = j.Nome;

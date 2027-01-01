@@ -664,6 +664,8 @@ namespace ControleFutebolWeb.Controllers
                         .Include(e => e.Setas)
                         .Where(e => e.JogoId == id && e.UsuarioId == usuarioId && e.FaseEscalacao == faseInter.Chave)
                         .ToListAsync();
+                    if (await EscalacaoBaseHelper.RetirarFalecidosDeJogoFuturoAsync(_context, jogo, escFase))
+                        await _context.SaveChangesAsync();
 
                     var ordemPos = new Dictionary<string, int>
                         { { "GL", 1 }, { "LD", 2 }, { "LE", 3 }, { "ZG", 4 }, { "MC", 5 }, { "AT", 6 } };
@@ -680,6 +682,7 @@ namespace ControleFutebolWeb.Controllers
                     vm.JogadoresVisitante = await _context.Jogadores
                         .Include(j => j.Nacionalidade).Include(j => j.Time)
                         .Where(j => j.TimeId == jogo.TimeVisitanteId || j.SelecaoId == jogo.TimeVisitanteId).ToListAsync();
+                    await TirarFalecidosDasListasAsync(vm, id, usuarioId);
 
                     vm.FormacoesCasa = new SelectList(_context.Formacoes, "Id", "Nome", jogo.FormacaoCasaId);
                     vm.FormacoesVisitante = new SelectList(_context.Formacoes, "Id", "Nome", jogo.FormacaoVisitanteId);
@@ -774,6 +777,8 @@ namespace ControleFutebolWeb.Controllers
                         .ToListAsync();
                 }
             }
+
+            await EscalacaoBaseHelper.RetirarFalecidosDeJogoFuturoAsync(_context, jogo, escalacoes);
 
             var escalacoesCasa = escalacoes.Where(e => e.IsTimeCasa).ToList();
             var escalacoesVisitante = escalacoes.Where(e => !e.IsTimeCasa).ToList();
@@ -997,6 +1002,9 @@ namespace ControleFutebolWeb.Controllers
 
                 vm.JogadoresCasa = jogadoresCasa;
                 vm.JogadoresVisitante = jogadoresVisitante;
+                // Depois da busca do elenco, e não na consulta: um elenco que só tivesse
+                // falecidos pareceria vazio e dispararia a importação.
+                await TirarFalecidosDasListasAsync(vm, id, usuarioId);
             }
 
             vm.FormacaoCasaSelecionada = idFormacaoCasa;
@@ -2174,7 +2182,13 @@ namespace ControleFutebolWeb.Controllers
                 .Where(j => j.TimeId == time.Id || j.SelecaoId == time.Id)
                 .ToListAsync();
 
-            var existente = doTime.FirstOrDefault(j => NomeJogadorHelper.Corresponde(j.Nome, nome));
+            // Entre homônimos, quem está em atividade vem antes do falecido.
+            var existente = doTime.OrderBy(j => j.Falecido)
+                .FirstOrDefault(j => NomeJogadorHelper.Corresponde(j.Nome, nome));
+
+            // Cadastrar de novo criaria o mesmo jogador como se estivesse em atividade.
+            if (existente?.Falecido == true)
+                return BadRequest(new { erro = $"{existente.Nome} está marcado como falecido no cadastro e não entra em escalações." });
 
             if (existente != null)
                 return Ok(new
@@ -2213,6 +2227,22 @@ namespace ControleFutebolWeb.Controllers
             });
         }
 
+        // Listas laterais da análise: falecido só continua nelas no jogo em que foi
+        // escalado, senão a escalação daquele jogo ficaria sem o dono da vaga.
+        private async Task TirarFalecidosDasListasAsync(AnalisarViewModel vm, int jogoId, string? usuarioId)
+        {
+            if (!vm.JogadoresCasa.Concat(vm.JogadoresVisitante).Any(j => j.Falecido)) return;
+
+            var noJogo = await _context.Escalacoes
+                .Where(e => e.JogoId == jogoId && e.JogadorId != null
+                         && (e.UsuarioId == usuarioId || e.UsuarioId == null))
+                .Select(e => e.JogadorId!.Value)
+                .ToListAsync();
+
+            vm.JogadoresCasa = vm.JogadoresCasa.SemFalecidosExceto(noJogo).ToList();
+            vm.JogadoresVisitante = vm.JogadoresVisitante.SemFalecidosExceto(noJogo).ToList();
+        }
+
         // POST: Jogos/AlterarNumeroJogador — troca o número da camisa de um jogador do
         // elenco direto da lista lateral da análise (jogos em que a API não trouxe os
         // números, base, feminino). O número é único no elenco: se outro jogador do
@@ -2243,7 +2273,7 @@ namespace ControleFutebolWeb.Controllers
             var liberados = new List<int>();
             if (req.Numero.HasValue)
             {
-                foreach (var outro in doTime.Where(j => j.Id != jogador.Id && j.NumeroCamisa == req.Numero))
+                foreach (var outro in doTime.Where(j => j.Id != jogador.Id && !j.Falecido && j.NumeroCamisa == req.Numero))
                 {
                     outro.NumeroCamisa = null;
                     liberados.Add(outro.Id);

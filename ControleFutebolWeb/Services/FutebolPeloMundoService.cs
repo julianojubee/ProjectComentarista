@@ -98,7 +98,7 @@ namespace ControleFutebolWeb.Services
                 .Select(c => new { c.Id, c.Nome, c.Regiao, c.EhSelecaoNacional })
                 .ToListAsync(ct);
             var nacionalidades = await _context.Nacionalidades.AsNoTracking()
-                .Select(n => new { n.Id, n.Nome, Jogadores = n.Jogadores.Count(j => !j.Aposentado) })
+                .Select(n => new { n.Id, n.Nome, Jogadores = n.Jogadores.Count(j => !j.Aposentado && !j.Falecido) })
                 .Where(n => n.Jogadores > 0)
                 .ToListAsync(ct);
 
@@ -212,6 +212,7 @@ namespace ControleFutebolWeb.Services
             // rankings não faria sentido. Mesmo recorte do DesempenhoTemporadaService: a temporada passada ainda vale.
             var desde = DateTime.UtcNow.Year - 1;
             var temporadas = await _context.EstatisticasJogador.AsNoTracking()
+                .SemFalecidos()
                 .Where(e => e.Minutos > 0 && e.Rating != null && e.Jogo.Temporada >= desde
                          && !e.Jogador.Aposentado && e.Jogador.NacionalidadeId != null
                          && nacionalidadeIds.Contains(e.Jogador.NacionalidadeId.Value))

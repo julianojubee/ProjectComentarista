@@ -104,6 +104,7 @@ namespace ControleFutebolWeb.Controllers
             var idsCandidatos = candidatos.Select(c => c.Id).ToList();
 
             var jogadoresPorTimeTodos = await _context.Jogadores
+                .SemFalecidos()
                 .Where(j => idsCandidatos.Contains(j.TimeId))
                 .GroupBy(j => j.TimeId)
                 .Select(g => new { TimeId = g.Key, Qtd = g.Count() })
@@ -375,9 +376,17 @@ namespace ControleFutebolWeb.Controllers
                         JogadorId = null
                     }).ToListAsync());
 
+            // O campinho mostra o time de hoje: a vaga do jogador falecido fica livre.
+            foreach (var slot in escalacao.Where(s => s.Jogador?.Falecido == true))
+            {
+                slot.JogadorId = null;
+                slot.Jogador = null;
+            }
+
             var elenco = await _context.Jogadores
                 .Include(j => j.Nacionalidade)
                 .Include(j => j.Time)
+                .SemFalecidos()
                 .Where(j => j.TimeId == id || j.SelecaoId == id)
                 .ToListAsync();
 
@@ -1928,6 +1937,14 @@ namespace ControleFutebolWeb.Controllers
                     m.Motivo = "jogador criado a partir da API, já neste clube";
                     return (false, clubeCriado, true);
                 }
+            }
+
+            // Falecido fica no último clube dele: a fonte pode trazer a baixa como "saída".
+            if (jogador.Falecido)
+            {
+                m.Situacao = "ok";
+                m.Motivo = "jogador marcado como falecido: o cadastro não muda";
+                return (false, clubeCriado, jogadorCriado);
             }
 
             // Chegada → destino é este clube; saída → destino é o clube da outra ponta.

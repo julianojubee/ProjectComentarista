@@ -220,7 +220,7 @@ namespace ControleFutebolWeb.Controllers
             }
 
             // Pool: jogadores que atuaram na Copa (escalações de jogos da competição).
-            var poolIds = (from e in _context.Escalacoes
+            var poolIds = (from e in _context.Escalacoes.SemFalecidos()
                            join j in _context.Jogos on e.JogoId equals j.Id
                            where e.JogadorId != null && j.CompeticaoId == competicaoId
                                  && (temporada == null || j.Temporada == temporada)

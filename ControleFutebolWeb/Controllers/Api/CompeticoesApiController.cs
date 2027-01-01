@@ -121,7 +121,7 @@ namespace ControleFutebolWeb.Controllers.Api
                 tabela[i].Posicao = i + 1;
 
             // Artilheiros (top 5), como na página da tabela
-            var topScorers = await _context.Gols
+            var topScorers = await _context.Gols.SemFalecidos()
                 .Where(g => !g.Contra && g.Jogo.CompeticaoId == id
                          && (temporadaSel == null || g.Jogo.Temporada == temporadaSel))
                 .GroupBy(g => g.JogadorId)

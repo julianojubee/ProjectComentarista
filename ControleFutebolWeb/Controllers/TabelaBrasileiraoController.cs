@@ -151,7 +151,7 @@ namespace ControleFutebolWeb.Controllers
             ViewBag.UltimaRodadaJogos = ultimaRodadaJogos;
 
             // ── Artilheiros (top 5 goleadores da competição/temporada) ────────
-            var topScorers = _context.Gols
+            var topScorers = _context.Gols.SemFalecidos()
                 .Where(g => !g.Contra && g.Jogo.CompeticaoId == 1 && (temporadaSel == null || g.Jogo.Temporada == temporadaSel))
                 .GroupBy(g => g.JogadorId)
                 .Select(gr => new { JogadorId = gr.Key, Gols = gr.Count() })

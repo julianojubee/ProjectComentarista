@@ -837,7 +837,7 @@ namespace ControleFutebolWeb.Services
                                     vinculo != null && e.LinkTransfermarket == vinculo)
                              ?? (vinculo != null
                                     ? EspnEscalacaoService.CasarPorNomeComVinculo(elenco, nome, camisa, vinculo)
-                                    : EspnEscalacaoService.Casar(elenco, nome, camisa)?.Jogador);
+                                    : EspnEscalacaoService.Casar(elenco, nome, camisa, DateTime.UtcNow)?.Jogador);
 
                 if (existente != null)
                 {

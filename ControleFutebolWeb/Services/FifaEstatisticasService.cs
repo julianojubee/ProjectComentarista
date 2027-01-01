@@ -124,7 +124,7 @@ namespace ControleFutebolWeb.Services
                 // depois pelo casamento de nome e camisa que a escalação e os lances usam.
                 var elenco = elencos[ficha.EhCasa];
                 var jogadora = elenco.FirstOrDefault(j => j.LinkTransfermarket == $"fifa:{entrada.Name}")
-                            ?? EspnEscalacaoService.Casar(elenco, ficha.Nome, ficha.Camisa)?.Jogador;
+                            ?? EspnEscalacaoService.Casar(elenco, ficha.Nome, ficha.Camisa, jogo.Data)?.Jogador;
 
                 if (jogadora == null) { naoCasaram.Add(ficha.Nome); continue; }
                 if (marcadasPorVideo.Contains(jogadora.Id)) { preservadas++; continue; }

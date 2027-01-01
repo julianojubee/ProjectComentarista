@@ -588,6 +588,7 @@ namespace ControleFutebolWeb.Controllers
             var jogadorIds = notaPorChave.Keys.Select(k => k.Item1).Distinct().ToList();
             var jogadores = await _context.Jogadores.AsNoTracking()
                 .Include(j => j.Time).Include(j => j.Selecao)
+                .SemFalecidos()
                 .Where(j => jogadorIds.Contains(j.Id))
                 .ToDictionaryAsync(j => j.Id);
 
@@ -922,7 +923,7 @@ namespace ControleFutebolWeb.Controllers
                 .FirstOrDefault(h => h.CompeticaoId == id && h.UsuarioId == uidCapa);
 
             // ── Artilheiros (top 5 goleadores da competição/temporada) ────────
-            var topScorers = _context.Gols
+            var topScorers = _context.Gols.SemFalecidos()
                 .Where(g => !g.Contra && g.Jogo.CompeticaoId == id && (temporadaSel == null || g.Jogo.Temporada == temporadaSel))
                 .GroupBy(g => g.JogadorId)
                 .Select(gr => new { JogadorId = gr.Key, Gols = gr.Count() })

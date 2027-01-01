@@ -174,7 +174,7 @@ namespace ControleFutebolWeb.Controllers
             var lista = await _context.JogosIndisponiveis
                 .AsNoTracking()
                 .Include(i => i.Jogador)
-                .Where(i => i.JogoId == id)
+                .Where(i => i.JogoId == id && (i.Jogador == null || !i.Jogador.Falecido))
                 .ToListAsync();
 
             object Lado(int timeId, Time? time) => new

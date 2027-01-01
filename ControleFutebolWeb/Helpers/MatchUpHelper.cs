@@ -39,6 +39,7 @@ namespace ControleFutebolWeb.Helpers
             // Fase INICIAL (ou sem fase informada); só usa FINAL se o time não tiver INICIAL neste jogo.
             var temInicial = escalacoesDoJogo.Any(e => e.FaseEscalacao == "INICIAL" || e.FaseEscalacao == null);
             var escolhidas = escalacoesDoJogo
+                .SemFalecidos()
                 .Where(e => temInicial ? (e.FaseEscalacao == "INICIAL" || e.FaseEscalacao == null) : e.FaseEscalacao == "FINAL")
                 // A mesma escalação pode existir duplicada: a linha "global" (UsuarioId
                 // null, importada da API) e a do usuário (ajustada por ele). Fica UMA
@@ -78,6 +79,7 @@ namespace ControleFutebolWeb.Helpers
             bool ehSelecao = timeInfo.EhSelecao;
             var elenco = await context.Jogadores
                 .AsNoTracking()
+                .SemFalecidos()
                 .Where(j => (j.TimeId == timeId || (ehSelecao && j.SelecaoId == timeId))
                          && !titularesIds.Contains(j.Id))
                 .OrderBy(j => j.NumeroCamisa == null).ThenBy(j => j.NumeroCamisa).ThenBy(j => j.Nome)

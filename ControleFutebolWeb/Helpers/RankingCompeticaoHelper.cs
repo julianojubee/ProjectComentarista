@@ -15,7 +15,7 @@ namespace ControleFutebolWeb.Helpers
             FutebolContext ctx, int competicaoId, int? temporada, int top = 5) =>
             RankearAsync(
                 ctx,
-                ctx.Gols.Where(g => !g.Contra
+                ctx.Gols.SemFalecidos().Where(g => !g.Contra
                                  && g.Jogo.CompeticaoId == competicaoId
                                  && (temporada == null || g.Jogo.Temporada == temporada))
                         .Select(g => g.JogadorId),
@@ -25,7 +25,7 @@ namespace ControleFutebolWeb.Helpers
             FutebolContext ctx, int competicaoId, int? temporada, int top = 5) =>
             RankearAsync(
                 ctx,
-                ctx.Assistencias.Where(a => a.Jogo.CompeticaoId == competicaoId
+                ctx.Assistencias.SemFalecidos().Where(a => a.Jogo.CompeticaoId == competicaoId
                                          && (temporada == null || a.Jogo.Temporada == temporada))
                                 .Select(a => a.JogadorId),
                 top);

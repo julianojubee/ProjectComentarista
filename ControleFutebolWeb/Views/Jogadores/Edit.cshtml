@@ -51,6 +51,20 @@
                      style="@(string.IsNullOrWhiteSpace(Model.FotoUrl) ? "display:none;" : "")" />
             </div>
 
+            <div class="af-field">
+                <label class="af-opcao" for="Falecido">
+                    <input asp-for="Falecido" type="checkbox" />
+                    Jogador falecido
+                </label>
+                <div class="af-hint">Ele deixa de aparecer em escalações novas, relatórios, rankings e buscas. Os jogos que disputou e a página dele continuam no site.</div>
+            </div>
+            <div class="af-field" id="campoFalecidoEm" style="@(Model.Falecido ? "" : "display:none;")">
+                <label class="af-label" for="FalecidoEm">Data do falecimento <small>(opcional)</small></label>
+                <input asp-for="FalecidoEm" class="af-input" type="date"
+                       value="@(Model.FalecidoEm?.ToString("yyyy-MM-dd") ?? "")" />
+                <span asp-validation-for="FalecidoEm" class="af-validation"></span>
+            </div>
+
             <div class="af-actions">
                 <button type="submit" class="af-save">Salvar alterações</button>
                 <a href="@voltar" class="af-cancel">Cancelar</a>
@@ -73,6 +87,13 @@
                 else { preview.removeAttribute('src'); preview.style.display = 'none'; }
             });
             preview.addEventListener('error', function () { preview.style.display = 'none'; });
+        })();
+
+        (function () {
+            var marca = document.getElementById('Falecido');
+            var campo = document.getElementById('campoFalecidoEm');
+            if (!marca || !campo) return;
+            marca.addEventListener('change', function () { campo.style.display = marca.checked ? '' : 'none'; });
         })();
     </script>
 }

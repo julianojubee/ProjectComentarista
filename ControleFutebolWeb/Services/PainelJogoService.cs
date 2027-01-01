@@ -808,7 +808,7 @@ namespace ControleFutebolWeb.Services
                 return autor.TimeId == timeId || autor.SelecaoId == timeId;
             }
 
-            var artilheiros = golsDoTime
+            var artilheiros = golsDoTime.SemFalecidos()
                 .Where(g => EhDoTime(g.JogoId, g.Jogador))
                 .GroupBy(g => new { g.JogadorId, g.Jogador!.Nome, g.Jogador.FotoUrl })
                 .Select(grp => new { grp.Key.JogadorId, grp.Key.Nome, grp.Key.FotoUrl, Gols = grp.Count() })
@@ -816,7 +816,7 @@ namespace ControleFutebolWeb.Services
                 .Take(5)
                 .ToList();
 
-            var assistsLista = assistsDoTime
+            var assistsLista = assistsDoTime.SemFalecidos()
                 .Where(a => EhDoTime(a.JogoId, a.Jogador))
                 .GroupBy(a => new { a.JogadorId, a.Jogador!.Nome, a.Jogador.FotoUrl })
                 .Select(grp => new { grp.Key.JogadorId, grp.Key.Nome, grp.Key.FotoUrl, Assists = grp.Count() })
