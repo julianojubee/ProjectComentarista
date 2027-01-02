@@ -59,6 +59,17 @@ async function abrirPython(urls) {
     py = novo;
 }
 
+// O nome do erro vai junto: é por ele que a página reconhece o save regravado no meio da leitura.
+const textoDe = e => {
+    const texto = String((e && e.message) || e);
+    return e && e.name === 'NotReadableError' ? 'NotReadableError: ' + texto : texto;
+};
+// Quando a leitura do arquivo falha dentro do Python, a chamada nunca responde e o erro só aparece aqui.
+addEventListener('unhandledrejection', e => {
+    e.preventDefault();
+    postMessage({ erro: textoDe(e.reason), travou: true });
+});
+
 onmessage = async ({ data }) => {
     try {
         if (!py) await abrirPython(data.urls);
@@ -80,6 +91,6 @@ except SystemExit as e:
         postMessage({ html: py.FS.readFile('/app/tableau.html', { encoding: 'utf8' }) });
     } catch (e) {
         memoria();
-        postMessage({ erro: String((e && e.message) || e) });
+        postMessage({ erro: textoDe(e) });
     }
 };

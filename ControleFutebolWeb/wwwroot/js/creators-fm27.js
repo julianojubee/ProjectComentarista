@@ -119,6 +119,7 @@
         $('fm-abrir').hidden = $('fm-guardar').hidden = true;
     }
     function textoDoErro(erro) {
+        if (/NotReadableError/.test(erro)) return 'O save mudou ou foi movido durante a leitura: isso acontece quando o FM27 salva no meio. Espere o jogo terminar de salvar e leia de novo.';
         if (/NotAFmSaveError/.test(erro)) return 'Este arquivo não é um save do Football Manager. Escolha o arquivo .fm da sua carreira.';
         if (/MemoryError|out of memory/i.test(erro)) return 'Faltou memória para ler este save. Feche as outras abas e programas e tente de novo.';
         const resumo = erro.trim().split('\n').slice(-2).join(' ');
@@ -152,7 +153,11 @@
             $('fm-abrir').hidden = $('fm-guardar').hidden = false;
             $('fm-abrir').focus();
         }
-        if (data.erro) falhar(textoDoErro(data.erro));
+        if (data.erro) {
+            // O Python não se recupera desta falha: a próxima leitura começa com um worker novo.
+            if (motor && (data.travou || /NotReadableError/.test(data.erro))) { motor.terminate(); motor = null; }
+            falhar(textoDoErro(data.erro));
+        }
     }
     async function lerSave(arquivo, acesso) {
         if (!arquivo) return;

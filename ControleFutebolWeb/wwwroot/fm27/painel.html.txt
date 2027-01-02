@@ -848,7 +848,10 @@ const NOMV = {collectif: 'Coletivo', rapport: 'Relatório mensal', equipe: 'Elen
 window.__fiche = ouvrir;
 NV.pzw = (svg, u, extra) => { const p = trouve(u); if (!p) return false; const g = p[10], o = ref(grp, g); if (o.n < MINREF) return false; pizza(svg, RAD[g].map(k => cen(p, k, o) ?? 0), RAD[g].map(k => S[k].l), extra ? [u, extra] : u); return true };
 { let gr_ = null, me = null; NV.sim = (a, b) => { if (!a || !b || a[10] !== b[10]) return null; const g = a[10], o = ref(grp, g); if (o.n < MINREF) return null; if (gr_ !== o || !me || me.u !== a[0]) { gr_ = o; me = RAD[g].map(s => cen(a, s, o)); me.u = a[0] } return proche(me, b, o, RAD[g]) } }
-NV.pz = (svg, p) => { const g = p[10], o = ref(grp, g); if (o.n < MINREF) return false; pizza(svg, RAD[g].map(k => cen(p, k, o) ?? 0), RAD[g].map(k => S[k].l)); return true };
+// a legenda do gráfico diz o grupo e o período usados na conta; com poucos jogadores no grupo, volta ao texto original
+NV.pz = (svg, p) => { const g = p[10], o = ref(grp, g), pouco = o.n < MINREF, leg = svg.nextElementSibling;
+  if (leg && leg.matches('p.mut')) { leg.dataset.base ??= leg.textContent; leg.textContent = pouco ? leg.dataset.base : `Percentis ${PER()}, em relação a ${o.n} jogadores da mesma posição (${gnom(grp).toLowerCase()}).` }
+  if (pouco) return false; pizza(svg, RAD[g].map(k => cen(p, k, o) ?? 0), RAD[g].map(k => S[k].l)); return true };
 // partout dans le tableau : un nom de joueur se clique pour ouvrir sa fiche (en cas d'homonymes : ton joueur d'abord, puis le plus utilisé)
 { const PAR = new Map(); for (const p of P) { const o = PAR.get(p[1]), a_ = p[15] === C.uid, b_ = o && o[15] === C.uid; if (!o || a_ > b_ || (a_ === b_ && p[12] > o[12])) PAR.set(p[1], p) }
   // tes joueurs sont souvent écrits par leur seul nom de famille (terrain, tableaux) : on les reconnaît aussi comme ça, s'il n'y a pas d'ambiguïté
