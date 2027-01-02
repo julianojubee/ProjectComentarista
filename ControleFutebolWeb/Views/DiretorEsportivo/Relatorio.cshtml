@@ -59,6 +59,14 @@
             <div><dt>Nota do time</dt><dd>@(nivelAntes?.ToString() ?? "—")@(nivelDepois != nivelAntes ? $" → {nivelDepois}" : "")</dd></div>
             <div><dt>Prioridade</dt><dd>@prioridade</dd></div>
             <div><dt>Idade máxima</dt><dd>@(Model.IdadeMax?.ToString() ?? "Sem limite")</dd></div>
+            @if (Model.TextoContrato != null)
+            {
+                <div><dt>Contrato do reforço</dt><dd>@Model.TextoContrato</dd></div>
+            }
+            @if (Model.TextoCompeticoes != null)
+            {
+                <div class="largo"><dt>Competições dos reforços</dt><dd>@Model.TextoCompeticoes</dd></div>
+            }
         </dl>
 
         <section>

@@ -21,7 +21,7 @@
 .de .de-cab-link { display: inline-block; margin-top: 10px; font-size: .9rem; font-weight: 600; color: #e2b42c; }
 
 .de-form { padding: 14px 2.5rem 16px; background: var(--p-1); border-bottom: 1px solid var(--line); }
-.de-campos { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 10px; }
+.de-campos { display: grid; grid-template-columns: 1.5fr repeat(5, 1fr); gap: 10px; }
 .de-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .de-campo label, .de-funcoes legend { font-size: .8rem; font-weight: 600; color: var(--text-muted); }
 .de-controle {
@@ -40,6 +40,12 @@
 }
 .de-funcoes input:checked + span { border-color: #d4a520; background: #d4a520; color: #141414; font-weight: 600; }
 .de-funcoes input:focus-visible + span { outline: 2px solid #d4a520; outline-offset: 2px; }
+.de-ligas { margin-top: 12px; font-size: .88rem; }
+.de-ligas summary { width: fit-content; padding: 4px 0; color: var(--text-2); cursor: pointer; }
+.de-ligas summary b { color: var(--text-strong); }
+.de-ligas .de-sub { margin: 6px 0 10px; }
+.de-ligas .de-secundario { margin-left: 6px; }
+.de-ligas .de-funcoes { margin-bottom: 12px; }
 .de-btn {
     min-height: 40px; padding: 8px 20px; border: 0; border-radius: 8px; background: #d4a520; color: #141414;
     font-family: inherit; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer;
@@ -167,7 +173,7 @@ table.de-ad { width: 100%; max-width: 900px; border-collapse: collapse; font-siz
 
 @media (max-width: 1100px) {
     .de-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .de-campo-time { grid-column: 1 / -1; }
+    .de-campo-time, .de-campo:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
     .de-cab, .de-form, .de-corpo { padding-left: 1rem; padding-right: 1rem; }

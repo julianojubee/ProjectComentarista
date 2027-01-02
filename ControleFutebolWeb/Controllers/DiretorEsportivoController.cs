@@ -29,6 +29,13 @@ namespace ControleFutebolWeb.Controllers
             [PrioridadeReforco.CustoBeneficio] = "Custo-benefício",
         };
 
+        // Em meses. Com 6 o jogador já pode assinar pré-contrato.
+        private static readonly Dictionary<int, string> PrazosContrato = new()
+        {
+            [6] = "Vencido ou até 6 meses",
+            [12] = "Vencido ou até 1 ano",
+        };
+
         private readonly FutebolContext _context;
         private readonly DiretorEsportivoService _diretor;
         private readonly ObservadosService _observados;
@@ -43,25 +50,21 @@ namespace ControleFutebolWeb.Controllers
             _userManager = userManager;
         }
 
-        // GET: /DiretorEsportivo?timeId=2&orcamento=5.5&formacao=4-3-3&idadeMax=29&prioridade=Promessa&funcoes=VOL&funcoes=PON&vendas=10&vendas=11
-        public async Task<IActionResult> Index(int? timeId, decimal? orcamento, string? formacao, int? idadeMax,
-            PrioridadeReforco prioridade = PrioridadeReforco.Equilibrado, [FromQuery] List<string>? funcoes = null,
-            [FromQuery] List<int>? vendas = null, CancellationToken ct = default) =>
-            View(await MontarAsync(timeId, orcamento, formacao, idadeMax, prioridade, funcoes, vendas, ct));
+        // GET: /DiretorEsportivo?timeId=2&orcamento=5.5&formacao=4-3-3&idadeMax=29&prioridade=Promessa&funcoes=VOL&funcoes=PON&competicoes=1&competicoes=90&contrato=6&vendas=10&vendas=11
+        public async Task<IActionResult> Index([FromQuery] DiretorEsportivoFiltro filtro, CancellationToken ct) =>
+            View(await MontarAsync(filtro, ct));
 
         // GET: /DiretorEsportivo/Relatorio — mesmos parâmetros, numa folha para imprimir ou salvar em PDF
-        public async Task<IActionResult> Relatorio(int? timeId, decimal? orcamento, string? formacao, int? idadeMax,
-            PrioridadeReforco prioridade = PrioridadeReforco.Equilibrado, [FromQuery] List<string>? funcoes = null,
-            [FromQuery] List<int>? vendas = null, CancellationToken ct = default)
+        public async Task<IActionResult> Relatorio([FromQuery] DiretorEsportivoFiltro filtro, CancellationToken ct)
         {
-            var vm = await MontarAsync(timeId, orcamento, formacao, idadeMax, prioridade, funcoes, vendas, ct);
+            var vm = await MontarAsync(filtro, ct);
             // Sem análise não há relatório: a tela mostra o formulário e o erro.
             return vm.Analise == null ? Redirect(Url.Action(nameof(Index)) + Request.QueryString) : View(vm);
         }
 
-        private async Task<DiretorEsportivoViewModel> MontarAsync(int? timeId, decimal? orcamento, string? formacao, int? idadeMax,
-            PrioridadeReforco prioridade, List<string>? funcoes, List<int>? vendas, CancellationToken ct)
+        private async Task<DiretorEsportivoViewModel> MontarAsync(DiretorEsportivoFiltro filtro, CancellationToken ct)
         {
+            var (timeId, orcamento, idadeMax) = (filtro.TimeId, filtro.Orcamento, filtro.IdadeMax);
             // Só clubes com estatística no período da nota: nos outros não há o que analisar.
             var inicio = DateTime.UtcNow.AddYears(-1);
             var recentes = _context.Jogos.AsNoTracking()
@@ -72,8 +75,10 @@ namespace ControleFutebolWeb.Controllers
                     && recentes.Select(j => j.TimeCasaId).Union(recentes.Select(j => j.TimeVisitanteId)).Contains(t.Id))
                 .OrderBy(t => t.Nome).Select(t => new { t.Id, t.Nome, t.EscudoUrl }).ToListAsync(ct);
 
-            if (!Enum.IsDefined(prioridade)) prioridade = PrioridadeReforco.Equilibrado;
-            if (string.IsNullOrWhiteSpace(formacao)) formacao = null;
+            var ligas = await _diretor.LigasAsync(ct);
+
+            var prioridade = Enum.IsDefined(filtro.Prioridade) ? filtro.Prioridade : PrioridadeReforco.Equilibrado;
+            var formacao = string.IsNullOrWhiteSpace(filtro.Formacao) ? null : filtro.Formacao;
 
             var vm = new DiretorEsportivoViewModel
             {
@@ -82,7 +87,11 @@ namespace ControleFutebolWeb.Controllers
                 Formacao = formacao,
                 IdadeMax = idadeMax,
                 Prioridade = prioridade,
-                Funcoes = (funcoes ?? new()).Where(f => !string.IsNullOrEmpty(f)).Distinct().ToList(),
+                Funcoes = filtro.Funcoes.Where(f => !string.IsNullOrEmpty(f)).Distinct().ToList(),
+                Competicoes = filtro.Competicoes.Distinct().ToList(),
+                Contrato = filtro.Contrato,
+                Ligas = ligas,
+                Contratos = new SelectList(PrazosContrato, "Key", "Value", filtro.Contrato),
                 Times = new SelectList(times, "Id", "Nome", timeId),
                 Formacoes = new SelectList(DiretorEsportivoHelper.FormacoesConhecidas.Order(StringComparer.Ordinal), formacao),
                 Prioridades = new SelectList(Prioridades, "Key", "Value", prioridade),
@@ -95,13 +104,17 @@ namespace ControleFutebolWeb.Controllers
                 : times.All(t => t.Id != timeId) ? "Escolha um time da lista."
                 : orcamento is not (>= 0.1m and <= OrcamentoMaximo) ? "Informe um orçamento entre 0,1 e 1.000 milhões de euros."
                 : idadeMax is < 16 or > 45 ? "A idade máxima vai de 16 a 45 anos."
+                : vm.Contrato is int meses && !PrazosContrato.ContainsKey(meses) ? "Escolha um prazo de contrato da lista."
+                : vm.Competicoes.Any(id => ligas.All(l => l.Id != id)) ? "Alguma competição escolhida não está mais na lista. Escolha de novo."
                 : null;
             if (vm.Erro != null) return vm;
 
             try
             {
                 vm.Analise = await _diretor.AnalisarAsync(new(timeId!.Value, (long)(orcamento!.Value * 1_000_000), formacao,
-                    idadeMax, prioridade, vm.Funcoes.Count > 0 ? vm.Funcoes : null, vendas), ct);
+                    idadeMax, prioridade, vm.Funcoes.Count > 0 ? vm.Funcoes : null, filtro.Vendas,
+                    vm.Competicoes.Count > 0 ? ligas.Where(l => vm.Competicoes.Contains(l.Id)).SelectMany(l => l.Clubes).ToHashSet() : null,
+                    vm.Contrato), ct);
             }
             catch (ArgumentException ex)
             {

@@ -7,6 +7,23 @@
         botao.querySelector('span').textContent = marcado ? 'Na lista' : 'Observar';
     }
 
+    // Resumo das competições marcadas, no mesmo texto que o servidor monta.
+    const ligas = document.getElementById('de-ligas');
+    function resumir() {
+        const nomes = Array.from(ligas.querySelectorAll('input:checked'), i => i.dataset.nome);
+        document.getElementById('de-ligas-texto').textContent =
+            !nomes.length ? 'todas' : nomes.length > 3 ? nomes.length + ' competições' : nomes.join(', ');
+    }
+    if (ligas) {
+        ligas.addEventListener('change', resumir);
+        // Voltar pelo navegador devolve as marcas que estavam antes.
+        window.addEventListener('pageshow', resumir);
+        document.getElementById('de-ligas-limpar').addEventListener('click', function () {
+            ligas.querySelectorAll('input:checked').forEach(i => { i.checked = false; });
+            resumir();
+        });
+    }
+
     document.addEventListener('click', function (e) {
         const botao = e.target.closest('.de-observar');
         if (!botao || botao.disabled) return;

@@ -121,6 +121,15 @@ namespace ControleFutebolWeb.Tests.Helpers
         }
 
         [Theory]
+        [InlineData("2026-12-31", 6, true)]   // já venceu
+        [InlineData("2027-07-02", 6, true)]   // no último dia do prazo
+        [InlineData("2027-07-03", 6, false)]
+        [InlineData("2027-07-03", 12, true)]
+        [InlineData(null, 12, false)]         // sem data não é "acabando"
+        public void Filtro_de_contrato_pega_vencido_e_quem_acaba_no_prazo(string? fim, int meses, bool esperado) =>
+            Assert.Equal(esperado, ContratoAcabaEm(fim == null ? null : DateOnly.Parse(fim), Hoje, meses));
+
+        [Theory]
         [InlineData(40, 45, "+5")]
         [InlineData(45, 40, "−5")]
         [InlineData(40, 40, "")]

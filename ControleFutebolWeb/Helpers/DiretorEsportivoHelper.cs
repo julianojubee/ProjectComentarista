@@ -98,6 +98,9 @@ namespace ControleFutebolWeb.Helpers
         public static string Variacao(int? antes, int? depois) =>
             (depois - antes) switch { null or 0 => "", > 0 and var d => $"+{d}", var d => $"−{-d}" };
 
+        /// <summary>Contrato que já venceu ou acaba em até tantos meses; sem data conhecida, não entra.</summary>
+        public static bool ContratoAcabaEm(DateOnly? fim, DateOnly hoje, int meses) => fim <= hoje.AddMonths(meses);
+
         // Quem cobre a vaga quando falta jogador da função. Goleiro e defesa não têm.
         private static readonly Dictionary<string, string[]> Vizinhas = new()
         {

@@ -24,6 +24,7 @@ header p, .marca { color: #5b6472; }
 .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; padding: 12px 0; }
 .resumo dt { font-size: 8.5pt; color: #5b6472; }
 .resumo dd { font-size: 12pt; font-weight: 700; color: #0f172a; }
+.resumo .largo { grid-column: span 2; }
 
 section { margin-top: 14px; }
 .inteira { break-inside: avoid; }
