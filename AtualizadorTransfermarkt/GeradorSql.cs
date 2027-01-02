@@ -29,13 +29,13 @@ public static class GeradorSql
         L();
         L("CREATE TEMP TABLE tm_carga (");
         L("    id integer PRIMARY KEY, timeid integer, idtm bigint, contratoate date,");
-        L("    noclubedesde date, nascimento date, altura integer, primeiro text, ultimo text, foto text, valor bigint, emprestadopor text, emprestadoporid integer) ON COMMIT DROP;");
+        L("    noclubedesde date, nascimento date, altura integer, primeiro text, ultimo text, foto text, valor bigint, emprestadopor text, emprestadoporid integer, posicao text) ON COMMIT DROP;");
         L();
         L("INSERT INTO tm_carga VALUES");
         L(string.Join(",\n", mudancas.Select(m =>
             $"({m.Jogador.Id}, {m.Time.Id}, {m.Tm.Id}, {Data(m.Tm.ContratoAte)}, {Data(m.Tm.NoClubeDesde)}, " +
             $"{Data(m.Tm.Nascimento)}, {m.Tm.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, " +
-            $"{Texto(m.NomeCompleto?.Primeiro)}, {Texto(m.NomeCompleto?.Ultimo)}, {Texto(m.TrocarFoto ? m.FotoNova : null)}, {Numero(m.Tm.ValorMercado)}, {Texto(m.Tm.EmprestadoPor)}, {Numero(m.Tm.EmprestadoPorId)})")) + ";");
+            $"{Texto(m.NomeCompleto?.Primeiro)}, {Texto(m.NomeCompleto?.Ultimo)}, {Texto(m.TrocarFoto ? m.FotoNova : null)}, {Numero(m.Tm.ValorMercado)}, {Texto(m.Tm.EmprestadoPor)}, {Numero(m.Tm.EmprestadoPorId)}, {Texto(m.Tm.PosicaoDetalhada)})")) + ";");
         L();
         L("-- Pulados: mudaram de time ou ganharam outro id depois que o script foi gerado.");
         L("SELECT c.id AS pulado_id, j.nome, c.timeid AS time_no_script, j.timeid AS time_atual");
@@ -56,6 +56,7 @@ public static class GeradorSql
         L("    noclubedesde = c.noclubedesde,");
         L("    valormercado = c.valor,");
         L("    emprestadopor = c.emprestadopor, emprestadoporid = c.emprestadoporid,");
+        L("    posicaodetalhada = COALESCE(c.posicao, j.posicaodetalhada),");
         L("    datanascimento = COALESCE(j.datanascimento, c.nascimento::timestamp),");
         L("    altura = COALESCE(j.altura, c.altura),");
         L($"    primeironome = CASE WHEN {FaltaNome} THEN c.primeiro ELSE j.primeironome END,");
@@ -64,6 +65,7 @@ public static class GeradorSql
         L("    contratoatualizadoem = now(),");
         L("    dtalt = CASE WHEN (j.idtransfermarkt, j.contratoate, j.noclubedesde, j.valormercado, j.emprestadopor, j.emprestadoporid) IS DISTINCT FROM (c.idtm, c.contratoate, c.noclubedesde, c.valor, c.emprestadopor, c.emprestadoporid)");
         L("                   OR (j.datanascimento IS NULL AND c.nascimento IS NOT NULL)");
+        L("                   OR (c.posicao IS NOT NULL AND c.posicao IS DISTINCT FROM j.posicaodetalhada)");
         L("                   OR (j.altura IS NULL AND c.altura IS NOT NULL)");
         L($"                   OR ({FaltaNome})");
         L("                   OR (c.foto IS NOT NULL AND c.foto IS DISTINCT FROM j.fotourl)");
@@ -91,13 +93,13 @@ public static class GeradorSql
         L("CREATE TEMP TABLE tm_antes (");
         L("    id integer PRIMARY KEY, timeid integer, idtm_novo bigint, idtm bigint, contratoate date, noclubedesde date,");
         L("    nascimento timestamp, altura integer, atualizadoem timestamptz,");
-        L("    primeiro text, ultimo text, foto text, valor bigint, emprestadopor text, emprestadoporid integer) ON COMMIT DROP;");
+        L("    primeiro text, ultimo text, foto text, valor bigint, emprestadopor text, emprestadoporid integer, posicao text) ON COMMIT DROP;");
         L("INSERT INTO tm_antes VALUES");
         L(string.Join(",\n", antes.Jogadores.Select(j =>
             $"({j.Id}, {j.TimeId}, {idTm[j.Id]}, {j.IdTransfermarkt?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, " +
             $"{Data(j.ContratoAte)}, {Data(j.NoClubeDesde)}, {Hora(j.DataNascimento, "")}, " +
             $"{j.Altura?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}, {Hora(j.ContratoAtualizadoEm, "+00")}, " +
-            $"{Texto(j.PrimeiroNome)}, {Texto(j.UltimoNome)}, {Texto(j.FotoUrl)}, {Numero(j.ValorMercado)}, {Texto(j.EmprestadoPor)}, {Numero(j.EmprestadoPorId)})")) + ";");
+            $"{Texto(j.PrimeiroNome)}, {Texto(j.UltimoNome)}, {Texto(j.FotoUrl)}, {Numero(j.ValorMercado)}, {Texto(j.EmprestadoPor)}, {Numero(j.EmprestadoPorId)}, {Texto(j.PosicaoDetalhada)})")) + ";");
         L();
         var links = script.Links.Where(l => antes.TimesSemLink.Contains(l.Key)).ToList();
         if (links.Count > 0)
@@ -110,7 +112,7 @@ public static class GeradorSql
         L("UPDATE jogadores j SET");
         L("    idtransfermarkt = a.idtm, contratoate = a.contratoate, noclubedesde = a.noclubedesde,");
         L("    datanascimento = a.nascimento, altura = a.altura, contratoatualizadoem = a.atualizadoem,");
-        L("    primeironome = a.primeiro, ultimonome = a.ultimo, fotourl = a.foto, valormercado = a.valor, emprestadopor = a.emprestadopor, emprestadoporid = a.emprestadoporid, dtalt = now()");
+        L("    primeironome = a.primeiro, ultimonome = a.ultimo, fotourl = a.foto, valormercado = a.valor, emprestadopor = a.emprestadopor, emprestadoporid = a.emprestadoporid, posicaodetalhada = a.posicao, dtalt = now()");
         L("FROM tm_antes a");
         L("WHERE j.id = a.id AND j.timeid = a.timeid AND j.idtransfermarkt = a.idtm_novo;");
         L();

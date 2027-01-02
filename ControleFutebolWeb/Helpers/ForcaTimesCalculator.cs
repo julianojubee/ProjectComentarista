@@ -140,6 +140,13 @@ namespace ControleFutebolWeb.Helpers
             return new RankingForca(times, x[mando], gols / (validos.Count + PesoPadrao), validos.Count, jogosComXg);
         }
 
+        /// <summary>Saldo do jogo com xG e placar misturados; sem xG, só o placar.</summary>
+        internal static double Saldo(Jogo jogo)
+        {
+            double gols = jogo.PlacarCasa!.Value - jogo.PlacarVisitante!.Value;
+            return LerXg(jogo) is { } xg ? PesoXgPadrao * (xg.Casa - xg.Visitante) + (1 - PesoXgPadrao) * gols : gols;
+        }
+
         /// <summary>
         /// xG dos dois lados em Jogo.EstatisticasJson, ou null quando falta o de algum —
         /// xG de um time só não diz o saldo.
@@ -208,7 +215,7 @@ namespace ControleFutebolWeb.Helpers
         }
 
         /// <summary>Eliminação de Gauss com pivô; a matriz é pequena (times + 1).</summary>
-        private static double[] Resolver(double[,] a, double[] b)
+        internal static double[] Resolver(double[,] a, double[] b)
         {
             int n = b.Length;
             for (int col = 0; col < n; col++)

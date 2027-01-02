@@ -97,6 +97,7 @@ internal class Program
         builder.Services.AddScoped<InfosService>();
         builder.Services.AddScoped<FutebolPeloMundoService>();
         builder.Services.AddScoped<SimilaridadeJogadorService>();
+        builder.Services.AddScoped<NotaFuncaoService>();
         builder.Services.AddScoped<RatingAutomaticoService>();
         builder.Services.AddScoped<TransmissaoJogoService>();
         builder.Services.AddScoped<PainelJogoService>();

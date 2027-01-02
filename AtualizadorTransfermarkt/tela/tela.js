@@ -323,7 +323,8 @@ function telaConferencia(estado) {
             el('td', { className: 'data' }, j.valor || 'Não informado',
                 j.valorAntes && j.valorAntes !== j.valor && el('small', { className: 'neutro' }, `Antes: ${j.valorAntes}`)),
             el('td', {}, { nome: 'Nome', nascimento: 'Nascimento' }[j.casadoPor] || 'Id do Transfermarkt',
-                completa && el('small', { className: 'neutro' }, `Completa ${completa}`)));
+                completa && el('small', { className: 'neutro' }, `Completa ${completa}`),
+                j.posicao && el('small', { className: 'neutro' }, `Posição: ${j.posicao}`)));
         tr.classList.toggle('conferir', soPeloNome(j));
         tr.classList.toggle('fora', fora.has(j.id));
         return tr;

@@ -19,6 +19,9 @@ public record Mudanca(Time Time, Jogador Jogador, JogadorTM Tm)
     public bool PreencheNascimento => Jogador.DataNascimento == null && Tm.Nascimento != null;
     public bool PreencheAltura => Jogador.Altura == null && Tm.Altura != null;
 
+    /// <summary>Posição nova ou diferente. Página sem posição não apaga a que o site tem.</summary>
+    public bool MudaPosicao => Tm.PosicaoDetalhada != null && Tm.PosicaoDetalhada != Jogador.PosicaoDetalhada;
+
     /// <summary>
     /// Nome completo para quem só tem o abreviado ("F. Abadía" → "Federico" + "Abadía").
     /// Vai em PrimeiroNome/UltimoNome, como o da api-football: o Nome, que aparece no
@@ -57,7 +60,7 @@ public record Mudanca(Time Time, Jogador Jogador, JogadorTM Tm)
         Jogador.NoClubeDesde != Tm.NoClubeDesde ||
         Jogador.EmprestadoPor != Tm.EmprestadoPor || Jogador.EmprestadoPorId != Tm.EmprestadoPorId ||
         Jogador.ValorMercado != Tm.ValorMercado ||
-        PreencheNascimento || PreencheAltura || NomeCompleto != null;
+        MudaPosicao || PreencheNascimento || PreencheAltura || NomeCompleto != null;
 
     public string CasadoPor =>
         Jogador.IdTransfermarkt == Tm.Id ? "id do Transfermarkt"

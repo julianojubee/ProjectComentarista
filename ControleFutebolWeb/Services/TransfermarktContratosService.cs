@@ -149,7 +149,7 @@ namespace ControleFutebolWeb.Services
         public record JogadorTM(
             long Id, string Nome, int? Camisa, DateOnly? Nascimento, int? Altura,
             DateOnly? NoClubeDesde, DateOnly? ContratoAte, string? FotoUrl = null, long? ValorMercado = null,
-            string? EmprestadoPor = null, int? EmprestadoPorId = null);
+            string? EmprestadoPor = null, int? EmprestadoPorId = null, string? PosicaoDetalhada = null);
 
         /// <summary>Id do clube num link do Transfermarkt (".../verein/5").</summary>
         public static int? ExtrairIdClube(string? link)
@@ -272,7 +272,8 @@ namespace ControleFutebolWeb.Services
                     Data(Celula(colContrato)),
                     Foto(tr),
                     ValorEuros.Ler(Celula(colValor)),
-                    dono, idDono));
+                    dono, idDono,
+                    PosicaoDetalhadaHelper.DoTransfermarkt(Posicao(link))));
             }
 
             return lista;
@@ -288,6 +289,13 @@ namespace ControleFutebolWeb.Services
             var titulo = WebUtility.HtmlDecode(doc.DocumentNode.SelectSingleNode("//title")?.InnerText ?? "").Trim();
             if (titulo.Length > 100) titulo = titulo[..100];
             return $"a página veio sem a tabela do elenco ({html.Length} caracteres, título \"{titulo}\")";
+        }
+
+        // A posição fica embaixo do nome, na segunda linha da tabelinha do jogador.
+        private static string? Posicao(HtmlNode link)
+        {
+            var celula = link.SelectSingleNode("ancestor::table[contains(@class,'inline-table')][1]//tr[last()]/td[last()]");
+            return celula == null || celula.Descendants("a").Contains(link) ? null : WebUtility.HtmlDecode(celula.InnerText);
         }
 
         // O retrato do elenco vem pequeno ("/medium/"); o mesmo arquivo existe em "/big/".

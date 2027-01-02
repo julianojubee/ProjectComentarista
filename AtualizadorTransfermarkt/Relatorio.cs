@@ -48,6 +48,7 @@ public class Relatorio
                 m.NomeCompleto is { } n ? $"nome completo: {n.Primeiro} {n.Ultimo}" : "",
                 m.Tm.ValorMercado is long v && v != m.Jogador.ValorMercado ? $"valor de mercado: {ValorEuros.Formatar(v)}" : "",
                 m.Tm.EmprestadoPor != m.Jogador.EmprestadoPor ? m.Tm.EmprestadoPor is { } dono ? $"emprestado por {dono}" : "não está mais emprestado" : "",
+                m.MudaPosicao ? $"posição: {m.Tm.PosicaoDetalhada}" : "",
                 incluido && m.TrocarFoto ? "troca a foto" : "",
                 m.PossivelDuplicado is { } d ? $"possível duplicado de {d.Nome} ({d.Id})" : "" }
             .Where(s => s != "")));

@@ -128,5 +128,12 @@ namespace ControleFutebolWeb.Models
         public long? ValorMercado { get; set; }
         public DateTime? ContratoAtualizadoEm { get; set; }
 
+        /// <summary>
+        /// Posição principal no Transfermarkt, com os nomes de PosicaoDetalhadaHelper
+        /// ("Volante", "Meia Central", "Ponta Direita"...). Separada de Posicao, que sai
+        /// das escalações e muitas vezes é só "Meia" ou "Atacante". Null = não lida.
+        /// </summary>
+        public string? PosicaoDetalhada { get; set; }
+
     }
 }

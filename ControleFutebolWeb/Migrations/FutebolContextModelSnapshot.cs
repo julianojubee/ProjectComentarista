@@ -2348,6 +2348,10 @@ namespace ControleFutebolWeb.Migrations
                         .HasColumnType("text")
                         .HasColumnName("posicao");
 
+                    b.Property<string>("PosicaoDetalhada")
+                        .HasColumnType("text")
+                        .HasColumnName("posicaodetalhada");
+
                     b.Property<string>("PrimeiroNome")
                         .HasColumnType("text")
                         .HasColumnName("primeironome");

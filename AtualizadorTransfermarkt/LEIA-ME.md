@@ -42,6 +42,8 @@ deploy do site primeiro.
 3. Confira os jogadores. Possíveis cadastros duplicados já vêm desmarcados.
    Quem só tem o nome abreviado ("F. Abadía") ganha o nome completo; o nome curto do
    campinho não muda.
+   A posição principal ("Volante", "Ponta Direita") também é gravada, para a nota por função.
+   A posição que aparece nas telas do site não muda.
    As fotos do site e do Transfermarkt aparecem lado a lado. "Usar esta foto" já vem marcado
    para quem está sem foto ou com a silhueta genérica da api-football.
 4. Gere o script e clique em **Executar em produção**. Só aí o site muda. Se preferir, copie

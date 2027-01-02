@@ -355,7 +355,7 @@ public class BuscaEmAndamento(Leitor leitor, PaginasElenco paginas)
                         contratoAntes = m.Jogador.ContratoAte, contrato = m.Tm.ContratoAte,
                         valorAntes = Euros(m.Jogador.ValorMercado), valor = Euros(m.Tm.ValorMercado),
                         desde = m.Tm.NoClubeDesde, m.Tm.EmprestadoPor,
-                        m.PreencheNascimento, m.PreencheAltura,
+                        m.PreencheNascimento, m.PreencheAltura, posicao = m.MudaPosicao ? m.Tm.PosicaoDetalhada : null,
                         fotoSite = m.Jogador.FotoUrl, fotoTm = m.Tm.FotoUrl, trocaFoto = m.FotoNova != null, m.SugereFoto,
                         fotoNoSite = m.Foto.ToString(),
                         nomeCompleto = m.NomeCompleto is { } n ? $"{n.Primeiro} {n.Ultimo}" : null,
