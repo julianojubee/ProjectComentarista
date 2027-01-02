@@ -1,0 +1,108 @@
+@model IReadOnlyList<ControleFutebolWeb.Services.ObservadosService.Observado>
+@{
+    ViewData["Title"] = "Lista de observação";
+
+    var fuso = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+    var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, fuso));
+    string Cor(int? nota) => nota switch { null => "", < 40 => "baixa", < 60 => "media", _ => "alta" };
+}
+
+<link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/diretor-esportivo.css" asp-append-version="true" />
+
+<div class="de">
+    <div class="de-cab theme-dark-zone">
+        <h1>Lista de observação</h1>
+        <p>Jogadores que você salvou no diretor esportivo, com o que mudou desde então. Só você vê esta lista.</p>
+        <a class="de-cab-link" asp-action="Index">Voltar ao diretor esportivo</a>
+    </div>
+
+    <div class="de-corpo">
+        @if (Model.Count == 0)
+        {
+            <div class="de-vazio">Sua lista está vazia. Faça uma análise no <a asp-action="Index">diretor esportivo</a> e clique em "Observar" nos jogadores que interessam.</div>
+        }
+        else
+        {
+            <p class="de-sub">@Model.Count @(Model.Count == 1 ? "jogador" : "jogadores"), do mais recente para o mais antigo.</p>
+            <ul class="de-reforcos">
+                @foreach (var o in Model)
+                {
+                    var (r, j) = (o.Registro, o.Jogador);
+                    var salvo = TimeZoneInfo.ConvertTimeFromUtc(r.CriadoEm, fuso);
+                    var difNota = o.Nota - r.NotaInicial;
+                    var difValor = j.ValorMercado - r.ValorInicial;
+                    var contrato = j.ContratoAte is { } fim ? ContratoJogadorHelper.Situacao(fim, hoje) : SituacaoContrato.Normal;
+                    <li>
+                        <div class="de-topo">
+                            <span class="de-foto">
+                                @if (!string.IsNullOrEmpty(j.FotoUrl))
+                                {
+                                    <img src="@Url.FotoSrc(j.FotoUrl)" alt="" loading="lazy" decoding="async" width="52" height="52" onerror="this.remove()" />
+                                }
+                            </span>
+                            <div class="de-quem">
+                                <a class="de-nome" asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@j.Id">@j.Nome</a>
+                                <span class="de-clube">
+                                    @if (!string.IsNullOrEmpty(j.Time?.EscudoUrl))
+                                    {
+                                        <img src="@Url.Action("Imagem", "MediaProxy", new { url = j.Time.EscudoUrl })" alt="" loading="lazy" width="16" height="16" onerror="this.remove()" />
+                                    }
+                                    @j.Time?.Nome@(o.Funcao == null ? "" : $" · {DiretorEsportivoHelper.NomeFuncao(o.Funcao)}")@(j.Idade > 0 ? $" · {j.Idade} anos" : "")
+                                </span>
+                            </div>
+                            <div class="de-nota @Cor(o.Nota)">
+                                @if (o.Nota is int nota)
+                                {
+                                    <b>@nota</b>
+                                }
+                                else
+                                {
+                                    <small>sem nota</small>
+                                }
+                                @if (difNota is int dn && dn != 0)
+                                {
+                                    <span class="@(dn > 0 ? "" : "caiu")" title="Era @r.NotaInicial quando você salvou">@(dn > 0 ? $"+{dn}" : $"−{-dn}")</span>
+                                }
+                            </div>
+                        </div>
+                        <dl class="de-dados">
+                            <div><dt>Valor de mercado</dt><dd>@(j.ValorMercado is long valor ? ValorEuros.Formatar(valor) : "—")</dd></div>
+                            @if (difValor is long dv && dv != 0)
+                            {
+                                <div><dt>Quando salvou</dt><dd>@ValorEuros.Formatar(r.ValorInicial!.Value)</dd></div>
+                            }
+                            <div><dt>Contrato até</dt><dd class="@(contrato == SituacaoContrato.Normal ? "" : "apertado")">@(j.ContratoAte?.ToString("dd/MM/yyyy") ?? "—")@(contrato == SituacaoContrato.Normal ? "" : $" ({ContratoJogadorHelper.TempoRestante(j.ContratoAte!.Value, hoje).ToLower()})")</dd></div>
+                            <div><dt>Na lista desde</dt><dd>@salvo.ToString("dd/MM/yyyy")</dd></div>
+                        </dl>
+                        @if (j.Aposentado || j.Falecido)
+                        {
+                            <p class="de-sub apertado">@(j.Falecido ? "Falecido" : "Aposentado") no cadastro.</p>
+                        }
+                        <form asp-action="Comentar" method="post" class="de-comentar">
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <label for="c-@r.Id">Comentário</label>
+                            <textarea id="c-@r.Id" name="comentario" class="de-controle" rows="2" maxlength="@JogadorObservado.MaximoComentario" placeholder="Ex.: ver contra times que pressionam alto">@r.Comentario</textarea>
+                            <button type="submit" class="de-secundario">Salvar comentário</button>
+                        </form>
+                        <form asp-action="Remover" method="post" class="de-remover" data-confirma="@(r.Comentario != null)">
+                            <input type="hidden" name="jogadorId" value="@j.Id" />
+                            <button type="submit" class="de-secundario" aria-label="Remover @j.Nome da lista">Remover da lista</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+            <p class="de-fonte">A nota muda a cada atualização dos jogos e vale para os últimos 12 meses. Valor e contrato são do Transfermarkt.</p>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.de-remover').forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                if (f.dataset.confirma === 'True' && !confirm('Remover da lista? O comentário também será apagado.')) e.preventDefault();
+            });
+        });
+    </script>
+}

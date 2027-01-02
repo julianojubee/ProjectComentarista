@@ -4,37 +4,31 @@
     ViewData["Title"] = "Diretor esportivo";
 
     var todas = new[] { "GOL", "ZAG", "LAT", "VOL", "MC", "MEI", "PON", "ATA" };
-    string Nome(string funcao)
-    {
-        var n = DiretorEsportivoHelper.NomeFuncao(funcao);
-        return char.ToUpper(n[0]) + n[1..];
-    }
+    string Nome(string funcao) => DiretorEsportivoHelper.TituloFuncao(funcao);
     string Cor(int? nota) => nota switch { null => "", < 40 => "baixa", < 60 => "media", _ => "alta" };
     string Situacao(int? nota) => nota switch { null => "Não avaliada", < 40 => "Fraca", < 60 => "Mediana", _ => "Forte" };
 
     // Mesma análise, trocando só a posição buscada.
-    Dictionary<string, string> Rota(string funcao)
+    string Link(string funcao) => Url.Action("Index", new
     {
-        var d = new Dictionary<string, string>
-        {
-            ["timeId"] = Model.TimeId.ToString()!,
-            ["orcamento"] = Model.Orcamento!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["prioridade"] = Model.Prioridade.ToString(),
-            ["funcoes"] = funcao,
-        };
-        if (Model.Formacao != null) d["formacao"] = Model.Formacao;
-        if (Model.IdadeMax.HasValue) d["idadeMax"] = Model.IdadeMax.Value.ToString();
-        return d;
-    }
+        timeId = Model.TimeId,
+        orcamento = Model.Orcamento!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        prioridade = Model.Prioridade,
+        formacao = Model.Formacao,
+        idadeMax = Model.IdadeMax,
+        funcoes = funcao,
+    }) + string.Concat(Model.Analise!.Vendaveis.Where(v => v.Vendido).Select(v => $"&vendas={v.Id}"));
 }
 
 <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/diretor-esportivo.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/creators-arte.css" asp-append-version="true" />
 
 <div class="de">
     <div class="de-cab theme-dark-zone">
         <h1>Diretor esportivo</h1>
-        <p>Escolha o time e quanto há para gastar. O sistema aponta as posições mais fracas e quem cabe no orçamento.</p>
+        <p>Escolha o time e quanto há para gastar. O sistema aponta as posições mais fracas e monta um plano de compras.</p>
+        <a class="de-cab-link" asp-action="Observados">Lista de observação</a>
     </div>
 
     <form asp-action="Index" method="get" class="de-form" id="de-form">
@@ -44,7 +38,7 @@
                 @Html.DropDownList("timeId", Model.Times, "Escolha o time", new { @class = "de-controle", data_buscavel = "Buscar time…", required = "required" })
             </div>
             <div class="de-campo">
-                <label for="orcamento">Orçamento (milhões de €)</label>
+                <label for="orcamento">Orçamento total (milhões de €)</label>
                 <input type="number" id="orcamento" name="orcamento" class="de-controle" min="0.1" max="1000" step="0.1" inputmode="decimal" required placeholder="Ex.: 5"
                        value="@Model.Orcamento?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
             </div>
@@ -80,19 +74,58 @@
         }
         else if (Model.Analise == null)
         {
-            <div class="de-vazio">Preencha o time e o orçamento para ver o diagnóstico do elenco e os reforços sugeridos.</div>
+            <div class="de-vazio">Preencha o time e o orçamento para ver o diagnóstico do elenco e o plano de compras.</div>
         }
         else
         {
             var a = Model.Analise;
+            var plano = a.Plano;
+            var vendidos = a.Vendaveis.Where(v => v.Vendido).ToList();
             <section class="de-time">
                 @if (!string.IsNullOrEmpty(Model.Escudo))
                 {
-                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Escudo })" alt="" width="48" height="48" />
+                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Escudo })" alt="" width="48" height="48" onerror="this.remove()" />
                 }
                 <div>
                     <h2><a asp-controller="Times" asp-action="Details" asp-route-id="@a.TimeId">@a.Time</a></h2>
-                    <p>@a.Formacao@(Model.Formacao == null ? " (a mais usada)" : "") · até @ValorEuros.Formatar((long)(Model.Orcamento!.Value * 1_000_000)) por jogador</p>
+                    <p>@a.Formacao@(Model.Formacao == null ? " (a mais usada)" : "") · orçamento de @ValorEuros.Formatar((long)(Model.Orcamento!.Value * 1_000_000))@(vendidos.Count > 0 ? $" + {ValorEuros.Formatar(vendidos.Sum(v => v.Valor))} em vendas" : "")</p>
+                </div>
+                <div class="de-saidas">
+                @if (plano.Compras.Count > 0)
+                {
+                    // Card para postar (js/plano-card.js).
+                    var (notaAntes, notaDepois) = (DiretorEsportivoHelper.NivelDoTime(a.Antes), DiretorEsportivoHelper.NivelDoTime(a.Depois));
+                    var ganhosVendas = vendidos.Sum(v => v.Valor);
+                    var cor = Model.Cor ?? "#1f2430";
+                    var card = new
+                    {
+                        time = a.Time,
+                        escudo = Url.ImagemParaCanvas(Model.Escudo),
+                        cor,
+                        tinta = "#" + CoresUniformeHelper.NumeroLegivel(cor),
+                        subtitulo = $"Orçamento de {ValorEuros.Formatar(plano.Orcamento - ganhosVendas)}" + (vendidos.Count > 0 ? $" + {ValorEuros.Formatar(ganhosVendas)} em vendas" : ""),
+                        compras = plano.Compras.Select(c => new
+                        {
+                            nome = c.Reforco.Jogador.Nome,
+                            funcao = Nome(c.Funcao),
+                            clube = c.Reforco.Jogador.Time,
+                            foto = Url.ImagemParaCanvas(Model.Imagens.GetValueOrDefault(c.Reforco.Jogador.Id).Foto),
+                            valor = ValorEuros.Formatar(c.Reforco.Jogador.Valor!.Value),
+                            nota = c.Reforco.Jogador.Nota.Valor,
+                            ganho = c.Reforco.Ganho is int g ? $"+{g}" : null,
+                        }),
+                        totais = new List<CardJogadorHelper.Numero>
+                        {
+                            new("Compras", ValorEuros.Formatar(plano.Custo)),
+                            new("Sobra", ValorEuros.Formatar(plano.Sobra)),
+                            new("Nota do time", notaAntes == notaDepois ? $"{notaDepois}" : $"{notaAntes?.ToString() ?? "–"} → {notaDepois}"),
+                        },
+                        vendas = vendidos.Count > 0 ? $"{(vendidos.Count == 1 ? "Sai" : "Saem")}: {string.Join(", ", vendidos.Select(v => v.Nome))}" : null,
+                        legenda = "Simulação com valor de mercado do Transfermarkt. Nota de 1 a 99 na posição.",
+                    };
+                    <button type="button" class="de-relatorio" id="plAbrir" data-card="@CardJogadorHelper.Json(card)">Gerar card</button>
+                }
+                <a class="de-relatorio" href="@Url.Action("Relatorio")@Context.Request.QueryString" target="_blank" rel="noopener">Relatório em PDF</a>
                 </div>
             </section>
 
@@ -103,7 +136,7 @@
 
             <section aria-labelledby="de-diag">
                 <h2 id="de-diag">Diagnóstico do elenco</h2>
-                <p class="de-sub">Da posição mais fraca para a mais forte. A nota vai de 1 a 99 e compara cada jogador com os outros da mesma posição nos últimos 12 meses.</p>
+                <p class="de-sub">@(vendidos.Count > 0 ? "Já sem os jogadores vendidos. " : "")Da posição mais fraca para a mais forte. A nota vai de 1 a 99 e compara cada jogador com os outros da mesma posição nos últimos 12 meses.</p>
                 <ol class="de-diag">
                     @foreach (var p in a.Posicoes)
                     {
@@ -136,16 +169,124 @@
                                     <span class="de-reservas">Reservas: @string.Join(", ", p.Reservas.Select(r => $"{r.Nome} ({r.Nota.Valor})"))</span>
                                 }
                             </div>
-                            <a class="de-buscar" asp-action="Index" asp-all-route-data="Rota(p.Funcao)" aria-label="Buscar reforço para @DiretorEsportivoHelper.NomeFuncao(p.Funcao)">Buscar reforço</a>
+                            <a class="de-buscar" href="@Link(p.Funcao)" aria-label="Buscar reforço para @DiretorEsportivoHelper.NomeFuncao(p.Funcao)">Buscar reforço</a>
                         </li>
                     }
                 </ol>
             </section>
 
+            <section aria-labelledby="de-plano">
+                <h2 id="de-plano">Plano de compras</h2>
+                @if (plano.Compras.Count == 0)
+                {
+                    <div class="de-vazio">Nenhum reforço melhor cabe nesse orçamento. Aumente o valor, simule uma venda ou troque os filtros.</div>
+                }
+                else
+                {
+                    <p class="de-sub">A divisão do dinheiro que mais melhora o time, com uma compra por posição.</p>
+                    <ul class="de-plano">
+                        @foreach (var c in plano.Compras)
+                        {
+                            var j = c.Reforco.Jogador;
+                            var (foto, escudo) = Model.Imagens.GetValueOrDefault(j.Id);
+                            <li>
+                                <span class="de-foto">
+                                    @if (!string.IsNullOrEmpty(foto))
+                                    {
+                                        <img src="@Url.FotoSrc(foto)" alt="" loading="lazy" decoding="async" width="52" height="52" onerror="this.remove()" />
+                                    }
+                                </span>
+                                <div class="de-quem">
+                                    <span class="de-funcao">@Nome(c.Funcao)</span>
+                                    <a class="de-nome" asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@j.Id">@j.Nome</a>
+                                    <span class="de-clube">
+                                        @if (!string.IsNullOrEmpty(escudo))
+                                        {
+                                            <img src="@Url.Action("Imagem", "MediaProxy", new { url = escudo })" alt="" loading="lazy" width="16" height="16" onerror="this.remove()" />
+                                        }
+                                        @j.Time@(j.Idade is int anos ? $" · {anos} anos" : "")
+                                    </span>
+                                </div>
+                                <div class="de-compara">@(c.Substitui is { } sai ? $"Melhor que {sai.Nome} ({sai.Nota.Valor})" : "Ocupa vaga sem jogador avaliado")
+                                    <button type="button" class="de-observar" data-jogador="@j.Id" data-nota="@j.Nota.Valor" data-comentado="@(Model.Observados.GetValueOrDefault(j.Id) ? "true" : "false")" aria-pressed="@(Model.Observados.ContainsKey(j.Id) ? "true" : "false")" aria-label="Lista de observação: @j.Nome"><span>@(Model.Observados.ContainsKey(j.Id) ? "Na lista" : "Observar")</span></button></div>
+                                <div class="de-custo"><strong>@ValorEuros.Formatar(j.Valor!.Value)</strong><span>@ValorEuros.Formatar(c.Reforco.PrecoDe) a @ValorEuros.Formatar(c.Reforco.PrecoAte)</span></div>
+                                <div class="de-nota @Cor(j.Nota.Valor)"><b>@j.Nota.Valor</b>@if (c.Reforco.Ganho is int mais)
+                                {
+                                    <span>+@mais</span>
+                                }</div>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (plano.Compras.Count > 0 && plano.SemCompra.Count > 0)
+                {
+                    <p class="de-sub">Sem compra para @string.Join(", ", plano.SemCompra.Select(DiretorEsportivoHelper.NomeFuncao)): o dinheiro rende mais nas outras posições ou ninguém melhor cabe no valor.</p>
+                }
+                <dl class="de-conta">
+                    <div><dt>Orçamento</dt><dd>@ValorEuros.Formatar(plano.Orcamento - vendidos.Sum(v => v.Valor))</dd></div>
+                    @if (vendidos.Count > 0)
+                    {
+                        <div><dt>Vendas</dt><dd>+ @ValorEuros.Formatar(vendidos.Sum(v => v.Valor))</dd></div>
+                    }
+                    <div><dt>Compras</dt><dd>− @ValorEuros.Formatar(plano.Custo)</dd></div>
+                    <div><dt>Sobra</dt><dd>@ValorEuros.Formatar(plano.Sobra)</dd></div>
+                </dl>
+                @if (plano.Compras.Count > 0)
+                {
+                    <p class="de-sub @(plano.CabeComFolga ? "" : "apertado")">Preço provável das compras: @ValorEuros.Formatar(plano.PrecoDe) a @ValorEuros.Formatar(plano.PrecoAte).@(plano.CabeComFolga ? " Cabe mesmo se todos saírem pelo preço mais alto." : " Se os clubes pedirem o preço mais alto, passa do orçamento.")</p>
+                }
+            </section>
+
+            @if (plano.Compras.Count > 0 || vendidos.Count > 0)
+            {
+                var (nivelAntes, nivelDepois) = (DiretorEsportivoHelper.NivelDoTime(a.Antes), DiretorEsportivoHelper.NivelDoTime(a.Depois));
+                string CorDelta(int? antes, int? depois) => depois > antes ? "alta" : depois < antes ? "baixa" : "";
+                <section aria-labelledby="de-ad">
+                    <h2 id="de-ad">Time antes e depois</h2>
+                    <p class="de-sub">Nota média dos titulares, com @(vendidos.Count > 0 ? "as vendas e " : "")as compras do plano.</p>
+                    <table class="de-ad">
+                        <thead><tr><th scope="col">Posição</th><th scope="col" class="num">Antes</th><th scope="col" class="num">Depois</th><th scope="col" class="num">Mudança</th><th scope="col" class="quem">Titulares depois</th></tr></thead>
+                        <tbody>
+                            @foreach (var antes in a.Antes)
+                            {
+                                var depois = a.Depois.First(p => p.Funcao == antes.Funcao);
+                                <tr>
+                                    <th scope="row">@Nome(antes.Funcao)</th>
+                                    <td class="num">@(antes.Nivel?.ToString() ?? "—")</td>
+                                    <td class="num"><b>@(depois.Nivel?.ToString() ?? "—")</b></td>
+                                    <td class="num delta @CorDelta(antes.Nivel, depois.Nivel)">@DiretorEsportivoHelper.Variacao(antes.Nivel, depois.Nivel)</td>
+                                    <td class="quem">@string.Join(", ", depois.Titulares.Select(t => t.Jogador.Nome))@(depois.Titulares.Count < depois.Vagas ? (depois.Titulares.Count > 0 ? " e " : "") + "vaga aberta" : "")</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><th scope="row">Time</th><td class="num">@nivelAntes</td><td class="num"><b>@nivelDepois</b></td><td class="num delta @CorDelta(nivelAntes, nivelDepois)">@DiretorEsportivoHelper.Variacao(nivelAntes, nivelDepois)</td><td class="quem"></td></tr></tfoot>
+                    </table>
+                </section>
+            }
+
+            @if (a.Vendaveis.Count > 0)
+            {
+                <details class="de-vendas" open="@(vendidos.Count > 0)">
+                    <summary>Simular vendas@(vendidos.Count > 0 ? $" ({vendidos.Count})" : "")</summary>
+                    <p class="de-sub">Marque quem sairia. O valor de mercado entra no orçamento, e a posição de quem é titular passa a ser reforçada. Só aparecem jogadores do clube com valor conhecido.</p>
+                    <div class="de-elenco">
+                        @foreach (var v in a.Vendaveis)
+                        {
+                            <label><input type="checkbox" name="vendas" value="@v.Id" form="de-form" checked="@v.Vendido" />
+                                <span class="de-v-nome">@v.Nome <small>@(v.Funcao == null ? "" : DiretorEsportivoHelper.NomeFuncao(v.Funcao) + ", ")@(v.Nota is int nota ? $"nota {nota}" : "sem nota")</small></span>
+                                <b>@ValorEuros.Formatar(v.Valor)</b></label>
+                        }
+                    </div>
+                    <button type="submit" form="de-form" class="de-btn">Refazer o plano</button>
+                </details>
+            }
+
+            <h2 class="de-opcoes">Opções por posição</h2>
+            <p class="de-sub">Se algum nome do plano não der certo, estes são os melhores de cada posição, olhados um a um: cada um cabe no orçamento sozinho.</p>
             @foreach (var b in a.Buscas)
             {
                 <section class="de-busca" aria-labelledby="de-b-@b.Funcao">
-                    <h2 id="de-b-@b.Funcao">Reforços: @DiretorEsportivoHelper.NomeFuncao(b.Funcao)</h2>
+                    <h3 id="de-b-@b.Funcao">@Nome(b.Funcao)</h3>
                     @if (b.SolucaoNoElenco is { } casa)
                     {
                         <p class="de-casa"><strong>Teste antes de comprar:</strong> @casa.Nome já está no elenco, tem nota @casa.Nota.Valor e joga menos que os titulares. Os reforços abaixo são comparados com ele.</p>
@@ -156,7 +297,7 @@
                     }
                     else
                     {
-                        <p class="de-sub">Ninguém desta posição foi avaliado no elenco, então não há com quem comparar.</p>
+                        <p class="de-sub">Há vaga sem jogador avaliado nesta posição, então não há com quem comparar.</p>
                     }
 
                     @if (b.Reforcos.Count == 0)
@@ -183,7 +324,7 @@
                                             <span class="de-clube">
                                                 @if (!string.IsNullOrEmpty(escudo))
                                                 {
-                                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = escudo })" alt="" loading="lazy" width="16" height="16" />
+                                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = escudo })" alt="" loading="lazy" width="16" height="16" onerror="this.remove()" />
                                                 }
                                                 @j.Time@(j.Idade is int idade ? $" · {idade} anos" : "")
                                             </span>
@@ -200,7 +341,7 @@
                                     </dl>
                                     @if (r.Motivos.Count > 0)
                                     {
-                                        <h3>Por que contratar</h3>
+                                        <h4>Por que contratar</h4>
                                         <ul class="de-pros">@foreach (var m in r.Motivos)
                                         {
                                             <li>@m</li>
@@ -208,12 +349,13 @@
                                     }
                                     @if (r.Atencao.Count > 0)
                                     {
-                                        <h3>Atenção</h3>
+                                        <h4>Atenção</h4>
                                         <ul class="de-contras">@foreach (var m in r.Atencao)
                                         {
                                             <li>@m</li>
                                         }</ul>
                                     }
+                                    <button type="button" class="de-observar" data-jogador="@j.Id" data-nota="@j.Nota.Valor" data-comentado="@(Model.Observados.GetValueOrDefault(j.Id) ? "true" : "false")" aria-pressed="@(Model.Observados.ContainsKey(j.Id) ? "true" : "false")" aria-label="Lista de observação: @j.Nome"><span>@(Model.Observados.ContainsKey(j.Id) ? "Na lista" : "Observar")</span></button>
                                 </li>
                             }
                         </ul>
@@ -228,7 +370,7 @@
             @if (a.Contratos.Count > 0)
             {
                 <section>
-                    <h2>Contratos acabando no elenco</h2>
+                    <h2>Contratos acabando ou vencidos no elenco</h2>
                     <ul class="de-lista">
                         @foreach (var c in a.Contratos)
                         {
@@ -248,7 +390,7 @@
             }
 
             <div class="de-fonte">
-                <p>O orçamento vale para cada jogador, não para a soma deles. O valor de mercado é do Transfermarkt e não é o preço pedido pelo clube: o preço provável é a faixa em que ficou metade das compras desde 2023. Salário e luvas não entram na conta.</p>
+                <p>O plano usa o valor de mercado nas compras e nas vendas. Ele é do Transfermarkt e não é o preço pedido pelo clube: o preço provável é a faixa em que ficou metade das compras desde 2023. Salário e luvas não entram na conta.</p>
                 @if (!a.LigasAjustadas)
                 {
                     <p>Faltam valores de mercado para comparar as ligas: as notas não consideram a força de cada campeonato.</p>
@@ -258,13 +400,30 @@
     </div>
 </div>
 
+@if (Model.Analise?.Plano.Compras.Count > 0)
+{
+    <partial name="~/Views/Creators/_ImagemParaPostar.cshtml" model="@(new ControleFutebolWeb.Models.ViewModels.CreatorsArteViewModel
+    {
+        Ferramenta = "plano", Titulo = $"Plano de compras: {Model.Analise.Time}", RotuloTemas = "Fundo",
+        Temas = new() { new("clube", "Clube", Model.Cor ?? "#1f2430"), new("azul", "Escuro", "#101f38"), new("claro", "Claro", "#e3e9f0") },
+    })" />
+}
+
 @section Scripts {
+    @if (Model.Analise?.Plano.Compras.Count > 0)
+    {
+        <script src="~/js/creators-arte.js" asp-append-version="true"></script>
+        <script src="~/js/jogador-card.js" asp-append-version="true"></script>
+        <script src="~/js/plano-card.js" asp-append-version="true"></script>
+    }
+    <script src="~/js/diretor-esportivo.js" asp-append-version="true"></script>
     <script>
         // A conta leva cerca de um segundo: evita o segundo clique.
         (function () {
-            var form = document.getElementById('de-form'), botao = form.querySelector('.de-btn');
-            form.addEventListener('submit', function () { botao.disabled = true; botao.textContent = 'Analisando…'; });
-            window.addEventListener('pageshow', function () { botao.disabled = false; botao.textContent = 'Analisar elenco'; });
+            var form = document.getElementById('de-form'), botoes = document.querySelectorAll('.de-btn');
+            botoes.forEach(function (b) { b.dataset.texto = b.textContent; });
+            form.addEventListener('submit', function () { botoes.forEach(function (b) { b.disabled = true; b.textContent = 'Analisando…'; }); });
+            window.addEventListener('pageshow', function () { botoes.forEach(function (b) { b.disabled = false; b.textContent = b.dataset.texto; }); });
         })();
     </script>
 }

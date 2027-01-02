@@ -24,7 +24,11 @@ namespace ControleFutebolWeb.Models.ViewModels
         /// <summary>Null enquanto o usuário não pediu uma análise.</summary>
         public DiretorEsportivoService.Analise? Analise { get; set; }
         public string? Escudo { get; set; }
+        /// <summary>Cor do clube, para o card das redes sociais.</summary>
+        public string? Cor { get; set; }
         /// <summary>Foto do jogador e escudo do clube dele, só dos reforços mostrados.</summary>
         public Dictionary<int, (string? Foto, string? Escudo)> Imagens { get; set; } = new();
+        /// <summary>Jogadores na lista de observação do usuário → tem comentário.</summary>
+        public Dictionary<int, bool> Observados { get; set; } = new();
     }
 }

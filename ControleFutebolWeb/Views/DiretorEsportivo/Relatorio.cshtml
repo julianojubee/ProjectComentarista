@@ -1,0 +1,192 @@
+@model ControleFutebolWeb.Models.ViewModels.DiretorEsportivoViewModel
+@using ControleFutebolWeb.Services
+@{
+    // Página própria, sem o layout do site: é a folha que vai para o PDF.
+    Layout = null;
+
+    var a = Model.Analise!;
+    var plano = a.Plano;
+    var vendidos = a.Vendaveis.Where(v => v.Vendido).ToList();
+    var receita = vendidos.Sum(v => v.Valor);
+    var hoje = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));
+    string Nome(string funcao) => DiretorEsportivoHelper.TituloFuncao(funcao);
+    string Cor(int? nota) => nota switch { null => "", < 40 => "baixa", < 60 => "media", _ => "alta" };
+    string Mudou(int? antes, int? depois) => depois > antes ? "alta" : depois < antes ? "baixa" : "";
+    var nivelAntes = DiretorEsportivoHelper.NivelDoTime(a.Antes);
+    var nivelDepois = DiretorEsportivoHelper.NivelDoTime(a.Depois);
+    var prioridade = Model.Prioridades.First(p => p.Selected).Text;
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    @* O navegador usa o título como nome do arquivo PDF. *@
+    <title>Diretor esportivo - @a.Time - @hoje.ToString("dd-MM-yyyy")</title>
+    <link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/diretor-relatorio.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="barra">
+        <a href="@Url.Action("Index")@Context.Request.QueryString">Voltar à análise</a>
+        <span>Na janela que abrir, escolha "Salvar como PDF" como destino.</span>
+        <button type="button" onclick="window.print()">Salvar em PDF</button>
+    </div>
+
+    <main>
+        <header>
+            @if (!string.IsNullOrEmpty(Model.Escudo))
+            {
+                <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Escudo })" alt="" onerror="this.remove()" />
+            }
+            <div>
+                <h1>@a.Time</h1>
+                <p>Relatório do diretor esportivo, @hoje.ToString("dd/MM/yyyy")</p>
+            </div>
+            <div class="marca"><strong>Análise de Craque</strong>analisedecraque.cloud</div>
+        </header>
+
+        <dl class="resumo">
+            <div><dt>Formação</dt><dd>@a.Formacao</dd></div>
+            <div><dt>Orçamento</dt><dd>@ValorEuros.Formatar(plano.Orcamento - receita)</dd></div>
+            @if (vendidos.Count > 0)
+            {
+                <div><dt>Vendas</dt><dd>+ @ValorEuros.Formatar(receita)</dd></div>
+            }
+            <div><dt>Compras</dt><dd>@ValorEuros.Formatar(plano.Custo)</dd></div>
+            <div><dt>Sobra</dt><dd>@ValorEuros.Formatar(plano.Sobra)</dd></div>
+            <div><dt>Nota do time</dt><dd>@(nivelAntes?.ToString() ?? "—")@(nivelDepois != nivelAntes ? $" → {nivelDepois}" : "")</dd></div>
+            <div><dt>Prioridade</dt><dd>@prioridade</dd></div>
+            <div><dt>Idade máxima</dt><dd>@(Model.IdadeMax?.ToString() ?? "Sem limite")</dd></div>
+        </dl>
+
+        <section>
+            <h2>Plano de compras</h2>
+            @if (vendidos.Count > 0)
+            {
+                <p>Com a venda de @string.Join(", ", vendidos.Select(v => $"{v.Nome} ({ValorEuros.Formatar(v.Valor)})")).</p>
+            }
+            @if (plano.Compras.Count == 0)
+            {
+                <p>Nenhum reforço melhor cabe nesse orçamento.</p>
+            }
+            @foreach (var c in plano.Compras)
+            {
+                var (r, j) = (c.Reforco, c.Reforco.Jogador);
+                var (foto, _) = Model.Imagens.GetValueOrDefault(j.Id);
+                <article>
+                    <span class="foto">
+                        @if (!string.IsNullOrEmpty(foto))
+                        {
+                            <img src="@Url.FotoSrc(foto)" alt="" onerror="this.remove()" />
+                        }
+                    </span>
+                    <div class="quem">
+                        <h3>@j.Nome <span>@Nome(c.Funcao)</span></h3>
+                        <p>@j.Time@(j.Idade is int idade ? $", {idade} anos" : "")@(j.ContratoAte is { } fim ? $", contrato até {fim:dd/MM/yyyy}" : "")</p>
+                        <p>@(c.Substitui is { } sai ? $"Comparado com {sai.Nome} (nota {sai.Nota.Valor})" : "Ocupa vaga sem jogador avaliado")</p>
+                    </div>
+                    <div class="preco"><strong>@ValorEuros.Formatar(j.Valor!.Value)</strong>provável: @ValorEuros.Formatar(r.PrecoDe) a @ValorEuros.Formatar(r.PrecoAte)</div>
+                    <div class="nota @Cor(j.Nota.Valor)"><b>@j.Nota.Valor</b>@(r.Ganho is int g ? $"+{g}" : "")</div>
+                    <div class="razoes">
+                        @if (r.Motivos.Count > 0)
+                        {
+                            <div><h4>Por que contratar</h4><ul>@foreach (var m in r.Motivos)
+                            {
+                                <li>@m</li>
+                            }</ul></div>
+                        }
+                        @if (r.Atencao.Count > 0)
+                        {
+                            <div><h4>Atenção</h4><ul>@foreach (var m in r.Atencao)
+                            {
+                                <li>@m</li>
+                            }</ul></div>
+                        }
+                    </div>
+                </article>
+            }
+            @if (plano.Compras.Count > 0)
+            {
+                <p>Preço provável das compras: @ValorEuros.Formatar(plano.PrecoDe) a @ValorEuros.Formatar(plano.PrecoAte).@(plano.CabeComFolga ? " Cabe mesmo se todos saírem pelo preço mais alto." : " Se os clubes pedirem o preço mais alto, passa do orçamento.")@(plano.SemCompra.Count > 0 ? $" Sem compra para {string.Join(", ", plano.SemCompra.Select(DiretorEsportivoHelper.NomeFuncao))}." : "")</p>
+            }
+        </section>
+
+        <section class="inteira">
+            <h2>Elenco por posição</h2>
+            <p>Nota média dos titulares, de 1 a 99, comparando cada jogador com os da mesma posição nos últimos 12 meses.</p>
+            <table>
+                <thead><tr><th>Posição</th><th>Titulares hoje</th><th class="num">Hoje</th><th class="num">Com o plano</th><th class="num">Mudança</th></tr></thead>
+                <tbody>
+                    @foreach (var p in a.Antes)
+                    {
+                        var depois = a.Depois.First(x => x.Funcao == p.Funcao);
+                        <tr>
+                            <th>@Nome(p.Funcao)</th>
+                            <td>@(p.Titulares.Count == 0 ? "Sem jogador avaliado" : string.Join(", ", p.Titulares.Select(t => t.Improvisado ? $"{t.Jogador.Nome} (improvisado)" : $"{t.Jogador.Nome} ({t.Jogador.Nota.Valor})")))</td>
+                            <td class="num @Cor(p.Nivel)"><b>@(p.Nivel?.ToString() ?? "—")</b></td>
+                            <td class="num @Cor(depois.Nivel)"><b>@(depois.Nivel?.ToString() ?? "—")</b></td>
+                            <td class="num @Mudou(p.Nivel, depois.Nivel)">@DiretorEsportivoHelper.Variacao(p.Nivel, depois.Nivel)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        @if (a.Buscas.Any(b => b.Reforcos.Count > 0))
+        {
+            <section>
+                <h2>Opções por posição</h2>
+                <p>Para quando um nome do plano não der certo. Cada um cabe no orçamento sozinho.</p>
+                <table>
+                    <thead><tr><th>Jogador</th><th>Clube</th><th class="num">Idade</th><th class="num">Nota</th><th class="num">Valor</th><th class="num">Preço provável</th><th class="num">Contrato</th></tr></thead>
+                    @foreach (var b in a.Buscas.Where(b => b.Reforcos.Count > 0))
+                    {
+                        <tbody>
+                            <tr class="grupo"><th colspan="7">@Nome(b.Funcao)@(b.SolucaoNoElenco is { } casa ? $": teste antes {casa.Nome}, reserva com nota {casa.Nota.Valor}" : "")</th></tr>
+                            @foreach (var r in b.Reforcos)
+                            {
+                                <tr>
+                                    <td><b>@r.Jogador.Nome</b></td>
+                                    <td>@r.Jogador.Time</td>
+                                    <td class="num">@(r.Jogador.Idade?.ToString() ?? "—")</td>
+                                    <td class="num @Cor(r.Jogador.Nota.Valor)"><b>@r.Jogador.Nota.Valor</b></td>
+                                    <td class="num">@ValorEuros.Formatar(r.Jogador.Valor!.Value)</td>
+                                    <td class="num">@ValorEuros.Formatar(r.PrecoDe) a @ValorEuros.Formatar(r.PrecoAte)</td>
+                                    <td class="num">@(r.Jogador.ContratoAte?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </table>
+            </section>
+        }
+
+        @if (a.Contratos.Count > 0)
+        {
+            <section>
+                <h2>Contratos acabando ou vencidos no elenco</h2>
+                <ul>
+                    @foreach (var c in a.Contratos)
+                    {
+                        <li>@c.Nome (@DiretorEsportivoHelper.NomeFuncao(c.Funcao)): @(c.Emprestado ? "empréstimo" : "contrato") até @c.ContratoAte!.Value.ToString("dd/MM/yyyy")</li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <footer>
+            <p>O plano usa o valor de mercado do Transfermarkt nas compras e nas vendas. Ele não é o preço pedido pelo clube: o preço provável é a faixa em que ficou metade das compras desde 2023. Salário e luvas não entram na conta.</p>
+            @if (a.SemAvaliacao.Count > 0)
+            {
+                <p>@a.SemAvaliacao.Count @(a.SemAvaliacao.Count == 1 ? "jogador do elenco ficou" : "jogadores do elenco ficaram") sem nota, por ter menos de @NotaFuncaoService.MinMinutosPadrao minutos no período ou posição genérica no cadastro.</p>
+            }
+            @if (!a.LigasAjustadas)
+            {
+                <p>Faltam valores de mercado para comparar as ligas: as notas não consideram a força de cada campeonato.</p>
+            }
+        </footer>
+    </main>
+</body>
+</html>

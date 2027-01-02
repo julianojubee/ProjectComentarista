@@ -85,6 +85,9 @@ namespace ControleFutebolWeb.Tests.Authorization
         [InlineData("POST", "/Notas/Salvar")]
         [InlineData("POST", "/Competicoes/ToggleHome/1")]
         [InlineData("POST", "/Competicoes/SalvarCapa/1")]
+        [InlineData("POST", "/DiretorEsportivo/Observar")]
+        [InlineData("POST", "/DiretorEsportivo/Comentar")]
+        [InlineData("POST", "/DiretorEsportivo/Remover")]
         [InlineData("GET", "/Times/Details/1")]
         [InlineData("GET", "/Jogadores/Estatisticas/1")]
         public async Task Assinante_continua_podendo(string metodo, string url) =>

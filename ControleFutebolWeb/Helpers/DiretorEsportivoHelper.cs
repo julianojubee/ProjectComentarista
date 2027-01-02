@@ -87,6 +87,17 @@ namespace ControleFutebolWeb.Helpers
             "MC" => "meia central", "MEI" => "meia ofensivo", "PON" => "ponta", _ => "centroavante",
         };
 
+        /// <summary>NomeFuncao com inicial maiúscula, para título e tabela.</summary>
+        public static string TituloFuncao(string funcao)
+        {
+            var nome = NomeFuncao(funcao);
+            return char.ToUpperInvariant(nome[0]) + nome[1..];
+        }
+
+        /// <summary>"+5", "−3" ou vazio quando não mudou ou falta um dos lados.</summary>
+        public static string Variacao(int? antes, int? depois) =>
+            (depois - antes) switch { null or 0 => "", > 0 and var d => $"+{d}", var d => $"−{-d}" };
+
         // Quem cobre a vaga quando falta jogador da função. Goleiro e defesa não têm.
         private static readonly Dictionary<string, string[]> Vizinhas = new()
         {
@@ -116,9 +127,26 @@ namespace ControleFutebolWeb.Helpers
             Avaliado Jogador, int? Ganho, long PrecoDe, long PrecoAte, bool CabeComFolga,
             SituacaoContrato? Contrato, IReadOnlyList<string> Motivos, IReadOnlyList<string> Atencao);
 
-        /// <param name="Substitui">Contra quem o ganho é medido: o titular mais fraco ou, se houver, a solução do próprio elenco.</param>
+        /// <param name="Substitui">
+        /// Contra quem o ganho é medido: o titular mais fraco ou, se houver, a solução do
+        /// próprio elenco. Null quando há vaga sem jogador avaliado: o reforço a ocupa.
+        /// </param>
         /// <param name="SolucaoNoElenco">Reserva com nota bem melhor que o titular mais fraco: testar antes de comprar.</param>
         public sealed record Busca(string Funcao, Avaliado? Substitui, Avaliado? SolucaoNoElenco, int Candidatos, IReadOnlyList<Reforco> Reforcos);
+
+        /// <param name="Substitui">Ver Busca.Substitui.</param>
+        public sealed record Compra(string Funcao, Avaliado? Substitui, Reforco Reforco);
+
+        /// <param name="Custo">Soma dos valores de mercado das compras.</param>
+        /// <param name="PrecoDe">Soma dos preços prováveis, do menor ao maior.</param>
+        /// <param name="SemCompra">Posições buscadas que ficaram sem reforço: nada melhor coube.</param>
+        public sealed record Plano(
+            IReadOnlyList<Compra> Compras, long Orcamento, long Custo, long PrecoDe, long PrecoAte,
+            IReadOnlyList<string> SemCompra)
+        {
+            public long Sobra => Orcamento - Custo;
+            public bool CabeComFolga => PrecoAte <= Orcamento;
+        }
 
         /// <summary>
         /// Posições da formação, da mais fraca para a mais forte; as sem ninguém avaliado
@@ -149,10 +177,7 @@ namespace ControleFutebolWeb.Helpers
                         livres.Remove(j);
                     }
 
-            int? Nivel(string funcao) => titulares[funcao].Where(t => !t.Improvisado).Select(t => (double?)t.Jogador.Nota.Valor).Average() is { } media
-                ? (int)Math.Round(media) : null;
-
-            return vagas.Select(v => new Posicao(v.Key, v.Value, Nivel(v.Key),
+            return vagas.Select(v => new Posicao(v.Key, v.Value, Media(titulares[v.Key]),
                     titulares[v.Key], porMinutos.Where(j => j.Funcao == v.Key && livres.Contains(j)).ToList()))
                 .OrderBy(p => p.Nivel == null).ThenBy(p => p.Nivel).ThenBy(p => p.Funcao, StringComparer.Ordinal).ToList();
         }
@@ -166,8 +191,30 @@ namespace ControleFutebolWeb.Helpers
             Posicao posicao, IEnumerable<Avaliado> mercado, int timeId, long orcamento, DateOnly hoje,
             int? idadeMax = null, PrioridadeReforco prioridade = PrioridadeReforco.Equilibrado, int top = 5)
         {
-            var fraco = posicao.Titulares.Where(t => !t.Improvisado).Select(t => t.Jogador).OrderBy(j => j.Nota.Valor).FirstOrDefault();
-            var lado = posicao.Funcao == "LAT" ? fraco?.Lado : null;
+            var (substitui, emCasa, candidatos) = Selecionar(posicao, mercado, timeId, orcamento, idadeMax, prioridade);
+            return new Busca(posicao.Funcao, substitui, emCasa, candidatos.Count,
+                candidatos.Take(top).Select(j => Montar(j, substitui, orcamento, hoje)).ToList());
+        }
+
+        // Quem sai do time se chegar um reforço; null se ele entra numa vaga aberta.
+        private static Avaliado? MaisFraco(Posicao posicao)
+        {
+            var daFuncao = posicao.Titulares.Where(t => !t.Improvisado).Select(t => t.Jogador).ToList();
+            return daFuncao.Count < posicao.Vagas ? null : daFuncao.MinBy(j => j.Nota.Valor);
+        }
+
+        private static (Avaliado? Substitui, Avaliado? EmCasa, List<Avaliado> Candidatos) Selecionar(
+            Posicao posicao, IEnumerable<Avaliado> mercado, int timeId, long orcamento,
+            int? idadeMax, PrioridadeReforco prioridade)
+        {
+            var fraco = MaisFraco(posicao);
+            char? lado = null;
+            if (posicao.Funcao == "LAT")
+            {
+                // Só há lateral de um lado (o outro foi vendido, por exemplo): falta o outro.
+                var lados = posicao.Titulares.Where(t => !t.Improvisado).Select(t => t.Jogador.Lado).Distinct().ToList();
+                lado = lados is [{ } unico] && posicao.Vagas > 1 ? (unico == 'E' ? 'D' : 'E') : fraco?.Lado;
+            }
             bool MesmoLado(Avaliado j) => lado == null || j.Lado == null || j.Lado == lado;
             var emCasa = fraco == null ? null : posicao.Reservas
                 .Where(j => MesmoLado(j) && j.Nota.Valor >= fraco.Nota.Valor + GanhoMinimo).MaxBy(j => j.Nota.Valor);
@@ -181,10 +228,82 @@ namespace ControleFutebolWeb.Helpers
                     && (substitui == null || j.Nota.Valor >= substitui.Nota.Valor + GanhoMinimo))
                 .OrderByDescending(j => Pontos(j, orcamento, prioridade))
                 .ThenByDescending(j => j.Nota.Valor).ThenBy(j => j.Id).ToList();
-
-            return new Busca(posicao.Funcao, substitui, emCasa, candidatos.Count,
-                candidatos.Take(top).Select(j => Montar(j, substitui, orcamento, hoje)).ToList());
+            return (substitui, emCasa, candidatos);
         }
+
+        // Régua de quem ocupa uma vaga sem ninguém avaliado: um titular fraco. Com zero, a
+        // vaga aberta levaria todo o dinheiro.
+        private const int NotaDaVagaAberta = 35;
+
+        /// <summary>
+        /// Divide o orçamento: no máximo uma compra por posição, na combinação que soma mais
+        /// pontos de ganho sem passar do valor. Cada compra custa o valor de mercado.
+        /// </summary>
+        public static Plano Planejar(
+            IEnumerable<Posicao> posicoes, IReadOnlyCollection<Avaliado> mercado, int timeId, long orcamento, DateOnly hoje,
+            int? idadeMax = null, PrioridadeReforco prioridade = PrioridadeReforco.Equilibrado)
+        {
+            // Mochila com um item por grupo. Guarda só as combinações que nenhuma outra bate em
+            // custo e pontos; com os pontos em décimos, são no máximo alguns milhares.
+            var fronteira = new List<Combinacao> { new(0, 0, null, null, null, null) };
+            var buscadas = new List<string>();
+            foreach (var posicao in posicoes)
+            {
+                buscadas.Add(posicao.Funcao);
+                var (substitui, _, candidatos) = Selecionar(posicao, mercado, timeId, orcamento, idadeMax, prioridade);
+                var regua = substitui?.Nota.Valor ?? NotaDaVagaAberta;
+                var opcoes = SemDominadas(candidatos
+                    .Select(j => new Combinacao(j.Valor!.Value, (int)Math.Round(10 * (Pontos(j, orcamento, prioridade) - regua)), null, posicao.Funcao, substitui, j))
+                    .Where(o => o.Pontos > 0));
+                fronteira = SemDominadas(fronteira.Concat(
+                    from anterior in fronteira
+                    from o in opcoes
+                    where anterior.Custo + o.Custo <= orcamento
+                    select o with { Custo = anterior.Custo + o.Custo, Pontos = anterior.Pontos + o.Pontos, Anterior = anterior }));
+            }
+
+            var compras = new List<Compra>();
+            for (var c = fronteira[^1]; c?.Jogador != null; c = c.Anterior)
+                compras.Insert(0, new Compra(c.Funcao!, c.Substitui, Montar(c.Jogador, c.Substitui, orcamento, hoje)));
+
+            return new Plano(compras, orcamento, compras.Sum(c => c.Reforco.Jogador.Valor!.Value),
+                compras.Sum(c => c.Reforco.PrecoDe), compras.Sum(c => c.Reforco.PrecoAte),
+                buscadas.Except(compras.Select(c => c.Funcao)).ToList());
+        }
+
+        private sealed record Combinacao(long Custo, int Pontos, Combinacao? Anterior, string? Funcao, Avaliado? Substitui, Avaliado? Jogador);
+
+        // Do mais barato ao mais caro, só quem rende mais que todos os mais baratos.
+        private static List<Combinacao> SemDominadas(IEnumerable<Combinacao> combinacoes)
+        {
+            var ficam = new List<Combinacao>();
+            foreach (var c in combinacoes.OrderBy(c => c.Custo).ThenByDescending(c => c.Pontos))
+                if (ficam.Count == 0 || c.Pontos > ficam[^1].Pontos) ficam.Add(c);
+            return ficam;
+        }
+
+        /// <summary>A posição com o reforço já titular, no lugar do mais fraco ou na vaga aberta.</summary>
+        public static Posicao ComReforco(Posicao posicao, Avaliado reforco)
+        {
+            var titulares = posicao.Titulares.ToList();
+            var reservas = posicao.Reservas.ToList();
+            if (MaisFraco(posicao) is { } sai)
+            {
+                titulares.RemoveAll(t => t.Jogador == sai);
+                reservas.Insert(0, sai);
+            }
+            else if (titulares.Count >= posicao.Vagas)
+                titulares.Remove(titulares.Last(t => t.Improvisado));
+            titulares.Insert(0, new Titular(reforco, false));
+            return posicao with { Titulares = titulares, Reservas = reservas, Nivel = Media(titulares) };
+        }
+
+        /// <summary>Nota média dos titulares avaliados na própria função; null se não há nenhum.</summary>
+        public static int? NivelDoTime(IEnumerable<Posicao> posicoes) => Media(posicoes.SelectMany(p => p.Titulares));
+
+        private static int? Media(IEnumerable<Titular> titulares) =>
+            titulares.Where(t => !t.Improvisado).Select(t => (double?)t.Jogador.Nota.Valor).Average() is { } media
+                ? (int)Math.Round(media) : null;
 
         // Ordem da lista. A nota manda; o resto são poucos pontos, na mesma escala dela.
         private static double Pontos(Avaliado j, long orcamento, PrioridadeReforco prioridade)
@@ -221,7 +340,7 @@ namespace ControleFutebolWeb.Helpers
 
             atencao.AddRange(j.Nota.Parcelas.Where(p => p.Percentil <= 25)
                 .OrderByDescending(p => (50 - p.Percentil) * p.Peso).Take(2)
-                .Select(p => $"{Rotulo(p)}: melhor que só {Pct(p)}% da posição"));
+                .Select(p => $"{Rotulo(p)}: " + (p.Percentil < 1 ? "entre os piores da posição" : $"melhor que só {Pct(p)}% da posição")));
 
             SituacaoContrato? contrato = j.ContratoAte is { } fim ? ContratoJogadorHelper.Situacao(fim, hoje) : null;
             if (contrato is SituacaoContrato.Acabando or SituacaoContrato.NoFim)

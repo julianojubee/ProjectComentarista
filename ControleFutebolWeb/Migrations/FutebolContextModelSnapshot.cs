@@ -2393,6 +2393,51 @@ namespace ControleFutebolWeb.Migrations
                     b.ToTable("jogadores");
                 });
 
+            modelBuilder.Entity("ControleFutebolWeb.Models.JogadorObservado", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comentario");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criadoem");
+
+                    b.Property<int>("JogadorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("jogadorid");
+
+                    b.Property<int?>("NotaInicial")
+                        .HasColumnType("integer")
+                        .HasColumnName("notainicial");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuarioid");
+
+                    b.Property<long?>("ValorInicial")
+                        .HasColumnType("bigint")
+                        .HasColumnName("valorinicial");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JogadorId");
+
+                    b.HasIndex("UsuarioId", "JogadorId")
+                        .IsUnique();
+
+                    b.ToTable("jogadoresobservados");
+                });
+
             modelBuilder.Entity("ControleFutebolWeb.Models.JogadorTransferencias", b =>
                 {
                     b.Property<int>("JogadorId")
@@ -4582,6 +4627,25 @@ namespace ControleFutebolWeb.Migrations
                     b.Navigation("Selecao");
 
                     b.Navigation("Time");
+                });
+
+            modelBuilder.Entity("ControleFutebolWeb.Models.JogadorObservado", b =>
+                {
+                    b.HasOne("ControleFutebolWeb.Models.Jogador", "Jogador")
+                        .WithMany()
+                        .HasForeignKey("JogadorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ControleFutebolWeb.Models.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Jogador");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ControleFutebolWeb.Models.JogadorTransferencias", b =>

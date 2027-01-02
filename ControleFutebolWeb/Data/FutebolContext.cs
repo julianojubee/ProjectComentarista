@@ -47,6 +47,7 @@ namespace ControleFutebolWeb.Data
         public DbSet<CuriosidadeRegistrada> CuriosidadesRegistradas { get; set; }
         public DbSet<CompeticaoTopTierUsuario> CompeticoesTopTierUsuario { get; set; }
         public DbSet<TimeFavoritoUsuario> TimesFavoritosUsuario { get; set; }
+        public DbSet<JogadorObservado> JogadoresObservados { get; set; }
         public DbSet<CompeticaoHomeUsuario> CompeticoesHomeUsuario { get; set; }
         public DbSet<CompeticaoHeroUsuario> CompeticoesHeroUsuario { get; set; }
         public DbSet<SimulacaoJogoUsuario> SimulacoesJogoUsuario { get; set; }
@@ -337,6 +338,12 @@ namespace ControleFutebolWeb.Data
             modelBuilder.Entity<ObservacaoJogoTag>().HasIndex(o => new { o.JogadorId, o.UsuarioId });
             // Um favorito por time e usuário: dois cliques rápidos na estrela não duplicam.
             modelBuilder.Entity<TimeFavoritoUsuario>().HasIndex(f => new { f.UsuarioId, f.TimeId }).IsUnique();
+            // Idem na lista de observação do diretor esportivo.
+            modelBuilder.Entity<JogadorObservado>(entity =>
+            {
+                entity.HasIndex(o => new { o.UsuarioId, o.JogadorId }).IsUnique();
+                entity.Property(o => o.Comentario).HasMaxLength(JogadorObservado.MaximoComentario);
+            });
             // Contador de acessos da área pública: uma linha por (ferramenta, dia).
             // ÚNICO porque o incremento é um upsert — duas requisições simultâneas do
             // mesmo dia não podem criar duas linhas para a mesma ferramenta.

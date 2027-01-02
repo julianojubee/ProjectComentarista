@@ -120,6 +120,94 @@ namespace ControleFutebolWeb.Tests.Helpers
             Assert.Null(Assert.Single(r.Reforcos).Ganho);
         }
 
+        [Theory]
+        [InlineData(40, 45, "+5")]
+        [InlineData(45, 40, "−5")]
+        [InlineData(40, 40, "")]
+        [InlineData(null, 40, "")]
+        [InlineData(40, null, "")]
+        public void Variacao_so_aparece_quando_mudou(int? antes, int? depois, string esperado) =>
+            Assert.Equal(esperado, Variacao(antes, depois));
+
+        private static Posicao P(string funcao, int nota, int id) =>
+            new(funcao, 1, nota, [new Titular(J(id, funcao, nota), false)], []);
+
+        [Fact]
+        public void Plano_divide_o_dinheiro_pela_soma_dos_ganhos_e_nao_gasta_tudo_no_melhor()
+        {
+            var mercado = new[]
+            {
+                J(10, "VOL", 90, time: 2, valor: 10_000_000), J(11, "VOL", 75, time: 2, valor: 5_000_000),
+                J(20, "ATA", 70, time: 2, valor: 5_000_000), J(21, "ATA", 60, time: 2, valor: 1_000_000),
+            };
+
+            var r = Planejar([P("VOL", 40, 1), P("ATA", 40, 2)], mercado, 1, 10_000_000, Hoje, prioridade: PrioridadeReforco.ProntoParaJogar);
+
+            Assert.Equal([11, 20], r.Compras.Select(c => c.Reforco.Jogador.Id));   // 35 + 30 > 50
+            Assert.Equal((10_000_000, 0, false), (r.Custo, r.Sobra, r.CabeComFolga));
+            Assert.Empty(r.SemCompra);
+        }
+
+        [Fact]
+        public void Plano_bate_com_a_forca_bruta()
+        {
+            var sorte = new Random(7);
+            for (var rodada = 0; rodada < 40; rodada++)
+            {
+                var funcoes = new[] { "VOL", "ATA", "ZAG", "MEI" };
+                var mercado = funcoes.SelectMany((f, i) => Enumerable.Range(0, 7).Select(n =>
+                    J(100 * i + n + 10, f, sorte.Next(30, 99), time: 2, valor: sorte.Next(1, 90) * 100_000))).ToList();
+                const long orcamento = 12_000_000;
+
+                var r = Planejar(funcoes.Select((f, i) => P(f, 40, i + 1)), mercado, 1, orcamento, Hoje, prioridade: PrioridadeReforco.ProntoParaJogar);
+
+                var somas = new List<(long Custo, int Ganho)> { (0, 0) };
+                foreach (var f in funcoes)
+                    somas = somas.Concat(from s in somas from j in mercado
+                                         where j.Funcao == f && j.Nota.Valor >= 40 + GanhoMinimo
+                                         select (s.Custo + j.Valor!.Value, s.Ganho + j.Nota.Valor - 40)).ToList();
+                Assert.Equal(somas.Where(s => s.Custo <= orcamento).Max(s => s.Ganho), r.Compras.Sum(c => c.Reforco.Ganho!.Value));
+                Assert.True(r.Custo <= orcamento);
+            }
+        }
+
+        [Fact]
+        public void Plano_diz_qual_posicao_ficou_sem_compra()
+        {
+            var r = Planejar([P("VOL", 40, 1), P("ATA", 95, 2)], [J(10, "VOL", 60, time: 2), J(20, "ATA", 96, time: 2)], 1, 5_000_000, Hoje);
+
+            Assert.Equal("VOL", Assert.Single(r.Compras).Funcao);
+            Assert.Equal(["ATA"], r.SemCompra);
+            Assert.Empty(Planejar([P("VOL", 40, 1)], [], 1, 5_000_000, Hoje).Compras);
+        }
+
+        [Fact]
+        public void Reforco_entra_no_lugar_do_mais_fraco_ou_na_vaga_aberta()
+        {
+            var novo = J(10, "ZAG", 80, time: 2);
+            var cheia = new Posicao("ZAG", 2, 50, [new Titular(J(1, "ZAG", 60), false), new Titular(J(2, "ZAG", 40), false)], []);
+            var aberta = new Posicao("PON", 2, 60, [new Titular(J(3, "PON", 60), false), new Titular(J(4, "ATA", 10), true)], []);
+
+            var r = ComReforco(cheia, novo);
+            Assert.Equal([10, 1], r.Titulares.Select(t => t.Jogador.Id));
+            Assert.Equal((70, 2), (r.Nivel, r.Reservas[0].Id));
+
+            // O improvisado sai, e não o ponta de verdade.
+            Assert.Equal([10, 3], ComReforco(aberta, novo).Titulares.Select(t => t.Jogador.Id));
+            Assert.Equal(67, NivelDoTime([r, aberta]));   // (80 + 60 + 60) / 3
+        }
+
+        [Fact]
+        public void Sem_lateral_de_um_lado_a_busca_e_pelo_lado_que_falta()
+        {
+            var so = new Posicao("LAT", 2, 60, [new Titular(J(1, "LAT", 60, lado: 'D'), false)], []);
+
+            var r = Buscar(so, [J(10, "LAT", 90, time: 2, lado: 'D'), J(11, "LAT", 50, time: 2, lado: 'E')], 1, 5_000_000, Hoje);
+
+            Assert.Null(r.Substitui);
+            Assert.Equal(11, Assert.Single(r.Reforcos).Jogador.Id);
+        }
+
         [Fact]
         public void Improvisado_nao_serve_de_comparacao()
         {

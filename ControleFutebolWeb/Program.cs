@@ -99,6 +99,7 @@ internal class Program
         builder.Services.AddScoped<SimilaridadeJogadorService>();
         builder.Services.AddScoped<NotaFuncaoService>();
         builder.Services.AddScoped<DiretorEsportivoService>();
+        builder.Services.AddScoped<ObservadosService>();
         builder.Services.AddScoped<RatingAutomaticoService>();
         builder.Services.AddScoped<TransmissaoJogoService>();
         builder.Services.AddScoped<PainelJogoService>();
