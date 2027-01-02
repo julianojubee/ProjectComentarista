@@ -14,7 +14,7 @@ namespace ControleFutebolWeb.Controllers
     // Área PÚBLICA para criadores de conteúdo (/creators) — a terceira parte do
     // site acessível sem login, junto do blog e de /analise/{token}.
     //
-    // São seis ferramentas de tela, todas de leitura:
+    // São sete ferramentas de tela, todas de leitura:
     //   /creators/escalacao   — Match Up: escolhe dois times, o campo vem montado
     //                           com a última escalação registrada de cada um e o
     //                           creator arrasta à vontade;
@@ -23,7 +23,9 @@ namespace ControleFutebolWeb.Controllers
     //   /creators/tabelas     — classificação de uma competição/temporada;
     //   /creators/jogos-hoje  — os jogos de um dia, com placar ao vivo e gols;
     //   /creators/simulador   — tabela recalculada com os placares que o visitante
-    //                           imagina (que ficam no navegador dele).
+    //                           imagina (que ficam no navegador dele);
+    //   /creators/fm27        — lê um save do Football Manager 27 no navegador do
+    //                           visitante e monta o painel (nada passa pelo servidor).
     //
     // [AllowAnonymous] é obrigatório: o AuthorizeFilter global (Program.cs) exige
     // autenticação em tudo por padrão. O controller também é isento do
@@ -87,6 +89,11 @@ namespace ControleFutebolWeb.Controllers
                 ProximoJogo = proximo == null ? null : DateHelper.FormatarData(proximo, "HH:mm"),
             });
         }
+
+        // GET /creators/fm27 — só a página: o save é lido no navegador por
+        // wwwroot/fm27 (versão adaptada de um projeto MIT, ver LICENCAS.txt).
+        [HttpGet("fm27")]
+        public IActionResult Fm27() => View();
 
         // ── Match Up ──────────────────────────────────────────────────────────
 

@@ -332,6 +332,10 @@ internal class Program
             // O editor de lance (/EditorLance) também toca arquivo do disco, mas não usa
             // o YouTube: ganha só o blob: e continua sem script nem frame de fora.
             var tocaArquivoLocal = telaDeVideo || context.Request.Path.StartsWithSegments("/EditorLance");
+            // O leitor de saves do FM27 roda Python em WebAssembly e carrega módulos por
+            // blob:. O worker obedece à política do próprio arquivo, então só /fm27 (os
+            // estáticos) ganha isso; a página /creators/fm27 segue com a estrita.
+            var leitorDeSave = context.Request.Path.StartsWithSegments("/fm27");
             const string origensYoutube = "https://www.youtube.com https://www.youtube-nocookie.com";
 
             // Content-Security-Policy: trava origens de recursos. Mantém 'unsafe-inline'
@@ -341,7 +345,8 @@ internal class Program
                 "default-src 'self'; " +
                 // Permite imagens externas via HTTPS (escudos/logos colados por URL) e data:.
                 "img-src 'self' data: https:; " +
-                "script-src 'self' 'unsafe-inline'" + (telaDeVideo ? " " + origensYoutube : "") + "; " +
+                "script-src 'self' 'unsafe-inline'" + (telaDeVideo ? " " + origensYoutube : "") +
+                    (leitorDeSave ? " 'wasm-unsafe-eval' blob:" : "") + "; " +
                 // 'unsafe-inline' + Google Fonts (usado via @import em algumas telas).
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
                 "font-src 'self' data: https://fonts.gstatic.com; " +

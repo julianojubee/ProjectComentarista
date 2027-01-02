@@ -34,6 +34,7 @@ namespace ControleFutebolWeb.Filters
             ["Creators.Tabelas"] = "tabelas",
             ["Creators.JogosHoje"] = "jogos-hoje",
             ["Creators.Simulador"] = "simulador",
+            ["Creators.Fm27"] = "fm27",
             ["Nba.Index"] = "nba-jogos",
             ["Nba.Classificacao"] = "nba-classificacao",
             ["Nba.Estatisticas"] = "nba-estatisticas",

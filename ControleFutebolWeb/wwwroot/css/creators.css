@@ -206,6 +206,16 @@ body { font-family: 'Barlow', Arial, sans-serif; }
 .crh-item:hover .crh-item-nome { color: var(--gold-ink); }
 .crh-item-txt { display: block; font-size: .88rem; color: var(--text-dim); margin-top: 2px; }
 
+/* Chamada do FM27: fala com outro público, por isso fica fora da lista */
+.crh-fm {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap;
+    margin-top: 18px; padding: 20px 24px; border-radius: 14px; text-decoration: none; color: rgba(255,255,255,.76);
+    background: linear-gradient(135deg, #0a1628 0%, #0f2040 100%);
+}
+.crh-fm:hover { box-shadow: 0 0 0 1px #d4a520; }
+.crh-fm-txt { flex: 1 1 320px; display: grid; gap: 4px; font-size: .95rem; line-height: 1.5; }
+.crh-fm-nome { font-family: 'Barlow Condensed', Arial, sans-serif; font-size: 1.6rem; font-weight: 800; line-height: 1.1; color: #f2f5fa; }
+
 @media (max-width: 860px) {
     .crh-topo, .crh-grade { grid-template-columns: 1fr; }
     .crh-hoje { min-width: 0; }

@@ -1,0 +1,124 @@
+@using System.Text.Json
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versao
+@{
+    Layout = "_LayoutCreators";
+    ViewData["Title"] = "Análise de save do FM27";
+    ViewData["Ferramenta"] = "fm27";
+    // O leitor pesa uns 7 MB: com ?v= ele fica em cache e só é baixado de novo quando mudar.
+    string V(string arquivo) => Versao.AddFileVersionToPath(Context.Request.PathBase, "/fm27/" + arquivo);
+    var urls = new
+    {
+        motor = V("motor.js"),
+        leitor = V("leitor.py.txt"),
+        painel = V("painel.html.txt"),
+        pecas = new[] { "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json", "fmsave.whl" }
+            .ToDictionary(p => p, p => V(p + ".gz")),
+    };
+}
+
+@section Meta {
+    <meta name="description" content="Solte o seu save do Football Manager 27 e veja nota de 1 a 99 para cada jogador, análise do time, adversários e contratações. Grátis, sem instalar nada, e o save não sai do seu computador." />
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/creators-fm27.css" asp-append-version="true" />
+}
+
+<div id="fm27" data-urls="@JsonSerializer.Serialize(urls)">
+    <div class="cr-wrap" id="fm-inicio">
+        <div class="fm-grade">
+            <div class="fm-esq">
+                <h1 class="cr-titulo fm-titulo">Seu save do FM27 vira análise</h1>
+                <p class="cr-sub">
+                    Nota de 1 a 99 para cada jogador, tirada das estatísticas de jogo e não dos atributos.
+                    Mais o raio-x do seu time, do próximo adversário e de quem vale contratar.
+                </p>
+
+                <section id="fm-escolha" aria-label="Escolher o save">
+                    <div class="fm-area" id="fm-area">
+                        <strong>Arraste o seu save para cá</strong>
+                        <span>O arquivo termina em .fm. Use um save no meio da temporada, com algumas rodadas já jogadas.</span>
+                        <button type="button" class="fm-btn" id="fm-escolher">Escolher meu save</button>
+                        <input id="fm-arquivo" type="file" accept=".fm" hidden />
+                    </div>
+                    <p class="fm-aviso" id="fm-aviso" role="alert" hidden></p>
+                    <div class="fm-linha" id="fm-anterior" hidden>
+                        <span id="fm-anterior-texto"></span>
+                        <button type="button" class="fm-btn" id="fm-reabrir">Reabrir</button>
+                        <button type="button" class="fm-btn fm-btn-2" id="fm-reler">Ler o save de novo</button>
+                    </div>
+                    <div class="fm-linha">
+                        <span id="fm-escudos-texto">Escudos dos clubes (opcional): escolha a sua pasta “logos” uma vez, e ela fica guardada.</span>
+                        <button type="button" class="fm-btn fm-btn-2" id="fm-escudos">Escolher pasta</button>
+                        <input id="fm-pasta" type="file" webkitdirectory hidden />
+                    </div>
+                    <p class="fm-celular">Abra esta página em um computador: o save é grande demais para o celular.</p>
+                </section>
+
+                <section class="fm-leitura" id="fm-leitura" aria-live="polite" hidden>
+                    <h2 id="fm-etapa">Preparando…</h2>
+                    <div class="fm-barra" id="fm-barra" role="progressbar" aria-label="Leitura do save" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+                    <p id="fm-nota">Leva alguns minutos. Deixe esta aba aberta, na frente.</p>
+                    <p class="fm-aviso" id="fm-erro" hidden></p>
+                    <div class="fm-acoes" id="fm-fim" hidden>
+                        <button type="button" class="fm-btn" id="fm-abrir">Abrir meu painel</button>
+                        <button type="button" class="fm-btn fm-btn-2" id="fm-guardar">Baixar a página</button>
+                        <button type="button" class="fm-btn fm-btn-2" id="fm-outro">Ler outro save</button>
+                    </div>
+                    <details>
+                        <summary>Detalhes da leitura</summary>
+                        <pre id="fm-diario"></pre>
+                    </details>
+                </section>
+
+                <div class="fm-duvidas">
+                    <details>
+                        <summary>Onde fica o meu save?</summary>
+                        <p>No Windows, em <code>Documentos\Sports Interactive\Football Manager 27\games</code>.</p>
+                    </details>
+                    <details>
+                        <summary>O save é enviado para o site?</summary>
+                        <p>Não. Ele é lido dentro do seu navegador e não é alterado. O último painel fica guardado só neste computador.</p>
+                    </details>
+                    <details>
+                        <summary>Os números são confiáveis?</summary>
+                        <p>Eles saem do próprio save. A ferramenta é nova e foi testada em poucos saves: confira no jogo os números importantes.</p>
+                    </details>
+                </div>
+            </div>
+
+            <div class="fm-dir">
+                <figure class="fm-tela">
+                    <img src="~/fm27/exemplo-ficha.webp" asp-append-version="true" width="1440" height="900" alt="Ficha de um jogador no painel, com a nota e os percentis de cada estatística" />
+                    <figcaption>Ficha do jogador: a nota e de onde ela vem</figcaption>
+                </figure>
+                <figure class="fm-tela">
+                    <img src="~/fm27/exemplo-time.webp" asp-append-version="true" width="1440" height="900" loading="lazy" alt="Página do time no painel, com os números por fase do jogo comparados ao campeonato" />
+                    <figcaption>Seu time comparado com o campeonato, fase por fase</figcaption>
+                </figure>
+            </div>
+        </div>
+
+        <p class="fm-creditos">
+            Adaptado do projeto aberto <a href="https://github.com/datascopefm27/data-scope-fm27" rel="noopener" target="_blank">Data Scope FM27</a>, com o leitor de saves fmsave.
+            <a href="~/fm27/LICENCAS.txt" asp-append-version="true" target="_blank">Licenças</a>.
+            Football Manager é marca da Sports Interactive / SEGA. Esta ferramenta não é oficial.
+        </p>
+    </div>
+
+    <section id="fm-painel" aria-label="Painel do save" hidden>
+        <div class="fm-ferramentas">
+            <b id="fm-nome"></b>
+            <button type="button" class="fm-btn" id="fm-mudou" hidden>O save mudou no jogo: atualizar</button>
+            <button type="button" class="fm-btn fm-btn-2" id="fm-atualizar">Ler o save de novo</button>
+            <button type="button" class="fm-btn fm-btn-2" id="fm-trocar">Outro save</button>
+            <button type="button" class="fm-btn fm-btn-2" id="fm-baixar">Baixar a página</button>
+        </div>
+        @* Sem allow-same-origin de propósito: o painel é montado com o conteúdo do save (ver creators-fm27.js). *@
+        <iframe id="fm-quadro" title="Painel do save" sandbox="allow-scripts allow-downloads allow-modals"></iframe>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/creators-fm27.js" asp-append-version="true"></script>
+}
