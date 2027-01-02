@@ -50,7 +50,7 @@ namespace ControleFutebolWeb.Controllers
             _userManager = userManager;
         }
 
-        // GET: /DiretorEsportivo?timeId=2&orcamento=5.5&formacao=4-3-3&idadeMax=29&prioridade=Promessa&funcoes=VOL&funcoes=PON&competicoes=1&competicoes=90&contrato=6&vendas=10&vendas=11
+        // GET: /DiretorEsportivo?timeId=2&orcamento=5.5&formacao=4-3-3&idadeMax=29&prioridade=Promessa&funcoes=VOL&funcoes=PON&competicoes=1&competicoes=90&nacionalidades=1&contrato=6&vendas=10&vendas=11
         public async Task<IActionResult> Index([FromQuery] DiretorEsportivoFiltro filtro, CancellationToken ct) =>
             View(await MontarAsync(filtro, ct));
 
@@ -76,6 +76,7 @@ namespace ControleFutebolWeb.Controllers
                 .OrderBy(t => t.Nome).Select(t => new { t.Id, t.Nome, t.EscudoUrl }).ToListAsync(ct);
 
             var ligas = await _diretor.LigasAsync(ct);
+            var paises = await _diretor.NacionalidadesAsync(ct);
 
             var prioridade = Enum.IsDefined(filtro.Prioridade) ? filtro.Prioridade : PrioridadeReforco.Equilibrado;
             var formacao = string.IsNullOrWhiteSpace(filtro.Formacao) ? null : filtro.Formacao;
@@ -89,8 +90,10 @@ namespace ControleFutebolWeb.Controllers
                 Prioridade = prioridade,
                 Funcoes = filtro.Funcoes.Where(f => !string.IsNullOrEmpty(f)).Distinct().ToList(),
                 Competicoes = filtro.Competicoes.Distinct().ToList(),
+                Nacionalidades = filtro.Nacionalidades.Distinct().ToList(),
                 Contrato = filtro.Contrato,
                 Ligas = ligas,
+                Paises = paises,
                 Contratos = new SelectList(PrazosContrato, "Key", "Value", filtro.Contrato),
                 Times = new SelectList(times, "Id", "Nome", timeId),
                 Formacoes = new SelectList(DiretorEsportivoHelper.FormacoesConhecidas.Order(StringComparer.Ordinal), formacao),
@@ -106,6 +109,7 @@ namespace ControleFutebolWeb.Controllers
                 : idadeMax is < 16 or > 45 ? "A idade máxima vai de 16 a 45 anos."
                 : vm.Contrato is int meses && !PrazosContrato.ContainsKey(meses) ? "Escolha um prazo de contrato da lista."
                 : vm.Competicoes.Any(id => ligas.All(l => l.Id != id)) ? "Alguma competição escolhida não está mais na lista. Escolha de novo."
+                : vm.Nacionalidades.Any(id => paises.All(p => p.Id != id)) ? "Alguma nacionalidade escolhida não está mais na lista. Escolha de novo."
                 : null;
             if (vm.Erro != null) return vm;
 
@@ -114,7 +118,7 @@ namespace ControleFutebolWeb.Controllers
                 vm.Analise = await _diretor.AnalisarAsync(new(timeId!.Value, (long)(orcamento!.Value * 1_000_000), formacao,
                     idadeMax, prioridade, vm.Funcoes.Count > 0 ? vm.Funcoes : null, filtro.Vendas,
                     vm.Competicoes.Count > 0 ? ligas.Where(l => vm.Competicoes.Contains(l.Id)).SelectMany(l => l.Clubes).ToHashSet() : null,
-                    vm.Contrato), ct);
+                    vm.Contrato, vm.Nacionalidades.Count > 0 ? vm.Nacionalidades : null), ct);
             }
             catch (ArgumentException ex)
             {

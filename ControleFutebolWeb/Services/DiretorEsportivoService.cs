@@ -32,11 +32,13 @@ namespace ControleFutebolWeb.Services
         /// <param name="Funcoes">Posições a reforçar (GOL, ZAG...); null = as mais fracas e as que perderem titular nas vendas.</param>
         /// <param name="Vendas">Jogadores do elenco a vender pelo valor de mercado; quem não pode ser vendido é ignorado.</param>
         /// <param name="ClubesDoMercado">De que clubes podem vir os reforços; null = de qualquer um.</param>
+        /// <param name="Nacionalidades">Só reforços destas nacionalidades, de qualquer clube: com ela, ClubesDoMercado não conta. Null = qualquer uma.</param>
         /// <param name="ContratoMeses">Só reforços com contrato vencido ou que acaba em até tantos meses; null = qualquer contrato.</param>
         public sealed record Pedido(
             int TimeId, long Orcamento, string? Formacao = null, int? IdadeMax = null,
             PrioridadeReforco Prioridade = PrioridadeReforco.Equilibrado, IReadOnlyCollection<string>? Funcoes = null,
-            IReadOnlyCollection<int>? Vendas = null, IReadOnlySet<int>? ClubesDoMercado = null, int? ContratoMeses = null);
+            IReadOnlyCollection<int>? Vendas = null, IReadOnlySet<int>? ClubesDoMercado = null, int? ContratoMeses = null,
+            IReadOnlyCollection<int>? Nacionalidades = null);
 
         /// <summary>Na ordem da tela: por região, com as principais primeiro.</summary>
         /// <param name="Clubes">Os da última temporada com jogos nos últimos 12 meses.</param>
@@ -58,6 +60,21 @@ namespace ControleFutebolWeb.Services
             int TimeId, string Time, string Formacao, IReadOnlyList<Posicao> Posicoes, IReadOnlyList<Busca> Buscas,
             Plano Plano, IReadOnlyList<Posicao> Antes, IReadOnlyList<Posicao> Depois, IReadOnlyList<Vendavel> Vendaveis,
             IReadOnlyList<SemNota> SemAvaliacao, IReadOnlyList<Avaliado> Contratos, bool LigasAjustadas);
+
+        public sealed record Pais(int Id, string Nome);
+
+        /// <summary>Nacionalidades de quem jogou nos últimos 12 meses e tem valor de mercado, das mais comuns para as mais raras.</summary>
+        public async Task<IReadOnlyList<Pais>> NacionalidadesAsync(CancellationToken ct = default)
+        {
+            var inicio = DateTime.UtcNow.AddYears(-1);
+            var ativos = _context.EstatisticasJogador
+                .Where(e => e.Minutos > 0 && e.Jogo.Data >= inicio && !e.Jogo.Competicao!.EhSelecaoNacional).Select(e => e.JogadorId);
+            return (await _context.Jogadores.AsNoTracking()
+                    .Where(j => j.NacionalidadeId != null && j.ValorMercado > 0 && !j.Falecido && !j.Aposentado && ativos.Contains(j.Id))
+                    .GroupBy(j => new { Id = j.NacionalidadeId!.Value, j.Nacionalidade!.Nome })
+                    .Select(g => new { g.Key.Id, g.Key.Nome, Jogadores = g.Count() }).ToListAsync(ct))
+                .OrderByDescending(n => n.Jogadores).ThenBy(n => n.Nome).Select(n => new Pais(n.Id, n.Nome)).ToList();
+        }
 
         /// <summary>
         /// Ligas de clubes com estatística nos últimos 12 meses, para escolher de onde vêm os reforços. Copa
@@ -111,7 +128,7 @@ namespace ControleFutebolWeb.Services
                 {
                     var (j, n) = (x.Jogador, resultado.Notas[x.Jogador.Id]);
                     return new Avaliado(j.Id, j.Nome, j.TimeId, x.Time, j.Idade > 0 ? j.Idade : null, n.Funcao, n.Minutos,
-                        n.Nota, j.ValorMercado, j.ContratoAte, !string.IsNullOrWhiteSpace(j.EmprestadoPor), PosicaoDetalhadaHelper.Lado(j));
+                        n.Nota, j.ValorMercado, j.ContratoAte, !string.IsNullOrWhiteSpace(j.EmprestadoPor), PosicaoDetalhadaHelper.Lado(j), j.NacionalidadeId);
                 }).ToList();
 
             var elenco = avaliados.Where(j => j.TimeId == time.Id).ToList();
@@ -147,7 +164,9 @@ namespace ControleFutebolWeb.Services
             var alvos = posicoes.Where(p => funcoes.Contains(p.Funcao)).ToList();
 
             // Os filtros valem só para quem chega: a nota continua comparando com todos da posição.
-            var mercado = avaliados.Where(j => (pedido.ClubesDoMercado == null || pedido.ClubesDoMercado.Contains(j.TimeId))
+            var mercado = avaliados.Where(j => (pedido.Nacionalidades != null
+                    ? j.NacionalidadeId is int pais && pedido.Nacionalidades.Contains(pais)
+                    : pedido.ClubesDoMercado == null || pedido.ClubesDoMercado.Contains(j.TimeId))
                 && (pedido.ContratoMeses is not int meses || ContratoAcabaEm(j.ContratoAte, hoje, meses))).ToList();
             var plano = Planejar(alvos, mercado, time.Id, orcamento, hoje, pedido.IdadeMax, pedido.Prioridade);
             var compras = plano.Compras.ToDictionary(c => c.Funcao, c => c.Reforco.Jogador);

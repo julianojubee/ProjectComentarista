@@ -46,6 +46,9 @@
 .de-ligas .de-sub { margin: 6px 0 10px; }
 .de-ligas .de-secundario { margin-left: 6px; }
 .de-ligas .de-funcoes { margin-bottom: 12px; }
+.de-ligas + .de-ligas { margin-top: 2px; }
+.de-achar { max-width: 320px; margin-bottom: 10px; }
+#de-paises .de-funcoes { max-height: 240px; overflow-y: auto; padding: 2px; }
 .de-btn {
     min-height: 40px; padding: 8px 20px; border: 0; border-radius: 8px; background: #d4a520; color: #141414;
     font-family: inherit; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer;

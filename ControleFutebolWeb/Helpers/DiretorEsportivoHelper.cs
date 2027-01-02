@@ -112,7 +112,7 @@ namespace ControleFutebolWeb.Helpers
         /// <param name="Emprestado">O clube atual não é o dono: não pode vender.</param>
         public sealed record Avaliado(
             int Id, string Nome, int TimeId, string Time, int? Idade, string Funcao, int Minutos,
-            NotaFuncaoHelper.Nota Nota, long? Valor, DateOnly? ContratoAte, bool Emprestado, char? Lado = null);
+            NotaFuncaoHelper.Nota Nota, long? Valor, DateOnly? ContratoAte, bool Emprestado, char? Lado = null, int? NacionalidadeId = null);
 
         /// <param name="Improvisado">
         /// É de uma função vizinha. A nota é a da função dele, então não entra no nível da

@@ -19,6 +19,7 @@
         contrato = Model.Contrato,
         funcoes = funcao,
     }) + string.Concat(Model.Competicoes.Select(c => $"&competicoes={c}"))
+        + string.Concat(Model.Nacionalidades.Select(n => $"&nacionalidades={n}"))
         + string.Concat(Model.Analise!.Vendaveis.Where(v => v.Vendido).Select(v => $"&vendas={v.Id}"));
 }
 
@@ -61,9 +62,9 @@
                 @Html.DropDownList("contrato", Model.Contratos, "Qualquer um", new { @class = "de-controle" })
             </div>
         </div>
-        <details class="de-ligas" id="de-ligas">
-            <summary>Competições dos reforços: <b id="de-ligas-texto">@(Model.TextoCompeticoes ?? "todas")</b></summary>
-            <p class="de-sub">Só entram jogadores dos clubes que disputam as competições marcadas. Nenhuma marcada vale como todas. <button type="button" class="de-secundario" id="de-ligas-limpar">Limpar</button></p>
+        <details class="de-ligas" data-plural="competições" data-vazio="todas" id="de-ligas">
+            <summary>Competições dos reforços: <b data-resumo>@(Model.Nacionalidades.Count > 0 ? "qualquer uma, pela nacionalidade" : Model.TextoCompeticoes ?? "todas")</b></summary>
+            <p class="de-sub">Só entram jogadores dos clubes que disputam as competições marcadas. Nenhuma marcada vale como todas. <button type="button" class="de-secundario" data-limpar>Limpar</button></p>
             @foreach (var bloco in Model.Ligas.GroupBy(l => RegiaoCompeticaoHelper.Bloco(l.Regiao)))
             {
                 <fieldset class="de-funcoes">
@@ -75,6 +76,17 @@
                     }
                 </fieldset>
             }
+        </details>
+        <details class="de-ligas" data-plural="nacionalidades" data-vazio="todas" id="de-paises">
+            <summary>Nacionalidades dos reforços: <b data-resumo>@(Model.TextoNacionalidades ?? "todas")</b></summary>
+            <p class="de-sub">Com alguma marcada, a busca pega os jogadores dessas nacionalidades em qualquer liga, e as competições marcadas acima não contam. <button type="button" class="de-secundario" data-limpar>Limpar</button></p>
+            <input type="search" class="de-controle de-achar" id="de-achar-pais" placeholder="Buscar nacionalidade…" aria-label="Buscar nacionalidade" autocomplete="off" />
+            <fieldset class="de-funcoes" aria-label="Nacionalidades">
+                @foreach (var p in Model.Paises)
+                {
+                    <label><input type="checkbox" name="nacionalidades" value="@p.Id" data-nome="@p.Nome" checked="@Model.Nacionalidades.Contains(p.Id)" /><span>@p.Nome</span></label>
+                }
+            </fieldset>
         </details>
         <div class="de-linha">
             <fieldset class="de-funcoes">
@@ -110,9 +122,9 @@
                 <div>
                     <h2><a asp-controller="Times" asp-action="Details" asp-route-id="@a.TimeId">@a.Time</a></h2>
                     <p>@a.Formacao@(Model.Formacao == null ? " (a mais usada)" : "") · orçamento de @ValorEuros.Formatar((long)(Model.Orcamento!.Value * 1_000_000))@(vendidos.Count > 0 ? $" + {ValorEuros.Formatar(vendidos.Sum(v => v.Valor))} em vendas" : "")</p>
-                    @if (Model.TextoCompeticoes != null || Model.TextoContrato != null)
+                    @if (Model.TextoCompeticoes != null || Model.TextoNacionalidades != null || Model.TextoContrato != null)
                     {
-                        <p>Reforços: @(Model.TextoCompeticoes ?? "todas as competições")@(Model.TextoContrato != null ? $" · contrato {Model.TextoContrato}" : "")</p>
+                        <p>Reforços: @(Model.TextoNacionalidades != null ? $"{Model.TextoNacionalidades}, em qualquer competição" : Model.TextoCompeticoes ?? "todas as competições")@(Model.TextoContrato != null ? $" · contrato {Model.TextoContrato}" : "")</p>
                     }
                 </div>
                 <div class="de-saidas">
@@ -204,7 +216,7 @@
                 <h2 id="de-plano">Plano de compras</h2>
                 @if (plano.Compras.Count == 0)
                 {
-                    <div class="de-vazio">Nenhum reforço melhor cabe nesse orçamento. Aumente o valor, simule uma venda ou abra os filtros de competição, contrato e idade.</div>
+                    <div class="de-vazio">Nenhum reforço melhor cabe nesse orçamento. Aumente o valor, simule uma venda ou abra os filtros de competição, nacionalidade, contrato e idade.</div>
                 }
                 else
                 {
@@ -327,7 +339,7 @@
 
                     @if (b.Reforcos.Count == 0)
                     {
-                        <div class="de-vazio">Ninguém melhor cabe nesse orçamento. Aumente o valor ou abra os filtros de competição, contrato e idade.</div>
+                        <div class="de-vazio">Ninguém melhor cabe nesse orçamento. Aumente o valor ou abra os filtros de competição, nacionalidade, contrato e idade.</div>
                     }
                     else
                     {

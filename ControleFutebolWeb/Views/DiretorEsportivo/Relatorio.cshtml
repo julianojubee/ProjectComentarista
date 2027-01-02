@@ -63,6 +63,10 @@
             {
                 <div><dt>Contrato do reforço</dt><dd>@Model.TextoContrato</dd></div>
             }
+            @if (Model.TextoNacionalidades != null)
+            {
+                <div class="largo"><dt>Nacionalidades dos reforços</dt><dd>@Model.TextoNacionalidades</dd></div>
+            }
             @if (Model.TextoCompeticoes != null)
             {
                 <div class="largo"><dt>Competições dos reforços</dt><dd>@Model.TextoCompeticoes</dd></div>

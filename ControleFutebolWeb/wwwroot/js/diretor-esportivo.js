@@ -7,21 +7,37 @@
         botao.querySelector('span').textContent = marcado ? 'Na lista' : 'Observar';
     }
 
-    // Resumo das competições marcadas, no mesmo texto que o servidor monta.
-    const ligas = document.getElementById('de-ligas');
-    function resumir() {
-        const nomes = Array.from(ligas.querySelectorAll('input:checked'), i => i.dataset.nome);
-        document.getElementById('de-ligas-texto').textContent =
-            !nomes.length ? 'todas' : nomes.length > 3 ? nomes.length + ' competições' : nomes.join(', ');
+    // Resumo do que está marcado, no mesmo texto que o servidor monta.
+    const ligas = document.getElementById('de-ligas'), paises = document.getElementById('de-paises');
+    function marcados(grupo) { return Array.from(grupo.querySelectorAll('input:checked'), i => i.dataset.nome); }
+    function resumo(grupo) {
+        const nomes = marcados(grupo);
+        return !nomes.length ? grupo.dataset.vazio : nomes.length > 3 ? nomes.length + ' ' + grupo.dataset.plural : nomes.join(', ');
     }
-    if (ligas) {
-        ligas.addEventListener('change', resumir);
-        // Voltar pelo navegador devolve as marcas que estavam antes.
-        window.addEventListener('pageshow', resumir);
-        document.getElementById('de-ligas-limpar').addEventListener('click', function () {
-            ligas.querySelectorAll('input:checked').forEach(i => { i.checked = false; });
+    function resumir() {
+        paises.querySelector('[data-resumo]').textContent = resumo(paises);
+        // Nacionalidade vale para qualquer liga: as competições marcadas deixam de contar.
+        ligas.querySelector('[data-resumo]').textContent = marcados(paises).length ? 'qualquer uma, pela nacionalidade' : resumo(ligas);
+    }
+    [ligas, paises].forEach(function (grupo) {
+        if (!grupo) return;
+        grupo.addEventListener('change', resumir);
+        grupo.querySelector('[data-limpar]').addEventListener('click', function () {
+            grupo.querySelectorAll('input:checked').forEach(i => { i.checked = false; });
             resumir();
         });
+    });
+    if (ligas) {
+        // Voltar pelo navegador devolve as marcas que estavam antes.
+        window.addEventListener('pageshow', resumir);
+        const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const busca = document.getElementById('de-achar-pais');
+        busca.addEventListener('input', function () {
+            const termo = semAcento(busca.value);
+            paises.querySelectorAll('label').forEach(l => { l.hidden = !semAcento(l.textContent).includes(termo); });
+        });
+        // Enter na busca enviaria o formulário.
+        busca.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
     }
 
     document.addEventListener('click', function (e) {
