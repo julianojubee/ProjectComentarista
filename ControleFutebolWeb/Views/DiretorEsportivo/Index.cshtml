@@ -1,0 +1,270 @@
+@model ControleFutebolWeb.Models.ViewModels.DiretorEsportivoViewModel
+@using ControleFutebolWeb.Services
+@{
+    ViewData["Title"] = "Diretor esportivo";
+
+    var todas = new[] { "GOL", "ZAG", "LAT", "VOL", "MC", "MEI", "PON", "ATA" };
+    string Nome(string funcao)
+    {
+        var n = DiretorEsportivoHelper.NomeFuncao(funcao);
+        return char.ToUpper(n[0]) + n[1..];
+    }
+    string Cor(int? nota) => nota switch { null => "", < 40 => "baixa", < 60 => "media", _ => "alta" };
+    string Situacao(int? nota) => nota switch { null => "Não avaliada", < 40 => "Fraca", < 60 => "Mediana", _ => "Forte" };
+
+    // Mesma análise, trocando só a posição buscada.
+    Dictionary<string, string> Rota(string funcao)
+    {
+        var d = new Dictionary<string, string>
+        {
+            ["timeId"] = Model.TimeId.ToString()!,
+            ["orcamento"] = Model.Orcamento!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["prioridade"] = Model.Prioridade.ToString(),
+            ["funcoes"] = funcao,
+        };
+        if (Model.Formacao != null) d["formacao"] = Model.Formacao;
+        if (Model.IdadeMax.HasValue) d["idadeMax"] = Model.IdadeMax.Value.ToString();
+        return d;
+    }
+}
+
+<link rel="stylesheet" href="~/fonts/barlow/barlow.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/diretor-esportivo.css" asp-append-version="true" />
+
+<div class="de">
+    <div class="de-cab theme-dark-zone">
+        <h1>Diretor esportivo</h1>
+        <p>Escolha o time e quanto há para gastar. O sistema aponta as posições mais fracas e quem cabe no orçamento.</p>
+    </div>
+
+    <form asp-action="Index" method="get" class="de-form" id="de-form">
+        <div class="de-campos">
+            <div class="de-campo de-campo-time">
+                <label for="timeId">Time</label>
+                @Html.DropDownList("timeId", Model.Times, "Escolha o time", new { @class = "de-controle", data_buscavel = "Buscar time…", required = "required" })
+            </div>
+            <div class="de-campo">
+                <label for="orcamento">Orçamento (milhões de €)</label>
+                <input type="number" id="orcamento" name="orcamento" class="de-controle" min="0.1" max="1000" step="0.1" inputmode="decimal" required placeholder="Ex.: 5"
+                       value="@Model.Orcamento?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            </div>
+            <div class="de-campo">
+                <label for="formacao">Formação</label>
+                @Html.DropDownList("formacao", Model.Formacoes, "A mais usada pelo time", new { @class = "de-controle" })
+            </div>
+            <div class="de-campo">
+                <label for="idadeMax">Idade máxima</label>
+                <input type="number" id="idadeMax" name="idadeMax" class="de-controle" min="16" max="45" inputmode="numeric" placeholder="Sem limite" value="@Model.IdadeMax" />
+            </div>
+            <div class="de-campo">
+                <label for="prioridade">Prioridade</label>
+                @Html.DropDownList("prioridade", Model.Prioridades, new { @class = "de-controle" })
+            </div>
+        </div>
+        <div class="de-linha">
+            <fieldset class="de-funcoes">
+                <legend>Posições a reforçar <span>(nenhuma marcada: as @DiretorEsportivoService.PosicoesPadrao mais fracas)</span></legend>
+                @foreach (var f in todas)
+                {
+                    <label><input type="checkbox" name="funcoes" value="@f" checked="@Model.Funcoes.Contains(f)" /><span>@Nome(f)</span></label>
+                }
+            </fieldset>
+            <button type="submit" class="de-btn">Analisar elenco</button>
+        </div>
+    </form>
+
+    <div class="de-corpo">
+        @if (Model.Erro != null)
+        {
+            <p class="de-aviso" role="alert">@Model.Erro</p>
+        }
+        else if (Model.Analise == null)
+        {
+            <div class="de-vazio">Preencha o time e o orçamento para ver o diagnóstico do elenco e os reforços sugeridos.</div>
+        }
+        else
+        {
+            var a = Model.Analise;
+            <section class="de-time">
+                @if (!string.IsNullOrEmpty(Model.Escudo))
+                {
+                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = Model.Escudo })" alt="" width="48" height="48" />
+                }
+                <div>
+                    <h2><a asp-controller="Times" asp-action="Details" asp-route-id="@a.TimeId">@a.Time</a></h2>
+                    <p>@a.Formacao@(Model.Formacao == null ? " (a mais usada)" : "") · até @ValorEuros.Formatar((long)(Model.Orcamento!.Value * 1_000_000)) por jogador</p>
+                </div>
+            </section>
+
+            @if (a.Posicoes.All(p => p.Nivel == null))
+            {
+                <p class="de-aviso">Nenhum jogador deste elenco tem @NotaFuncaoService.MinMinutosPadrao minutos e posição definida nos últimos 12 meses. Sem isso não dá para apontar as posições fracas; marque acima as que você quer reforçar.</p>
+            }
+
+            <section aria-labelledby="de-diag">
+                <h2 id="de-diag">Diagnóstico do elenco</h2>
+                <p class="de-sub">Da posição mais fraca para a mais forte. A nota vai de 1 a 99 e compara cada jogador com os outros da mesma posição nos últimos 12 meses.</p>
+                <ol class="de-diag">
+                    @foreach (var p in a.Posicoes)
+                    {
+                        <li class="@Cor(p.Nivel)">
+                            <div class="de-pos"><strong>@Nome(p.Funcao)</strong><span>@Situacao(p.Nivel)</span></div>
+                            <div class="de-nivel">
+                                <b>@(p.Nivel?.ToString() ?? "—")</b>
+                                <span class="de-barra"><i style="width:@(p.Nivel ?? 0)%"></i></span>
+                            </div>
+                            <div class="de-nomes">
+                                @foreach (var t in p.Titulares)
+                                {
+                                    <span class="de-titular"><a asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@t.Jogador.Id">@t.Jogador.Nome</a>
+                                        @if (t.Improvisado)
+                                        {
+                                            <small>improvisado, é @DiretorEsportivoHelper.NomeFuncao(t.Jogador.Funcao)</small>
+                                        }
+                                        else
+                                        {
+                                            <b class="@Cor(t.Jogador.Nota.Valor)">@t.Jogador.Nota.Valor</b>
+                                        }
+                                    </span>
+                                }
+                                @if (p.Titulares.Count < p.Vagas)
+                                {
+                                    <span class="de-falta">@(p.Vagas - p.Titulares.Count) @(p.Vagas - p.Titulares.Count == 1 ? "vaga" : "vagas") sem jogador avaliado</span>
+                                }
+                                @if (p.Reservas.Count > 0)
+                                {
+                                    <span class="de-reservas">Reservas: @string.Join(", ", p.Reservas.Select(r => $"{r.Nome} ({r.Nota.Valor})"))</span>
+                                }
+                            </div>
+                            <a class="de-buscar" asp-action="Index" asp-all-route-data="Rota(p.Funcao)" aria-label="Buscar reforço para @DiretorEsportivoHelper.NomeFuncao(p.Funcao)">Buscar reforço</a>
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            @foreach (var b in a.Buscas)
+            {
+                <section class="de-busca" aria-labelledby="de-b-@b.Funcao">
+                    <h2 id="de-b-@b.Funcao">Reforços: @DiretorEsportivoHelper.NomeFuncao(b.Funcao)</h2>
+                    @if (b.SolucaoNoElenco is { } casa)
+                    {
+                        <p class="de-casa"><strong>Teste antes de comprar:</strong> @casa.Nome já está no elenco, tem nota @casa.Nota.Valor e joga menos que os titulares. Os reforços abaixo são comparados com ele.</p>
+                    }
+                    else if (b.Substitui is { } s)
+                    {
+                        <p class="de-sub">Comparados com @s.Nome (nota @s.Nota.Valor), o titular mais fraco da posição.</p>
+                    }
+                    else
+                    {
+                        <p class="de-sub">Ninguém desta posição foi avaliado no elenco, então não há com quem comparar.</p>
+                    }
+
+                    @if (b.Reforcos.Count == 0)
+                    {
+                        <div class="de-vazio">Ninguém melhor cabe nesse orçamento. Aumente o valor ou a idade máxima, ou troque a prioridade.</div>
+                    }
+                    else
+                    {
+                        <ul class="de-reforcos">
+                            @foreach (var r in b.Reforcos)
+                            {
+                                var j = r.Jogador;
+                                var (foto, escudo) = Model.Imagens.GetValueOrDefault(j.Id);
+                                <li>
+                                    <div class="de-topo">
+                                        <span class="de-foto">
+                                            @if (!string.IsNullOrEmpty(foto))
+                                            {
+                                                <img src="@Url.FotoSrc(foto)" alt="" loading="lazy" decoding="async" width="52" height="52" onerror="this.remove()" />
+                                            }
+                                        </span>
+                                        <div class="de-quem">
+                                            <a class="de-nome" asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@j.Id">@j.Nome</a>
+                                            <span class="de-clube">
+                                                @if (!string.IsNullOrEmpty(escudo))
+                                                {
+                                                    <img src="@Url.Action("Imagem", "MediaProxy", new { url = escudo })" alt="" loading="lazy" width="16" height="16" />
+                                                }
+                                                @j.Time@(j.Idade is int idade ? $" · {idade} anos" : "")
+                                            </span>
+                                        </div>
+                                        <div class="de-nota @Cor(j.Nota.Valor)"><b>@j.Nota.Valor</b>@if (r.Ganho is int ganho)
+                                        {
+                                            <span>+@ganho</span>
+                                        }</div>
+                                    </div>
+                                    <dl class="de-dados">
+                                        <div><dt>Valor de mercado</dt><dd>@ValorEuros.Formatar(j.Valor!.Value)</dd></div>
+                                        <div><dt>Preço provável</dt><dd class="@(r.CabeComFolga ? "" : "apertado")">@ValorEuros.Formatar(r.PrecoDe) a @ValorEuros.Formatar(r.PrecoAte)</dd></div>
+                                        <div><dt>Contrato até</dt><dd>@(j.ContratoAte?.ToString("dd/MM/yyyy") ?? "—")</dd></div>
+                                    </dl>
+                                    @if (r.Motivos.Count > 0)
+                                    {
+                                        <h3>Por que contratar</h3>
+                                        <ul class="de-pros">@foreach (var m in r.Motivos)
+                                        {
+                                            <li>@m</li>
+                                        }</ul>
+                                    }
+                                    @if (r.Atencao.Count > 0)
+                                    {
+                                        <h3>Atenção</h3>
+                                        <ul class="de-contras">@foreach (var m in r.Atencao)
+                                        {
+                                            <li>@m</li>
+                                        }</ul>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        @if (b.Candidatos > b.Reforcos.Count)
+                        {
+                            <p class="de-sub">Os @b.Reforcos.Count melhores de @b.Candidatos jogadores que atendem ao pedido.</p>
+                        }
+                    }
+                </section>
+            }
+
+            @if (a.Contratos.Count > 0)
+            {
+                <section>
+                    <h2>Contratos acabando no elenco</h2>
+                    <ul class="de-lista">
+                        @foreach (var c in a.Contratos)
+                        {
+                            <li><a asp-controller="Jogadores" asp-action="Estatisticas" asp-route-id="@c.Id">@c.Nome</a> (@DiretorEsportivoHelper.NomeFuncao(c.Funcao)): @(c.Emprestado ? "empréstimo" : "contrato") até @c.ContratoAte!.Value.ToString("dd/MM/yyyy")</li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (a.SemAvaliacao.Count > 0)
+            {
+                <details class="de-sem">
+                    <summary>@a.SemAvaliacao.Count jogadores do elenco sem nota</summary>
+                    <p>Jogaram menos de @NotaFuncaoService.MinMinutosPadrao minutos nos últimos 12 meses ou estão com a posição genérica no cadastro. Não entram no diagnóstico.</p>
+                    <p>@string.Join(", ", a.SemAvaliacao.Select(x => x.Funcao == null ? x.Nome : $"{x.Nome} ({DiretorEsportivoHelper.NomeFuncao(x.Funcao)})"))</p>
+                </details>
+            }
+
+            <div class="de-fonte">
+                <p>O orçamento vale para cada jogador, não para a soma deles. O valor de mercado é do Transfermarkt e não é o preço pedido pelo clube: o preço provável é a faixa em que ficou metade das compras desde 2023. Salário e luvas não entram na conta.</p>
+                @if (!a.LigasAjustadas)
+                {
+                    <p>Faltam valores de mercado para comparar as ligas: as notas não consideram a força de cada campeonato.</p>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // A conta leva cerca de um segundo: evita o segundo clique.
+        (function () {
+            var form = document.getElementById('de-form'), botao = form.querySelector('.de-btn');
+            form.addEventListener('submit', function () { botao.disabled = true; botao.textContent = 'Analisando…'; });
+            window.addEventListener('pageshow', function () { botao.disabled = false; botao.textContent = 'Analisar elenco'; });
+        })();
+    </script>
+}
